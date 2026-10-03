@@ -46,6 +46,7 @@ android {
 
 dependencies {
     implementation(project(":shared"))
+    implementation(project(":datalayer"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)

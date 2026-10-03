@@ -16,7 +16,7 @@ import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
 import com.justneel.golfrangefinder.wear.R
-import com.justneel.golfrangefinder.wear.ui.theme.GolfColors
+import com.justneel.golfrangefinder.holemap.GolfColors
 
 /** The score for each hole, shown after the round ends. */
 class SummaryUI(

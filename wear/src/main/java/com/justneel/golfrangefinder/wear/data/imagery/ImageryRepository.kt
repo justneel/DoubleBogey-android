@@ -1,10 +1,6 @@
 package com.justneel.golfrangefinder.wear.data.imagery
 
-import androidx.compose.ui.graphics.ImageBitmap
-import com.justneel.golfrangefinder.shared.imagery.ImageBounds
-
-/** An aerial image of a course and where it sits on the map. */
-class CourseImagery(val image: ImageBitmap, val bounds: ImageBounds)
+import com.justneel.golfrangefinder.holemap.CourseImagery
 
 /** Aerial imagery for the hole maps. A course without imagery still works. The map falls back to drawn shapes. */
 interface ImageryRepository {

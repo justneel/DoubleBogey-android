@@ -18,8 +18,8 @@ import androidx.wear.compose.foundation.basicCurvedText
 import com.justneel.golfrangefinder.wear.R
 import kotlin.math.abs
 import kotlin.math.roundToInt
-import com.justneel.golfrangefinder.wear.data.imagery.CourseImagery
-import com.justneel.golfrangefinder.wear.ui.theme.GolfColors
+import com.justneel.golfrangefinder.holemap.CourseImagery
+import com.justneel.golfrangefinder.holemap.GolfColors
 
 /** After a hole: a map that leads the player to the next tee. */
 @OptIn(ExperimentalFoundationApi::class)

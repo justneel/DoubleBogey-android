@@ -3,7 +3,7 @@ package com.justneel.golfrangefinder.wear.round
 import com.justneel.golfrangefinder.shared.round.HolePhase
 import com.justneel.golfrangefinder.shared.scene.WalkScene
 import com.justneel.golfrangefinder.shared.scene.HoleScene
-import com.justneel.golfrangefinder.wear.data.imagery.CourseImagery
+import com.justneel.golfrangefinder.holemap.CourseImagery
 
 enum class ConfirmStep { Club, Rating }
 

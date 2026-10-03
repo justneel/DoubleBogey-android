@@ -1,4 +1,4 @@
-package com.justneel.golfrangefinder.wear.round
+package com.justneel.golfrangefinder.holemap
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
@@ -32,8 +32,6 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.sp
 import com.justneel.golfrangefinder.shared.scene.ScreenPoint
 import com.justneel.golfrangefinder.shared.scene.HoleScene
-import com.justneel.golfrangefinder.wear.data.imagery.CourseImagery
-import com.justneel.golfrangefinder.wear.ui.theme.GolfColors
 import kotlin.math.roundToInt
 
 /** Draws a [HoleScene]: the hole from the player's position, with distance labels. */
@@ -186,7 +184,7 @@ private const val MIN_HIGHLIGHT_WIDTH_UNITS = 56f
  * A closed shape with its corners rounded. Each corner becomes a curve that starts and ends at the midpoints
  * of the two edges meeting there, so a sharp outline reads as a smooth one.
  */
-internal fun List<Offset>.smoothClosedPath(): Path {
+fun List<Offset>.smoothClosedPath(): Path {
     if (size < 3) return Path().apply { forEachIndexed { i, p -> if (i == 0) moveTo(p.x, p.y) else lineTo(p.x, p.y) }; close() }
     fun mid(a: Offset, b: Offset) = Offset((a.x + b.x) / 2, (a.y + b.y) / 2)
     return Path().apply {
@@ -232,9 +230,9 @@ private fun DrawScope.drawDiamond(center: Offset, radius: Float) {
 }
 
 /** A distance label and where it sits on the canvas, in pixels. */
-internal class PlacedLabel(val text: String, val color: Color, val rect: Rect)
+class PlacedLabel(val text: String, val color: Color, val rect: Rect)
 
-internal fun measurePill(measurer: TextMeasurer, text: String, scale: Float, density: Float, textUnits: Float = PILL_TEXT_UNITS): Size {
+fun measurePill(measurer: TextMeasurer, text: String, scale: Float, density: Float, textUnits: Float = PILL_TEXT_UNITS): Size {
     val layout = measurer.measure(text, pillTextStyle(scale, density, textUnits))
     return Size(layout.size.width + 2 * PILL_PADDING_X * scale, layout.size.height + 2 * PILL_PADDING_Y * scale)
 }
@@ -248,7 +246,7 @@ private const val PILL_PADDING_X = 4f
 private const val PILL_PADDING_Y = 1.5f
 
 /** Draws a label as text on a dark rounded background. */
-internal fun DrawScope.drawPill(measurer: TextMeasurer, label: PlacedLabel, scale: Float, density: Float, textUnits: Float = PILL_TEXT_UNITS) {
+fun DrawScope.drawPill(measurer: TextMeasurer, label: PlacedLabel, scale: Float, density: Float, textUnits: Float = PILL_TEXT_UNITS) {
     val layout = measurer.measure(label.text, pillTextStyle(scale, density, textUnits).copy(color = label.color))
     drawRoundRect(Color.Black.copy(alpha = 0.72f), label.rect.topLeft, label.rect.size, CornerRadius(label.rect.height / 2))
     drawText(layout, topLeft = Offset(label.rect.left + PILL_PADDING_X * scale, label.rect.top + PILL_PADDING_Y * scale))

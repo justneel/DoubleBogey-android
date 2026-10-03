@@ -26,7 +26,7 @@ import androidx.wear.compose.material3.FilledTonalButton
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
 import com.justneel.golfrangefinder.wear.R
-import com.justneel.golfrangefinder.wear.ui.theme.GolfColors
+import com.justneel.golfrangefinder.holemap.GolfColors
 
 /** The first screen: pick the starting hole and begin the round. */
 class StartUI(

@@ -16,8 +16,13 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.rememberTextMeasurer
 import com.justneel.golfrangefinder.shared.scene.ScreenPoint
 import com.justneel.golfrangefinder.shared.scene.WalkScene
-import com.justneel.golfrangefinder.wear.data.imagery.CourseImagery
-import com.justneel.golfrangefinder.wear.ui.theme.GolfColors
+import com.justneel.golfrangefinder.holemap.CourseImagery
+import com.justneel.golfrangefinder.holemap.PlacedLabel
+import com.justneel.golfrangefinder.holemap.drawImageryBackdrop
+import com.justneel.golfrangefinder.holemap.drawPill
+import com.justneel.golfrangefinder.holemap.measurePill
+import com.justneel.golfrangefinder.holemap.smoothClosedPath
+import com.justneel.golfrangefinder.holemap.GolfColors
 
 /**
  * The map for walking to the next tee: the player, the tee (highlighted, with its tee boxes if the course maps

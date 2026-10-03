@@ -1,8 +1,7 @@
 package com.justneel.golfrangefinder.wear.data.imagery
 
 import android.content.Context
-import android.graphics.BitmapFactory
-import androidx.compose.ui.graphics.asImageBitmap
+import com.justneel.golfrangefinder.holemap.CourseImagery
 import com.justneel.golfrangefinder.shared.imagery.ImageBounds
 import com.justneel.golfrangefinder.wear.di.IODispatcher
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -55,8 +54,7 @@ class AssetImageryRepository @Inject constructor(
             boundsJson = context.assets.open("$ASSET_DIR/$courseId.json").bufferedReader().use { it.readText() }
             bytes = context.assets.open("$ASSET_DIR/$courseId.jpg").use { it.readBytes() }
         }
-        val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return null
-        return CourseImagery(bitmap.asImageBitmap(), ImageBounds.decode(boundsJson))
+        return CourseImagery.decode(bytes, boundsJson)
     }
 
     private companion object {

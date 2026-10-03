@@ -1,4 +1,4 @@
-package com.justneel.golfrangefinder.wear.round
+package com.justneel.golfrangefinder.holemap
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -13,7 +13,6 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.withTransform
 import com.justneel.golfrangefinder.shared.scene.ScenePlacement
-import com.justneel.golfrangefinder.wear.data.imagery.CourseImagery
 
 /** How much color the imagery keeps outside the highlighted area, and how dark the scrim over it is. */
 private const val DIM_SATURATION = 0.35f
@@ -32,7 +31,7 @@ private const val MIN_BUFFER_UNITS = 5f
  * [drawMask] draws the bright areas in opaque white. It's given the width of the soft edge, in pixels, so it can
  * fade the shapes out over that distance. Anywhere it doesn't draw stays dim.
  */
-internal fun DrawScope.drawImageryBackdrop(
+fun DrawScope.drawImageryBackdrop(
     placement: ScenePlacement,
     imagery: CourseImagery,
     scale: Float,

@@ -29,7 +29,7 @@ import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
 import com.justneel.golfrangefinder.shared.round.ShotRating
 import com.justneel.golfrangefinder.wear.R
-import com.justneel.golfrangefinder.wear.ui.theme.GolfColors
+import com.justneel.golfrangefinder.holemap.GolfColors
 
 /** Step two of confirming a shot: thumbs up for a good hit, thumbs down for a bad one. */
 @Composable

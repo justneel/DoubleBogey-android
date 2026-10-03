@@ -23,7 +23,8 @@ import androidx.wear.compose.foundation.basicCurvedText
 import androidx.wear.compose.material3.Text
 import com.justneel.golfrangefinder.shared.scene.HoleScene
 import com.justneel.golfrangefinder.wear.R
-import com.justneel.golfrangefinder.wear.ui.theme.GolfColors
+import com.justneel.golfrangefinder.holemap.HoleMap
+import com.justneel.golfrangefinder.holemap.GolfColors
 import kotlin.math.roundToInt
 
 /** The main screen during play: the hole map with the distance to the green. */

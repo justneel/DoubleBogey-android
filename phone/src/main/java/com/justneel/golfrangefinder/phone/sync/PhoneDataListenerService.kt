@@ -3,6 +3,7 @@ package com.justneel.golfrangefinder.phone.sync
 import com.google.android.gms.wearable.DataEvent
 import com.google.android.gms.wearable.DataEventBuffer
 import com.google.android.gms.wearable.WearableListenerService
+import com.justneel.golfrangefinder.datalayer.readJson
 import com.justneel.golfrangefinder.phone.data.round.RoundRepository
 import com.justneel.golfrangefinder.shared.round.RoundJson
 import com.justneel.golfrangefinder.shared.sync.SyncPaths

@@ -1,6 +1,8 @@
 package com.justneel.golfrangefinder.phone.sync
 
 import android.content.Context
+import com.justneel.golfrangefinder.datalayer.sendImageryItem
+import com.justneel.golfrangefinder.datalayer.sendJson
 import com.justneel.golfrangefinder.shared.club.ClubBag
 import com.justneel.golfrangefinder.shared.model.Course
 import com.justneel.golfrangefinder.shared.model.CourseJson
