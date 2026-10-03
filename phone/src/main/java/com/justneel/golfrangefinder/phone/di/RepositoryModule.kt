@@ -1,0 +1,45 @@
+package com.justneel.golfrangefinder.phone.di
+
+import com.justneel.golfrangefinder.phone.data.bag.ClubBagRepository
+import com.justneel.golfrangefinder.phone.data.bag.DataStoreClubBagRepository
+import com.justneel.golfrangefinder.phone.data.course.CourseRepository
+import com.justneel.golfrangefinder.phone.data.course.FileCourseRepository
+import com.justneel.golfrangefinder.phone.data.location.CurrentLocationProvider
+import com.justneel.golfrangefinder.phone.data.location.FusedCurrentLocationProvider
+import com.justneel.golfrangefinder.phone.data.round.FileRoundRepository
+import com.justneel.golfrangefinder.phone.data.round.RoundRepository
+import com.justneel.golfrangefinder.phone.sync.DataLayerWatchSync
+import com.justneel.golfrangefinder.phone.sync.WatchSync
+import com.justneel.golfrangefinder.phone.data.server.ApiProvider
+import com.justneel.golfrangefinder.phone.data.server.DataStoreServerSettingsRepository
+import com.justneel.golfrangefinder.phone.data.server.ServerSettingsRepository
+import com.justneel.golfrangefinder.phone.data.server.SettingsApiProvider
+import dagger.Binds
+import dagger.Module
+import dagger.hilt.InstallIn
+import dagger.hilt.components.SingletonComponent
+
+@Module
+@InstallIn(SingletonComponent::class)
+internal interface RepositoryModule {
+    @Binds
+    fun courseRepository(impl: FileCourseRepository): CourseRepository
+
+    @Binds
+    fun clubBagRepository(impl: DataStoreClubBagRepository): ClubBagRepository
+
+    @Binds
+    fun roundRepository(impl: FileRoundRepository): RoundRepository
+
+    @Binds
+    fun watchSync(impl: DataLayerWatchSync): WatchSync
+
+    @Binds
+    fun serverSettingsRepository(impl: DataStoreServerSettingsRepository): ServerSettingsRepository
+
+    @Binds
+    fun apiProvider(impl: SettingsApiProvider): ApiProvider
+
+    @Binds
+    fun currentLocationProvider(impl: FusedCurrentLocationProvider): CurrentLocationProvider
+}

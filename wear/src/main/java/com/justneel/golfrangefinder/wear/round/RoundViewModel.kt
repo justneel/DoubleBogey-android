@@ -1,0 +1,287 @@
+package com.justneel.golfrangefinder.wear.round
+
+import android.hardware.GeomagneticField
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.justneel.golfrangefinder.shared.club.ClubBag
+import com.justneel.golfrangefinder.shared.geo.Geo
+import com.justneel.golfrangefinder.shared.geo.LatLng
+import com.justneel.golfrangefinder.shared.round.ClubStats
+import com.justneel.golfrangefinder.shared.round.ClubSuggester
+import com.justneel.golfrangefinder.shared.round.HolePhase
+import com.justneel.golfrangefinder.shared.round.RoundState
+import com.justneel.golfrangefinder.shared.round.ShotRating
+import com.justneel.golfrangefinder.shared.watch.WalkLayout
+import com.justneel.golfrangefinder.shared.watch.WatchLayout
+import com.justneel.golfrangefinder.wear.BuildConfig
+import com.justneel.golfrangefinder.wear.Routes
+import com.justneel.golfrangefinder.wear.data.bag.ClubBagRepository
+import com.justneel.golfrangefinder.wear.data.heading.HeadingSource
+import com.justneel.golfrangefinder.wear.data.imagery.ImageryRepository
+import com.justneel.golfrangefinder.wear.data.round.RoundRepository
+import com.justneel.golfrangefinder.wear.data.sim.SimulationController
+import com.justneel.golfrangefinder.wear.round.session.RoundSession
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
+/**
+ * Turns the round in [RoundSession] into what the round screens show. It also holds the parts of a round
+ * that only matter to the screen: which step of confirming a shot is showing, and the compass heading.
+ */
+@HiltViewModel
+class RoundViewModel @Inject constructor(
+    savedStateHandle: SavedStateHandle,
+    private val session: RoundSession,
+    private val clubBagRepository: ClubBagRepository,
+    private val roundRepository: RoundRepository,
+    private val headingSource: HeadingSource,
+    private val simulation: SimulationController,
+    private val imageryRepository: ImageryRepository,
+) : ViewModel() {
+
+    private val courseId: Long = checkNotNull(savedStateHandle[Routes.ARG_COURSE_ID])
+    private val startingHole: Int = savedStateHandle[Routes.ARG_STARTING_HOLE] ?: 1
+
+    private val uiStateFlow = MutableStateFlow(RoundViewState(simulationEnabled = BuildConfig.SIMULATE_SENSORS))
+    val uiState: StateFlow<RoundViewState> = uiStateFlow.asStateFlow()
+
+    private var bag: ClubBag = ClubBag.Default
+    private var stats: Map<String, ClubStats> = emptyMap()
+    private var confirmStep = ConfirmStep.Club
+    private var selectedClubId: String? = null
+    private var lastHoleRef: Int? = null
+
+    /** The compass heading, in degrees clockwise from magnetic north. Null until the compass reports one. */
+    private var magneticHeading: Float? = null
+    private var imageryRequestedFor: Long? = null
+
+    init {
+        viewModelScope.launch {
+            bag = clubBagRepository.bag.first()
+            stats = ClubStats.compute(roundRepository.all().flatMap { it.allShots })
+            beginOrResume()
+            session.state.onEach { publish() }.launchIn(this)
+            headingSource.headingDegrees().onEach { onHeading(it) }.launchIn(this)
+        }
+    }
+
+    /** Starts the round the player chose, unless one is already running (for example, after the screen turned off). */
+    private suspend fun beginOrResume() {
+        when {
+            session.state.value.round != null -> Unit
+            startingHole == Routes.RESUME_ROUND -> if (!session.resume()) {
+                uiStateFlow.value = uiStateFlow.value.copy(loading = false, error = "No round to resume")
+            }
+            else -> session.start(courseId, startingHole)
+        }
+        if (BuildConfig.SIMULATE_SENSORS) {
+            session.state.first { it.round != null }.round?.let { if (simulation.position.value == null) simulation.teleport(it.position ?: it.currentHole.tee) }
+        }
+    }
+
+    // --- Confirming a shot ---
+
+    fun onClubSelected(clubId: String) {
+        selectedClubId = clubId
+        confirmStep = ConfirmStep.Rating
+        publish()
+    }
+
+    fun onShotRated(rating: ShotRating) {
+        val clubId = selectedClubId ?: return
+        session.confirmShot(clubId, rating)
+        resetConfirmation()
+    }
+
+    /** Backs out of rating to choose a different club. */
+    fun onBackToClubs() {
+        confirmStep = ConfirmStep.Club
+        publish()
+    }
+
+    fun onNotAShot() {
+        session.discardPending()
+        resetConfirmation()
+    }
+
+    /** For a swing the watch missed. */
+    fun onAddShot() = session.addManualShot()
+
+    private fun resetConfirmation() {
+        confirmStep = ConfirmStep.Club
+        selectedClubId = null
+        publish()
+    }
+
+    // --- Green and next hole ---
+
+    fun onMarkOnGreen() = session.markOnGreen()
+
+    fun onPuttsConfirmed(putts: Int) = session.finishHole(putts)
+
+    fun onStartNextHole() {
+        session.startNextHole()
+    }
+
+    /** Ends the round before the last hole. Holes already scored are kept. */
+    fun onEndRound() = session.finishRound()
+
+    /** Called once the summary has been shown. */
+    fun onSummaryShown() = session.acknowledgeFinished()
+
+    // --- Debug simulation ---
+
+    /** Hits the virtual ball [yards] toward the target and walks the virtual player to it. */
+    fun simulateHit(yards: Int) {
+        val current = session.state.value.round ?: return
+        val here = current.position ?: return
+        val hole = current.currentHole
+        val target = hole.doglegs().firstOrNull { Geo.distanceMeters(here, it) > 20 }
+            ?: hole.green?.let(Geo::centroid) ?: hole.line.last()
+        val bearing = Geo.bearingDegrees(here, target)
+        val landing = Geo.destination(here, bearing, yards / Geo.metersToYards(1.0))
+        simulation.face(bearing.toFloat())
+        simulation.swing()
+        viewModelScope.launch {
+            delay(SIMULATED_FLIGHT_MS)
+            simulation.teleport(landing)
+        }
+    }
+
+    fun simulateWalkToGreen() {
+        val hole = session.state.value.round?.currentHole ?: return
+        simulation.teleport(hole.pin ?: hole.green?.let(Geo::centroid) ?: hole.line.last())
+    }
+
+    fun simulateWalkToNextTee() {
+        val next = session.state.value.round?.nextHole ?: return
+        simulation.teleport(next.tee)
+    }
+
+    // --- Compass ---
+
+    /** Only the walk to the next tee uses the heading, so other screens aren't redrawn for it. A turn of a few degrees is ignored as sensor noise. */
+    private fun onHeading(heading: Float) {
+        val previous = magneticHeading
+        if (previous != null && abs(Geo.angleDeltaDegrees(previous.toDouble(), heading.toDouble())) < HEADING_NOISE_DEGREES) return
+        magneticHeading = heading
+        if (session.state.value.round?.phase == HolePhase.HoleComplete) publish()
+    }
+
+    /** The compass points to magnetic north. Maps use true north, so add the local declination. */
+    private fun trueHeading(position: LatLng): Double? {
+        val magnetic = magneticHeading ?: return null
+        val declination = GeomagneticField(position.lat.toFloat(), position.lon.toFloat(), 0f, System.currentTimeMillis()).declination
+        return ((magnetic + declination + 360f) % 360f).toDouble()
+    }
+
+    // --- State plumbing ---
+
+    private fun publish() {
+        val sessionState = session.state.value
+        val state = sessionState.round
+        if (state == null) {
+            uiStateFlow.value = uiStateFlow.value.copy(
+                loading = sessionState.loading || (sessionState.error == null && sessionState.finishedRoundId == null),
+                error = sessionState.error ?: uiStateFlow.value.error,
+                finishedRoundId = sessionState.finishedRoundId,
+            )
+            return
+        }
+        loadImageryOnce(state.course.osmId)
+        // A new hole starts with a clean confirmation.
+        if (lastHoleRef != state.currentHole.ref) {
+            lastHoleRef = state.currentHole.ref
+            confirmStep = ConfirmStep.Club
+            selectedClubId = null
+        }
+        val hole = state.currentHole
+        val position = state.position
+        uiStateFlow.value = uiStateFlow.value.copy(
+            loading = false,
+            error = sessionState.error,
+            phase = state.phase,
+            holeRef = hole.ref,
+            holeLengthYards = hole.lengthYards.roundToInt(),
+            holePar = hole.effectivePar,
+            shots = state.shots.size,
+            scene = position?.let {
+                WatchLayout.build(
+                    hole, it,
+                    accuracyMeters = sessionState.accuracyMeters?.toDouble(),
+                    // After the first shot, a line of text curves along the bottom edge, so the map ends higher.
+                    mapBottom = if (state.shots.isEmpty()) WatchLayout.MAP_BOTTOM else MAP_BOTTOM_WITH_SHOT_LINE,
+                )
+            },
+            lastShotYards = lastShotYards(state),
+            confirm = buildConfirmState(state),
+            puttSuggestion = state.puttSuggestion,
+            nextTee = buildNextTee(state, sessionState.accuracyMeters),
+            hasGpsFix = sessionState.hasGpsFix,
+            finishedRoundId = sessionState.finishedRoundId,
+        )
+    }
+
+    /**
+     * How far the last shot went. It's final once the next shot starts. Until then it's the distance from
+     * where the player hit to where they stand now, which grows as they walk to the ball.
+     */
+    private fun lastShotYards(state: RoundState): Int? {
+        val last = state.shots.lastOrNull() ?: return null
+        last.distanceYards?.let { return it }
+        val position = state.position ?: return null
+        return Geo.distanceYards(last.from, position).roundToInt().takeIf { it >= MIN_SHOT_YARDS_TO_SHOW }
+    }
+
+    private fun loadImageryOnce(courseId: Long) {
+        if (imageryRequestedFor == courseId) return
+        imageryRequestedFor = courseId
+        viewModelScope.launch {
+            val imagery = imageryRepository.forCourse(courseId)
+            uiStateFlow.value = uiStateFlow.value.copy(imagery = imagery)
+        }
+    }
+
+    private fun buildNextTee(state: RoundState, accuracyMeters: Float?): NextTeeState? {
+        val position = state.position ?: return null
+        val next = state.nextHole?.takeIf { state.phase == HolePhase.HoleComplete } ?: return null
+        return NextTeeState(
+            holeRef = next.ref,
+            par = next.effectivePar,
+            scene = WalkLayout.build(next, position, accuracyMeters?.toDouble(), headingDegrees = trueHeading(position)),
+        )
+    }
+
+    private fun buildConfirmState(state: RoundState): ConfirmState? {
+        val swing = state.pendingSwings.firstOrNull() ?: return null
+        val hole = state.currentHole
+        val distance = Geo.distanceYards(swing.position, hole.green?.let(Geo::centroid) ?: hole.line.last())
+        return ConfirmState(
+            step = confirmStep,
+            clubs = bag.clubs.map { ClubOption(it.id, it.name, it.shortName) },
+            suggestedClubId = ClubSuggester.suggest(bag, stats, distance.roundToInt())?.id,
+            selectedClub = bag.find(selectedClubId ?: "")?.let { ClubOption(it.id, it.name, it.shortName) },
+            pendingCount = state.pendingSwings.size,
+        )
+    }
+
+    private companion object {
+        const val SIMULATED_FLIGHT_MS = 1_500L
+        const val HEADING_NOISE_DEGREES = 3.0
+        const val MAP_BOTTOM_WITH_SHOT_LINE = 160.0
+
+        /** Below this, the player is still standing at the spot they hit from. */
+        const val MIN_SHOT_YARDS_TO_SHOW = 10
+    }
+}

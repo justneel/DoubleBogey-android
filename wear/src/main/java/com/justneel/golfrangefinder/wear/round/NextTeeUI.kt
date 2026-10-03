@@ -1,0 +1,65 @@
+package com.justneel.golfrangefinder.wear.round
+
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import androidx.wear.compose.foundation.CurvedDirection
+import androidx.wear.compose.foundation.CurvedLayout
+import androidx.wear.compose.foundation.CurvedTextStyle
+import androidx.wear.compose.foundation.basicCurvedText
+import com.justneel.golfrangefinder.wear.R
+import kotlin.math.abs
+import kotlin.math.roundToInt
+import com.justneel.golfrangefinder.wear.data.imagery.CourseImagery
+import com.justneel.golfrangefinder.wear.ui.theme.GolfColors
+
+/** After a hole: a map that leads the player to the next tee. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun NextTeeUI(nextTee: NextTeeState, imagery: CourseImagery?, onOpenMenu: () -> Unit) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(GolfColors.Rough)
+            .combinedClickable(onClick = {}, onLongClick = onOpenMenu),
+    ) {
+        WalkMap(nextTee.scene, imagery)
+        val title = stringResource(R.string.next_hole_and_par, nextTee.holeRef, nextTee.par)
+        CurvedLayout(Modifier.fillMaxSize()) {
+            basicCurvedText(
+                title,
+                style = CurvedTextStyle(fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFFE6ECE6)),
+            )
+        }
+        val turn = nextTee.scene.turnDegrees
+        if (turn != null) {
+            val advice = when {
+                abs(turn) <= STRAIGHT_AHEAD_DEGREES -> stringResource(R.string.walk_straight)
+                turn < 0 -> stringResource(R.string.walk_turn_left, abs(turn).roundToInt())
+                else -> stringResource(R.string.walk_turn_right, turn.roundToInt())
+            }
+            CurvedLayout(
+                Modifier.fillMaxSize(),
+                anchor = 90f,
+                angularDirection = CurvedDirection.Angular.CounterClockwise,
+            ) {
+                basicCurvedText(
+                    advice,
+                    style = CurvedTextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = GolfColors.Accent),
+                    angularDirection = CurvedDirection.Angular.CounterClockwise,
+                )
+            }
+        }
+    }
+}
+
+/** Within this many degrees of the tee's direction counts as facing it. */
+private const val STRAIGHT_AHEAD_DEGREES = 15.0

@@ -1,0 +1,52 @@
+<resources>
+    <string name="app_name">Golf Rangefinder</string>
+    <string name="loading">Loading…</string>
+    <string name="waiting_for_gps">Waiting for GPS…</string>
+    <string name="hole_number">Hole %1$d</string>
+    <string name="shot_and_yards">Shot %1$d · %2$d yd</string>
+    <string name="hole_and_par">Hole %1$d  ·  Par %2$d</string>
+    <string name="shot_number">Shot %1$d</string>
+    <string name="shot_and_last_shot">Shot %1$d · last %2$d yd</string>
+    <string name="front_back">F %1$d  ·  B %2$d</string>
+    <string name="which_club">Which club did you use</string>
+    <string name="not_a_shot">Not a shot</string>
+    <string name="how_was_the_hit">How was the hit?</string>
+    <string name="change_club">Change club</string>
+    <string name="on_the_green">On the green</string>
+    <plurals name="strokes_so_far">
+        <item quantity="one">%1$d stroke so far</item>
+        <item quantity="other">%1$d strokes so far</item>
+    </plurals>
+    <string name="putts">Putts</string>
+    <string name="save_total">Save · %1$d</string>
+    <string name="next_hole_and_par">Next: Hole %1$d  ·  Par %2$d</string>
+    <string name="walk_straight">Straight ahead</string>
+    <string name="walk_turn_left">Turn left %1$d°</string>
+    <string name="walk_turn_right">Turn right %1$d°</string>
+    <string name="next_hole">Next: Hole %1$d</string>
+    <string name="walk_to_tee">Walk to the tee</string>
+    <string name="yards_to_tee">yd to tee</string>
+    <string name="start_round">Start round</string>
+    <string name="resume_round">Resume round</string>
+    <string name="round_in_progress">Round in progress</string>
+    <string name="starting_hole">Starting hole</string>
+    <string name="location_permission_needed">Allow location to measure distances.</string>
+    <string name="round_summary">Round summary</string>
+    <plurals name="total_strokes">
+        <item quantity="one">%1$d stroke</item>
+        <item quantity="other">%1$d strokes</item>
+    </plurals>
+    <string name="hole_score">Hole %1$d: %2$d</string>
+    <string name="hole_score_detail">%1$d shots, %2$d putts</string>
+    <string name="menu_start_next_hole">I\'m at the tee</string>
+    <string name="done">Done</string>
+    <string name="menu_add_shot">Add missed shot</string>
+    <string name="menu_on_green">I\'m on the green</string>
+    <string name="menu_end_round">End round</string>
+    <string name="menu_close">Close</string>
+    <string name="sim_hit_150">Sim: hit 150 yd</string>
+    <string name="sim_hit_250">Sim: hit 250 yd</string>
+    <string name="sim_walk_to_green">Sim: walk to green</string>
+    <string name="sim_walk_to_tee">Sim: walk to next tee</string>
+    <string name="course_not_found">Course not found</string>
+</resources>

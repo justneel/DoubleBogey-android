@@ -1,0 +1,26 @@
+package com.justneel.golfrangefinder.wear.haptics
+
+import android.content.Context
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
+import dagger.hilt.android.qualifiers.ApplicationContext
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/** Vibration patterns for round events. */
+@Singleton
+class Haptics @Inject constructor(@ApplicationContext context: Context) {
+    private val vibrator: Vibrator? =
+        (context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager)?.defaultVibrator
+
+    /** Two short pulses: a swing was detected and needs confirming. */
+    fun swingDetected() = vibrate(longArrayOf(0, 40, 60, 40))
+
+    /** One firm pulse: something was saved. */
+    fun saved() = vibrate(longArrayOf(0, 80))
+
+    private fun vibrate(pattern: LongArray) {
+        vibrator?.vibrate(VibrationEffect.createWaveform(pattern, -1))
+    }
+}

@@ -1,0 +1,130 @@
+package com.justneel.golfrangefinder.phone.coursedetail
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.justneel.golfrangefinder.phone.Async
+import com.justneel.golfrangefinder.phone.Fail
+import com.justneel.golfrangefinder.phone.Loading
+import com.justneel.golfrangefinder.phone.R
+import com.justneel.golfrangefinder.phone.Success
+
+/** What OpenStreetMap has mapped for each hole of a course. The watch needs the greens to measure distances. */
+@OptIn(ExperimentalMaterial3Api::class)
+class CourseDetailUI(
+    private val viewModel: CourseDetailViewModel,
+    private val onBack: () -> Unit,
+) {
+    @Composable
+    fun Content() {
+        val state by viewModel.uiState.collectAsStateWithLifecycle()
+        Content(state)
+    }
+
+    @Composable
+    fun Content(state: CourseDetailViewState) {
+        Scaffold(
+            topBar = {
+                TopAppBar(
+                    title = { Text((state.detail() as? CourseDetail)?.name ?: stringResource(R.string.course)) },
+                    navigationIcon = {
+                        IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) }
+                    },
+                )
+            },
+        ) { padding ->
+            Box(Modifier.fillMaxSize().padding(padding)) {
+                when (val detail = state.detail) {
+                    is Success -> Holes(detail(), state.sendToWatch)
+                    is Fail -> Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(stringResource(R.string.something_went_wrong))
+                        Button(onClick = viewModel::load) { Text(stringResource(R.string.try_again)) }
+                    }
+                    else -> CircularProgressIndicator(Modifier.align(Alignment.Center))
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun Holes(detail: CourseDetail, sendToWatch: Async<Unit>) {
+        LazyColumn {
+            item {
+                val coverage = detail.coverage
+                ListItem(
+                    headlineContent = {
+                        Text(
+                            if (coverage.isPlayable) stringResource(R.string.ready_for_the_watch) else stringResource(R.string.missing_greens),
+                            color = if (coverage.isPlayable) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                        )
+                    },
+                    supportingContent = {
+                        Text(
+                            stringResource(
+                                R.string.coverage_summary,
+                                coverage.holesWithGreen, coverage.holes.size, coverage.holesWithPin, coverage.totalBunkers,
+                            ),
+                        )
+                    },
+                )
+                Button(
+                    onClick = viewModel::sendToWatch,
+                    enabled = sendToWatch !is Loading,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                ) {
+                    Text(stringResource(R.string.send_to_watch))
+                }
+                when (sendToWatch) {
+                    is Success -> Text(stringResource(R.string.sent_to_watch), Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.primary)
+                    is Fail -> Text(stringResource(R.string.send_to_watch_failed), Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.error)
+                    else -> Unit
+                }
+                HorizontalDivider(Modifier.padding(top = 8.dp))
+            }
+            items(detail.holes, key = { it.ref }) { hole ->
+                ListItem(
+                    overlineContent = { Text(stringResource(R.string.hole_number, hole.ref)) },
+                    headlineContent = { Text(stringResource(R.string.yards, hole.yards)) },
+                    supportingContent = { Text(features(hole)) },
+                )
+            }
+        }
+    }
+
+    @Composable
+    private fun features(hole: HoleRow): String {
+        val parts = buildList {
+            add(stringResource(if (hole.hasGreen) R.string.feature_green else R.string.feature_no_green))
+            if (hole.hasPin) add(stringResource(R.string.feature_pin))
+            if (hole.hasFairway) add(stringResource(R.string.feature_fairway))
+            if (hole.bunkers > 0) add(pluralStringResource(R.plurals.feature_bunkers, hole.bunkers, hole.bunkers))
+            if (hole.water > 0) add(stringResource(R.string.feature_water))
+            if (hole.bends > 0) add(pluralStringResource(R.plurals.feature_doglegs, hole.bends, hole.bends))
+        }
+        return parts.joinToString(" · ")
+    }
+}

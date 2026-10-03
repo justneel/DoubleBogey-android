@@ -1,0 +1,93 @@
+<resources>
+    <string name="app_name">Golf Rangefinder</string>
+
+    <string name="courses">Courses</string>
+    <string name="course">Course</string>
+    <string name="bag">Bag</string>
+    <string name="rounds">Rounds</string>
+    <string name="back">Back</string>
+    <string name="try_again">Try again</string>
+    <string name="something_went_wrong">Something went wrong.</string>
+    <string name="unnamed_course">Unnamed course</string>
+
+    <string name="find_nearby_courses">Find nearby</string>
+    <string name="no_courses">No courses saved yet. Tap Find nearby to download one.</string>
+    <string name="holes_ready">%1$d holes · ready for the watch</string>
+    <string name="holes_missing_greens">%1$d of %2$d holes have a mapped green</string>
+
+    <string name="nearby_courses">Nearby courses</string>
+    <string name="no_nearby_courses">No courses found within 8 km.</string>
+    <string name="location_unavailable">Allow location access to find courses near you.</string>
+    <string name="download">Download</string>
+    <string name="saved">Saved</string>
+
+    <string name="send_to_watch">Send to watch</string>
+    <string name="sent_to_watch">Sent. It appears on the watch shortly.</string>
+    <string name="send_to_watch_failed">Couldn\'t reach the watch. Make sure it\'s paired and connected.</string>
+    <string name="ready_for_the_watch">Ready for the watch</string>
+    <string name="missing_greens">Some greens aren\'t mapped</string>
+    <string name="coverage_summary">%1$d of %2$d greens, %3$d pins, %4$d bunkers mapped</string>
+    <string name="hole_number">Hole %1$d</string>
+    <string name="yards">%1$d yd</string>
+    <string name="feature_green">Green</string>
+    <string name="feature_no_green">No green mapped</string>
+    <string name="feature_pin">Pin</string>
+    <string name="feature_fairway">Fairway</string>
+    <string name="feature_water">Water</string>
+    <plurals name="feature_bunkers">
+        <item quantity="one">%1$d bunker</item>
+        <item quantity="other">%1$d bunkers</item>
+    </plurals>
+    <plurals name="feature_doglegs">
+        <item quantity="one">%1$d bend</item>
+        <item quantity="other">%1$d bends</item>
+    </plurals>
+
+    <plurals name="my_bag">
+        <item quantity="one">My bag · %1$d club</item>
+        <item quantity="other">My bag · %1$d clubs</item>
+    </plurals>
+    <string name="typical_carry">%1$d yd</string>
+
+    <string name="no_rounds">No rounds yet. Rounds you finish on your watch show up here.</string>
+    <string name="club_distances">Club distances</string>
+    <plurals name="good_hits">
+        <item quantity="one">Good hits: %1$s yd average (%2$d shot)</item>
+        <item quantity="other">Good hits: %1$s yd average (%2$d shots)</item>
+    </plurals>
+    <plurals name="bad_hits">
+        <item quantity="one">Bad hits: %1$s yd average (%2$d shot)</item>
+        <item quantity="other">Bad hits: %1$s yd average (%2$d shots)</item>
+    </plurals>
+    <string name="round_history">Round history</string>
+    <plurals name="round_strokes_short">
+        <item quantity="one">%1$d stroke</item>
+        <item quantity="other">%1$d strokes</item>
+    </plurals>
+    <plurals name="round_strokes">
+        <item quantity="one">%1$d stroke · %2$d holes</item>
+        <item quantity="other">%1$d strokes · %2$d holes</item>
+    </plurals>
+    <string name="round">Round</string>
+    <string name="putts_count">%1$d putts</string>
+    <string name="shot_line">%1$d. %2$s · %3$s</string>
+    <string name="distance_unknown">distance unknown</string>
+    <string name="good_hit">Good hit</string>
+    <string name="bad_hit">Bad hit</string>
+    <string name="settings">Settings</string>
+    <string name="server">Server</string>
+    <string name="server_address">Server address</string>
+    <string name="server_address_hint">https://golf.example.com</string>
+    <string name="api_token">API token</string>
+    <string name="save">Save</string>
+    <string name="test_connection">Test connection</string>
+    <string name="connection_ok">Connected.</string>
+    <string name="server_explainer">The server holds the courses, scorecards, and imagery. The app downloads from it.</string>
+    <string name="server_not_configured">Set the server address in Settings first.</string>
+    <string name="server_wrong_token">The server rejected the API token. Check it in Settings.</string>
+    <string name="server_unreachable">Couldn\'t reach the server. Check the address in Settings and your connection.</string>
+    <string name="holes_with_scorecard">%1$d holes · scorecard</string>
+    <string name="holes_only">%1$d holes · no scorecard</string>
+    <string name="search_by_name">Search by name</string>
+    <string name="search">Search</string>
+</resources>

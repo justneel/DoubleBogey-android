@@ -1,0 +1,105 @@
+package com.justneel.golfrangefinder.phone.rounddetail
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.justneel.golfrangefinder.phone.Fail
+import com.justneel.golfrangefinder.phone.R
+import com.justneel.golfrangefinder.phone.Success
+import com.justneel.golfrangefinder.shared.round.ShotRating
+
+/** One round, hole by hole: each shot's club, distance, and rating. */
+@OptIn(ExperimentalMaterial3Api::class)
+class RoundDetailUI(
+    private val viewModel: RoundDetailViewModel,
+    private val onBack: () -> Unit,
+) {
+    @Composable
+    fun Content() {
+        val state by viewModel.uiState.collectAsStateWithLifecycle()
+        Content(state)
+    }
+
+    @Composable
+    fun Content(state: RoundDetailViewState) {
+        Scaffold(
+            topBar = {
+                TopAppBar(
+                    title = { Text((state.detail() as? RoundDetail)?.courseName ?: stringResource(R.string.round)) },
+                    navigationIcon = {
+                        IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) }
+                    },
+                )
+            },
+        ) { padding ->
+            Box(Modifier.fillMaxSize().padding(padding)) {
+                when (val detail = state.detail) {
+                    is Success -> Holes(detail())
+                    is Fail -> Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(stringResource(R.string.something_went_wrong))
+                        Button(onClick = viewModel::load) { Text(stringResource(R.string.try_again)) }
+                    }
+                    else -> CircularProgressIndicator(Modifier.align(Alignment.Center))
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun Holes(detail: RoundDetail) {
+        LazyColumn {
+            item {
+                Text(
+                    pluralStringResource(R.plurals.round_strokes, detail.totalStrokes, detail.totalStrokes, detail.holes.size),
+                    Modifier.padding(16.dp),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+            }
+            items(detail.holes, key = { it.holeRef }) { hole ->
+                ListItem(
+                    overlineContent = { Text(stringResource(R.string.hole_number, hole.holeRef)) },
+                    headlineContent = { Text(pluralStringResource(R.plurals.round_strokes_short, hole.strokes, hole.strokes)) },
+                    supportingContent = {
+                        Column {
+                            hole.shots.forEach { shot ->
+                                Text(
+                                    stringResource(
+                                        R.string.shot_line,
+                                        shot.strokeNumber,
+                                        shot.clubName,
+                                        shot.distanceYards?.let { stringResource(R.string.yards, it) } ?: stringResource(R.string.distance_unknown),
+                                    ) + " · " + stringResource(if (shot.rating == ShotRating.Good) R.string.good_hit else R.string.bad_hit),
+                                    color = if (shot.rating == ShotRating.Good) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                                )
+                            }
+                            Text(stringResource(R.string.putts_count, hole.putts))
+                        }
+                    },
+                )
+            }
+        }
+    }
+}

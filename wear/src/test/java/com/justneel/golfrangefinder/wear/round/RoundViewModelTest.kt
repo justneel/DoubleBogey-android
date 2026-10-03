@@ -1,0 +1,260 @@
+package com.justneel.golfrangefinder.wear.round
+
+import androidx.lifecycle.SavedStateHandle
+import com.google.common.truth.Truth.assertThat
+import com.justneel.golfrangefinder.shared.club.ClubBag
+import com.justneel.golfrangefinder.shared.geo.LatLng
+import com.justneel.golfrangefinder.shared.model.Course
+import com.justneel.golfrangefinder.shared.model.Hole
+import com.justneel.golfrangefinder.shared.round.HolePhase
+import com.justneel.golfrangefinder.shared.round.Round
+import com.justneel.golfrangefinder.shared.round.ShotRating
+import com.justneel.golfrangefinder.shared.swing.SwingEvent
+import com.justneel.golfrangefinder.wear.Routes
+import com.justneel.golfrangefinder.wear.data.bag.ClubBagRepository
+import com.justneel.golfrangefinder.wear.data.course.CourseRepository
+import com.justneel.golfrangefinder.wear.data.course.CourseSummary
+import com.justneel.golfrangefinder.wear.data.heading.HeadingSource
+import com.justneel.golfrangefinder.wear.data.imagery.ImageryRepository
+import com.justneel.golfrangefinder.wear.data.location.LocationSource
+import com.justneel.golfrangefinder.wear.data.location.PlayerLocation
+import com.justneel.golfrangefinder.wear.data.round.InProgressRoundStore
+import com.justneel.golfrangefinder.wear.data.round.RoundRepository
+import com.justneel.golfrangefinder.wear.round.session.RoundSession
+import com.justneel.golfrangefinder.wear.sync.PhoneSync
+import com.justneel.golfrangefinder.shared.round.RoundSnapshot
+import kotlinx.coroutines.CoroutineScope
+import com.justneel.golfrangefinder.wear.data.sim.SimulationController
+import com.justneel.golfrangefinder.wear.data.swing.SwingSource
+import com.justneel.golfrangefinder.wear.haptics.Haptics
+import io.mockk.mockk
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Before
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class RoundViewModelTest {
+    private val tee = LatLng(37.98, -122.06)
+    private fun north(p: LatLng, meters: Double) = LatLng(p.lat + meters / 111_195.0, p.lon)
+
+    private val hole1 = Hole(
+        ref = 1,
+        line = listOf(tee, north(tee, 300.0)),
+        green = north(tee, 300.0).let { g ->
+            listOf(
+                g.copy(lon = g.lon - 0.0001), g.copy(lon = g.lon + 0.0001),
+                north(g, 15.0).copy(lon = g.lon + 0.0001), north(g, 15.0).copy(lon = g.lon - 0.0001),
+            )
+        },
+    )
+    private val hole2 = hole1.copy(ref = 2, line = hole1.line.map { it.copy(lon = it.lon + 0.01) }, green = null)
+    private val course = Course(7L, "Test Course", listOf(hole1, hole2))
+
+    private val locations = MutableSharedFlow<PlayerLocation>(extraBufferCapacity = 8)
+    private val swings = MutableSharedFlow<SwingEvent>(extraBufferCapacity = 8)
+    private val savedRounds = mutableListOf<Round>()
+    private val sentToPhone = mutableListOf<Round>()
+
+    private val dispatcher = UnconfinedTestDispatcher()
+
+    @Before
+    fun setUp() {
+        Dispatchers.setMain(dispatcher)
+    }
+
+    @After
+    fun tearDown() {
+        Dispatchers.resetMain()
+    }
+
+    private val inProgress = object : InProgressRoundStore {
+        var snapshot: RoundSnapshot? = null
+        override suspend fun save(snapshot: RoundSnapshot) { this.snapshot = snapshot }
+        override suspend fun load() = snapshot
+        override suspend fun clear() { snapshot = null }
+    }
+
+    private val courseRepository = object : CourseRepository {
+        override suspend fun courses() = listOf(CourseSummary(7L, "Test Course", 2))
+        override suspend fun course(osmId: Long) = course.takeIf { osmId == 7L }
+        override suspend fun save(course: Course) = Unit
+    }
+
+    private val roundRepository = object : RoundRepository {
+        override suspend fun save(round: Round) { savedRounds += round }
+        override suspend fun get(id: String) = savedRounds.firstOrNull { it.id == id }
+        override suspend fun all() = savedRounds.toList()
+    }
+
+    private fun createSession(scope: CoroutineScope) = RoundSession(
+        context = mockk(relaxed = true),
+        scope = scope,
+        courseRepository = courseRepository,
+        roundRepository = roundRepository,
+        inProgressStore = inProgress,
+        locationSource = object : LocationSource { override fun locations() = locations },
+        swingSource = object : SwingSource { override fun swings() = swings },
+        haptics = mockk(relaxed = true),
+        phoneSync = object : PhoneSync { override suspend fun sendRound(round: Round) { sentToPhone += round } },
+    )
+
+    private fun createViewModel(
+        scope: CoroutineScope,
+        session: RoundSession = createSession(scope),
+        startingHole: Int = 1,
+    ) = RoundViewModel(
+        savedStateHandle = SavedStateHandle(mapOf<String, Any>(Routes.ARG_COURSE_ID to 7L, Routes.ARG_STARTING_HOLE to startingHole)),
+        session = session,
+        clubBagRepository = object : ClubBagRepository {
+            override val bag: Flow<ClubBag> = MutableStateFlow(ClubBag.Default)
+            override suspend fun save(bag: ClubBag) = Unit
+        },
+        roundRepository = roundRepository,
+        headingSource = object : HeadingSource { override fun headingDegrees() = flowOf(0f) },
+        simulation = SimulationController(),
+        imageryRepository = object : ImageryRepository {
+            override suspend fun forCourse(courseId: Long) = null
+            override suspend fun save(courseId: Long, jpeg: ByteArray, boundsJson: String) = Unit
+        },
+    )
+
+    private fun fix(position: LatLng) = PlayerLocation(position, accuracyMeters = 4f, timestampMs = System.currentTimeMillis())
+
+    @Test
+    fun showsTheHoleOnceThereIsAGpsFix() = runTest(dispatcher) {
+        val viewModel = createViewModel(backgroundScope)
+        assertThat(viewModel.uiState.value.scene).isNull()
+
+        locations.emit(fix(tee))
+
+        val state = viewModel.uiState.value
+        assertThat(state.loading).isFalse()
+        assertThat(state.holeRef).isEqualTo(1)
+        assertThat(state.scene).isNotNull()
+        assertThat(state.scene!!.greenDistances!!.centerYards).isWithin(3.0).of(336.0)
+    }
+
+    @Test
+    fun aDetectedSwingAsksForTheClubThenTheRating() = runTest(dispatcher) {
+        val viewModel = createViewModel(backgroundScope)
+        locations.emit(fix(tee))
+
+        swings.emit(SwingEvent(System.currentTimeMillis(), 900.0, 700))
+        val confirm = viewModel.uiState.value.confirm
+        assertThat(confirm?.step).isEqualTo(ConfirmStep.Club)
+        // A 336 yard hole calls for the driver.
+        assertThat(confirm?.suggestedClubId).isEqualTo("driver")
+
+        viewModel.onClubSelected("driver")
+        assertThat(viewModel.uiState.value.confirm?.step).isEqualTo(ConfirmStep.Rating)
+
+        viewModel.onShotRated(ShotRating.Good)
+        val state = viewModel.uiState.value
+        assertThat(state.confirm).isNull()
+        assertThat(state.shots).isEqualTo(1)
+        assertThat(state.strokeNumber).isEqualTo(2)
+    }
+
+    @Test
+    fun aPracticeSwingIsDiscarded() = runTest(dispatcher) {
+        val viewModel = createViewModel(backgroundScope)
+        locations.emit(fix(tee))
+        swings.emit(SwingEvent(System.currentTimeMillis(), 900.0, 700))
+
+        viewModel.onNotAShot()
+
+        assertThat(viewModel.uiState.value.confirm).isNull()
+        assertThat(viewModel.uiState.value.shots).isEqualTo(0)
+    }
+
+    @Test
+    fun savingPuttsCompletesTheHoleAndPointsToTheNextTee() = runTest(dispatcher) {
+        val viewModel = createViewModel(backgroundScope)
+        locations.emit(fix(tee))
+        swings.emit(SwingEvent(System.currentTimeMillis(), 900.0, 700))
+        viewModel.onClubSelected("driver")
+        viewModel.onShotRated(ShotRating.Good)
+
+        locations.emit(fix(north(tee, 310.0)))
+        assertThat(viewModel.uiState.value.phase).isEqualTo(HolePhase.OnGreen)
+
+        viewModel.onPuttsConfirmed(2)
+
+        val state = viewModel.uiState.value
+        assertThat(state.phase).isEqualTo(HolePhase.HoleComplete)
+        assertThat(state.nextTee?.holeRef).isEqualTo(2)
+        assertThat(state.nextTee?.yards).isGreaterThan(0)
+    }
+
+    @Test
+    fun walkingToTheNextTeeStartsTheNextHole() = runTest(dispatcher) {
+        val viewModel = createViewModel(backgroundScope)
+        locations.emit(fix(tee))
+        viewModel.onMarkOnGreen()
+        viewModel.onPuttsConfirmed(2)
+
+        locations.emit(fix(hole2.tee))
+
+        assertThat(viewModel.uiState.value.holeRef).isEqualTo(2)
+        assertThat(viewModel.uiState.value.phase).isEqualTo(HolePhase.Playing)
+    }
+
+    @Test
+    fun finishingTheLastHoleSavesTheRound() = runTest(dispatcher) {
+        val viewModel = createViewModel(backgroundScope)
+        locations.emit(fix(tee))
+        viewModel.onMarkOnGreen()
+        viewModel.onPuttsConfirmed(2)
+        locations.emit(fix(hole2.tee))
+        viewModel.onMarkOnGreen()
+        viewModel.onPuttsConfirmed(3)
+
+        val roundId = viewModel.uiState.value.finishedRoundId
+        assertThat(roundId).isNotNull()
+        assertThat(savedRounds.single().totalStrokes).isEqualTo(5)
+        // The finished round also goes to the phone.
+        assertThat(sentToPhone.single().id).isEqualTo(roundId)
+    }
+
+    @Test
+    fun aRoundInProgressCanBeResumedAfterTheSessionIsLost() = runTest(dispatcher) {
+        val first = createViewModel(backgroundScope)
+        locations.emit(fix(tee))
+        swings.emit(SwingEvent(System.currentTimeMillis(), 900.0, 700))
+        first.onClubSelected("driver")
+        first.onShotRated(ShotRating.Good)
+        assertThat(inProgress.snapshot?.shots).hasSize(1)
+
+        // The process is killed. A new session picks the round up from storage.
+        val secondSession = createSession(backgroundScope)
+        assertThat(secondSession.resume()).isTrue()
+
+        val round = secondSession.state.value.round!!
+        assertThat(round.shots).hasSize(1)
+        assertThat(round.shots.single().clubId).isEqualTo("driver")
+        assertThat(round.currentHole.ref).isEqualTo(1)
+    }
+
+    @Test
+    fun finishingARoundClearsTheSavedProgress() = runTest(dispatcher) {
+        val viewModel = createViewModel(backgroundScope)
+        locations.emit(fix(tee))
+        viewModel.onMarkOnGreen()
+        viewModel.onPuttsConfirmed(2)
+        locations.emit(fix(hole2.tee))
+        viewModel.onMarkOnGreen()
+        viewModel.onPuttsConfirmed(2)
+
+        assertThat(inProgress.snapshot).isNull()
+    }
+}

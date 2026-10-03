@@ -1,0 +1,220 @@
+package com.justneel.golfrangefinder.phone
+
+import com.google.common.truth.Truth.assertThat
+import com.justneel.golfrangefinder.phone.bag.BagViewModel
+import com.justneel.golfrangefinder.phone.courses.CoursesViewModel
+import com.justneel.golfrangefinder.phone.coursedetail.CourseDetailViewModel
+import com.justneel.golfrangefinder.phone.data.bag.ClubBagRepository
+import com.justneel.golfrangefinder.phone.data.course.CourseRepository
+import com.justneel.golfrangefinder.phone.data.location.CurrentLocationProvider
+import com.justneel.golfrangefinder.phone.nearby.LocationUnavailableException
+import com.justneel.golfrangefinder.phone.nearby.NearbyViewModel
+import com.justneel.golfrangefinder.shared.club.ClubBag
+import com.justneel.golfrangefinder.shared.geo.LatLng
+import com.justneel.golfrangefinder.shared.model.Course
+import com.justneel.golfrangefinder.shared.model.Hole
+import com.justneel.golfrangefinder.shared.api.CourseSummaryDto
+import io.mockk.coEvery
+import io.mockk.coVerify
+import com.justneel.golfrangefinder.phone.sync.WatchSync
+import io.mockk.mockk
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.launch
+import org.junit.After
+import org.junit.Before
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class ViewModelTests {
+    private val dispatcher = UnconfinedTestDispatcher()
+
+    @Before
+    fun setUp() = Dispatchers.setMain(dispatcher)
+
+    @After
+    fun tearDown() = Dispatchers.resetMain()
+
+    private val here = LatLng(37.98, -122.06)
+    private val hole = Hole(1, listOf(here, LatLng(37.981, -122.06)), green = listOf(here, here, here))
+    private val course = Course(5L, "Test Course", listOf(hole))
+
+    @Test
+    fun coursesListShowsSavedCourses() = runTest(dispatcher) {
+        val repo = mockk<CourseRepository>()
+        coEvery { repo.savedCourses() } returns listOf(course)
+
+        val state = CoursesViewModel(repo).uiState.value
+
+        assertThat(state.courses).isInstanceOf(Success::class.java)
+        val item = state.courses()!!.single()
+        assertThat(item.name).isEqualTo("Test Course")
+        assertThat(item.isPlayable).isTrue()
+    }
+
+    @Test
+    fun coursesListReportsAFailure() = runTest(dispatcher) {
+        val repo = mockk<CourseRepository>()
+        coEvery { repo.savedCourses() } throws IllegalStateException("disk error")
+
+        assertThat(CoursesViewModel(repo).uiState.value.courses).isInstanceOf(Fail::class.java)
+    }
+
+    @Test
+    fun nearbySearchFailsWithoutALocation() = runTest(dispatcher) {
+        val locationProvider = mockk<CurrentLocationProvider>()
+        coEvery { locationProvider.currentPosition() } returns null
+        val viewModel = NearbyViewModel(mockk(), locationProvider)
+
+        viewModel.search()
+
+        val search = viewModel.uiState.value.search
+        assertThat(search).isInstanceOf(Fail::class.java)
+        assertThat((search as Fail).error).isInstanceOf(LocationUnavailableException::class.java)
+    }
+
+    @Test
+    fun nearbyDownloadMarksTheCourseSaved() = runTest(dispatcher) {
+        val repo = mockk<CourseRepository>()
+        val summary = CourseSummaryDto(5L, "Test Course", here, holeCount = 9, hasScorecard = true)
+        coEvery { repo.findNearby(here) } returns listOf(summary)
+        coEvery { repo.download(5L) } returns course
+        val locationProvider = mockk<CurrentLocationProvider>()
+        coEvery { locationProvider.currentPosition() } returns here
+        val viewModel = NearbyViewModel(repo, locationProvider)
+
+        viewModel.search()
+        viewModel.download(summary)
+
+        assertThat(viewModel.uiState.value.search()).containsExactly(summary)
+        assertThat(viewModel.uiState.value.downloaded).containsExactly(5L)
+        assertThat(viewModel.uiState.value.downloading).isEmpty()
+    }
+
+    @Test
+    fun nearbyDownloadShowsAnErrorWhenEveryServerFails() = runTest(dispatcher) {
+        val repo = mockk<CourseRepository>()
+        coEvery { repo.download(5L) } throws RuntimeException("All Overpass endpoints failed")
+        val viewModel = NearbyViewModel(repo, mockk())
+
+        viewModel.download(CourseSummaryDto(5L, "Test Course", here, holeCount = 9, hasScorecard = true))
+
+        assertThat(viewModel.uiState.value.downloadError).contains("Overpass")
+        assertThat(viewModel.uiState.value.downloaded).isEmpty()
+    }
+
+    @Test
+    fun bagListsEveryStandardClubAndSavesChanges() = runTest(dispatcher) {
+        val bag = MutableStateFlow(ClubBag.Default)
+        val saved = mutableListOf<ClubBag>()
+        val repo = object : ClubBagRepository {
+            override val bag = bag
+            override suspend fun save(bag: ClubBag) { saved += bag; this.bag.value = bag }
+        }
+        val sync = mockk<WatchSync>(relaxed = true)
+        val viewModel = BagViewModel(repo, sync)
+        // The bag state only updates while something collects it.
+        backgroundScope.launchCollect(viewModel)
+
+        assertThat(viewModel.uiState.value.clubCount).isEqualTo(12)
+
+        viewModel.setInBag("driver", false)
+        assertThat(saved.last().find("driver")).isNull()
+        // The driver is still listed, so it can be switched back on.
+        assertThat(viewModel.uiState.value.items.any { it.club.id == "driver" && !it.inBag }).isTrue()
+
+        viewModel.adjustCarry("7i", 5)
+        assertThat(saved.last().find("7i")?.typicalCarryYards).isEqualTo(155)
+        // Every change goes to the watch.
+        coVerify(exactly = 2) { sync.sendBag(any()) }
+    }
+
+    private fun kotlinx.coroutines.CoroutineScope.launchCollect(viewModel: BagViewModel) =
+        launch { viewModel.uiState.collect { } }
+
+    @Test
+    fun courseDetailSendsTheCourseToTheWatch() = runTest(dispatcher) {
+        val repo = mockk<CourseRepository>()
+        coEvery { repo.get(5L) } returns course
+        val bounds = """{"minLat":1.0,"minLon":2.0,"maxLat":3.0,"maxLon":4.0,"width":10,"height":20}"""
+        coEvery { repo.imagery(5L) } returns com.justneel.golfrangefinder.phone.data.course.StoredImagery(
+            byteArrayOf(1, 2, 3), com.justneel.golfrangefinder.shared.imagery.ImageBounds.decode(bounds), bounds,
+        )
+        val sync = mockk<WatchSync>(relaxed = true)
+        val viewModel = CourseDetailViewModel(androidx.lifecycle.SavedStateHandle(mapOf<String, Any>("courseId" to 5L)), repo, sync)
+
+        viewModel.sendToWatch()
+
+        coVerify { sync.sendCourse(course) }
+        // The imagery goes along with the course.
+        coVerify { sync.sendImagery(5L, any(), bounds) }
+        assertThat(viewModel.uiState.value.sendToWatch).isInstanceOf(Success::class.java)
+    }
+
+    @Test
+    fun aCourseWithoutImageryStillSends() = runTest(dispatcher) {
+        val repo = mockk<CourseRepository>()
+        coEvery { repo.get(5L) } returns course
+        coEvery { repo.imagery(5L) } returns null
+        val sync = mockk<WatchSync>(relaxed = true)
+        val viewModel = CourseDetailViewModel(androidx.lifecycle.SavedStateHandle(mapOf<String, Any>("courseId" to 5L)), repo, sync)
+
+        viewModel.sendToWatch()
+
+        coVerify(exactly = 0) { sync.sendImagery(any(), any(), any()) }
+        assertThat(viewModel.uiState.value.sendToWatch).isInstanceOf(Success::class.java)
+    }
+
+    @Test
+    fun courseDetailReportsWhenTheWatchCantBeReached() = runTest(dispatcher) {
+        val repo = mockk<CourseRepository>()
+        coEvery { repo.get(5L) } returns course
+        coEvery { repo.imagery(5L) } returns null
+        val sync = mockk<WatchSync>()
+        coEvery { sync.sendCourse(any()) } throws RuntimeException("API not available")
+        val viewModel = CourseDetailViewModel(androidx.lifecycle.SavedStateHandle(mapOf<String, Any>("courseId" to 5L)), repo, sync)
+
+        viewModel.sendToWatch()
+
+        assertThat(viewModel.uiState.value.sendToWatch).isInstanceOf(Fail::class.java)
+    }
+
+    @Test
+    fun roundDetailNamesClubsAndKeepsDistances() = runTest(dispatcher) {
+        val round = com.justneel.golfrangefinder.shared.round.Round(
+            id = "r1", courseId = 5L, courseName = "Test Course", startedAtMs = 0L,
+            holes = listOf(
+                com.justneel.golfrangefinder.shared.round.HoleScore(
+                    holeRef = 1,
+                    shots = listOf(
+                        com.justneel.golfrangefinder.shared.round.Shot(1, 1, "driver", com.justneel.golfrangefinder.shared.round.ShotRating.Good, here, 0L, 240),
+                        // A club that was later removed from the bag still gets its name.
+                        com.justneel.golfrangefinder.shared.round.Shot(1, 2, "7i", com.justneel.golfrangefinder.shared.round.ShotRating.Bad, here, 0L, null),
+                    ),
+                    putts = 2,
+                ),
+            ),
+        )
+        val roundRepo = mockk<com.justneel.golfrangefinder.phone.data.round.RoundRepository>()
+        coEvery { roundRepo.get("r1") } returns round
+        val bagRepo = object : ClubBagRepository {
+            override val bag = MutableStateFlow(ClubBag(ClubBag.Default.clubs.filter { it.id == "driver" }))
+            override suspend fun save(bag: ClubBag) = Unit
+        }
+
+        val viewModel = com.justneel.golfrangefinder.phone.rounddetail.RoundDetailViewModel(
+            androidx.lifecycle.SavedStateHandle(mapOf<String, Any>("roundId" to "r1")), roundRepo, bagRepo,
+        )
+
+        val detail = viewModel.uiState.value.detail()!!
+        assertThat(detail.totalStrokes).isEqualTo(4)
+        assertThat(detail.holes.single().shots.map { it.clubName }).containsExactly("Driver", "7 Iron").inOrder()
+        assertThat(detail.holes.single().shots[0].distanceYards).isEqualTo(240)
+        assertThat(detail.holes.single().shots[1].distanceYards).isNull()
+    }
+}
