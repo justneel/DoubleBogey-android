@@ -39,9 +39,9 @@ import kotlin.math.roundToInt
 fun HoleMap(scene: HoleScene, imagery: CourseImagery? = null, modifier: Modifier = Modifier.fillMaxSize()) {
     val textMeasurer = rememberTextMeasurer()
     Canvas(modifier) {
-        // The scene is laid out in a square of scene.size units. Scale it to the canvas.
-        val scale = size.minDimension / scene.size.toFloat()
-        val offset = Offset((size.width - size.minDimension) / 2f, (size.height - size.minDimension) / 2f)
+        // The scene is laid out in a rectangle of scene.width by scene.height units. Scale it to fit the canvas and center it.
+        val scale = minOf(size.width / scene.width.toFloat(), size.height / scene.height.toFloat())
+        val offset = Offset((size.width - scene.width.toFloat() * scale) / 2f, (size.height - scene.height.toFloat() * scale) / 2f)
         fun ScreenPoint.px() = Offset(offset.x + x.toFloat() * scale, offset.y + y.toFloat() * scale)
         fun List<ScreenPoint>.path() = map { it.px() }.smoothClosedPath()
 
