@@ -6,9 +6,6 @@ import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.os.SystemClock
-import com.justneel.golfrangefinder.shared.swing.MotionSample
-import com.justneel.golfrangefinder.shared.swing.SwingDetector
-import com.justneel.golfrangefinder.shared.swing.SwingEvent
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow

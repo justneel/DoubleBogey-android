@@ -12,7 +12,7 @@ import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.withTransform
-import com.justneel.golfrangefinder.shared.watch.ScenePlacement
+import com.justneel.golfrangefinder.shared.scene.ScenePlacement
 import com.justneel.golfrangefinder.wear.data.imagery.CourseImagery
 
 /** How much color the imagery keeps outside the highlighted area, and how dark the scrim over it is. */

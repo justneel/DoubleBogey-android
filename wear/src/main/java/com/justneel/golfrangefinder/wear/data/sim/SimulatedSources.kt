@@ -1,6 +1,6 @@
 package com.justneel.golfrangefinder.wear.data.sim
 
-import com.justneel.golfrangefinder.shared.swing.SwingEvent
+import com.justneel.golfrangefinder.wear.data.swing.SwingEvent
 import com.justneel.golfrangefinder.wear.data.heading.HeadingSource
 import com.justneel.golfrangefinder.wear.data.location.LocationSource
 import com.justneel.golfrangefinder.wear.data.location.PlayerLocation

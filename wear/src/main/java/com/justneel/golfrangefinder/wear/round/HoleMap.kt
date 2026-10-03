@@ -30,15 +30,15 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.sp
-import com.justneel.golfrangefinder.shared.watch.ScreenPoint
-import com.justneel.golfrangefinder.shared.watch.WatchScene
+import com.justneel.golfrangefinder.shared.scene.ScreenPoint
+import com.justneel.golfrangefinder.shared.scene.HoleScene
 import com.justneel.golfrangefinder.wear.data.imagery.CourseImagery
 import com.justneel.golfrangefinder.wear.ui.theme.GolfColors
 import kotlin.math.roundToInt
 
-/** Draws a [WatchScene]: the hole from the player's position, with distance labels. */
+/** Draws a [HoleScene]: the hole from the player's position, with distance labels. */
 @Composable
-fun HoleMap(scene: WatchScene, imagery: CourseImagery? = null, modifier: Modifier = Modifier.fillMaxSize()) {
+fun HoleMap(scene: HoleScene, imagery: CourseImagery? = null, modifier: Modifier = Modifier.fillMaxSize()) {
     val textMeasurer = rememberTextMeasurer()
     Canvas(modifier) {
         // The scene is laid out in a square of scene.size units. Scale it to the canvas.
@@ -132,7 +132,7 @@ fun HoleMap(scene: WatchScene, imagery: CourseImagery? = null, modifier: Modifie
  * Draws aerial imagery across the whole screen, dimmed. The hole's own features (fairway, green, bunkers,
  * water) are cut out of the dimming, so the area the player is working with stands out.
  */
-private fun DrawScope.drawAerialMap(scene: WatchScene, imagery: CourseImagery, scale: Float, offset: Offset) {
+private fun DrawScope.drawAerialMap(scene: HoleScene, imagery: CourseImagery, scale: Float, offset: Offset) {
     fun ScreenPoint.px() = Offset(offset.x + x.toFloat() * scale, offset.y + y.toFloat() * scale)
     fun List<ScreenPoint>.path() = map { it.px() }.smoothClosedPath()
 

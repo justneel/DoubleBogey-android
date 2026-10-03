@@ -21,7 +21,7 @@ import androidx.wear.compose.foundation.CurvedLayout
 import androidx.wear.compose.foundation.CurvedTextStyle
 import androidx.wear.compose.foundation.basicCurvedText
 import androidx.wear.compose.material3.Text
-import com.justneel.golfrangefinder.shared.watch.WatchScene
+import com.justneel.golfrangefinder.shared.scene.HoleScene
 import com.justneel.golfrangefinder.wear.R
 import com.justneel.golfrangefinder.wear.ui.theme.GolfColors
 import kotlin.math.roundToInt
@@ -31,7 +31,7 @@ import kotlin.math.roundToInt
 @Composable
 fun HoleUI(
     state: RoundViewState,
-    scene: WatchScene?,
+    scene: HoleScene?,
     onOpenMenu: () -> Unit,
     modifier: Modifier = Modifier,
 ) {

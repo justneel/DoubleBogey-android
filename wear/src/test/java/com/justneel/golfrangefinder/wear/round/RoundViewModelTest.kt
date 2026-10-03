@@ -9,7 +9,7 @@ import com.justneel.golfrangefinder.shared.model.Hole
 import com.justneel.golfrangefinder.shared.round.HolePhase
 import com.justneel.golfrangefinder.shared.round.Round
 import com.justneel.golfrangefinder.shared.round.ShotRating
-import com.justneel.golfrangefinder.shared.swing.SwingEvent
+import com.justneel.golfrangefinder.wear.data.swing.SwingEvent
 import com.justneel.golfrangefinder.wear.Routes
 import com.justneel.golfrangefinder.wear.data.bag.ClubBagRepository
 import com.justneel.golfrangefinder.wear.data.course.CourseRepository

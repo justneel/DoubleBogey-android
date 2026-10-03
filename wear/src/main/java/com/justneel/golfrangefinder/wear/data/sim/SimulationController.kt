@@ -1,7 +1,7 @@
 package com.justneel.golfrangefinder.wear.data.sim
 
 import com.justneel.golfrangefinder.shared.geo.LatLng
-import com.justneel.golfrangefinder.shared.swing.SwingEvent
+import com.justneel.golfrangefinder.wear.data.swing.SwingEvent
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow

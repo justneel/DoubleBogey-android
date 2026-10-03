@@ -6,7 +6,7 @@ import com.justneel.golfrangefinder.shared.model.Course
 import com.justneel.golfrangefinder.shared.model.CourseJson
 import com.justneel.golfrangefinder.shared.osm.OsmCourseParser
 import com.justneel.golfrangefinder.shared.osm.OverpassClient
-import com.justneel.golfrangefinder.shared.watch.WatchLayout
+import com.justneel.golfrangefinder.shared.scene.HoleLayout
 import kotlinx.coroutines.runBlocking
 import java.io.File
 import kotlin.math.roundToInt
@@ -72,14 +72,14 @@ private fun buildMocks(course: Course): String {
     screens += Triple(
         "1. Tee, hole ${h1.ref}",
         "Straight hole. Pin and green distances from the tee.",
-        MockSvg.holeScreen(WatchLayout.build(h1, h1.tee), "Hole ${h1.ref}", "Shot 1 · ${h1.lengthYards.roundToInt()} yd"),
+        MockSvg.holeScreen(HoleLayout.build(h1, h1.tee), "Hole ${h1.ref}", "Shot 1 · ${h1.lengthYards.roundToInt()} yd"),
     )
 
     val h3 = hole(3)
     screens += Triple(
         "2. Tee, dogleg",
         "The map points at the bend. The yellow marker shows the distance to the bend.",
-        MockSvg.holeScreen(WatchLayout.build(h3, h3.tee), "Hole ${h3.ref}", "Shot 1 · dogleg"),
+        MockSvg.holeScreen(HoleLayout.build(h3, h3.tee), "Hole ${h3.ref}", "Shot 1 · dogleg"),
     )
 
     screens += Triple("3. Confirm club", "Crown scrolls clubs. The last club is preselected.", MockSvg.clubScreen())
@@ -90,14 +90,14 @@ private fun buildMocks(course: Course): String {
     screens += Triple(
         "5. Approach, hole ${h4.ref}",
         "Same hole 120 yd out. The sand label is front to carry.",
-        MockSvg.holeScreen(WatchLayout.build(h4, approach), "Hole ${h4.ref}", "Shot 2"),
+        MockSvg.holeScreen(HoleLayout.build(h4, approach), "Hole ${h4.ref}", "Shot 2"),
     )
 
     val h8 = hole(8)
     screens += Triple(
         "6. Water on the line",
         "Hole ${h8.ref} from the tee. Water labels are front to carry.",
-        MockSvg.holeScreen(WatchLayout.build(h8, h8.tee), "Hole ${h8.ref}", "Shot 1 · ${h8.lengthYards.roundToInt()} yd"),
+        MockSvg.holeScreen(HoleLayout.build(h8, h8.tee), "Hole ${h8.ref}", "Shot 1 · ${h8.lengthYards.roundToInt()} yd"),
     )
 
     screens += Triple("7. Green", "Putt suggestion. Use + and − to adjust.", MockSvg.puttsScreen(strokes = 3, putts = 2, holeNumber = h4.ref))

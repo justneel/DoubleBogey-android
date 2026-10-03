@@ -12,8 +12,8 @@ import com.justneel.golfrangefinder.shared.round.ClubSuggester
 import com.justneel.golfrangefinder.shared.round.HolePhase
 import com.justneel.golfrangefinder.shared.round.RoundState
 import com.justneel.golfrangefinder.shared.round.ShotRating
-import com.justneel.golfrangefinder.shared.watch.WalkLayout
-import com.justneel.golfrangefinder.shared.watch.WatchLayout
+import com.justneel.golfrangefinder.shared.scene.WalkLayout
+import com.justneel.golfrangefinder.shared.scene.HoleLayout
 import com.justneel.golfrangefinder.wear.BuildConfig
 import com.justneel.golfrangefinder.wear.Routes
 import com.justneel.golfrangefinder.wear.data.bag.ClubBagRepository
@@ -217,11 +217,11 @@ class RoundViewModel @Inject constructor(
             holePar = hole.effectivePar,
             shots = state.shots.size,
             scene = position?.let {
-                WatchLayout.build(
+                HoleLayout.build(
                     hole, it,
                     accuracyMeters = sessionState.accuracyMeters?.toDouble(),
                     // After the first shot, a line of text curves along the bottom edge, so the map ends higher.
-                    mapBottom = if (state.shots.isEmpty()) WatchLayout.MAP_BOTTOM else MAP_BOTTOM_WITH_SHOT_LINE,
+                    mapBottom = if (state.shots.isEmpty()) HoleLayout.MAP_BOTTOM else MAP_BOTTOM_WITH_SHOT_LINE,
                 )
             },
             lastShotYards = lastShotYards(state),

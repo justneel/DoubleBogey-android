@@ -14,8 +14,8 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.rememberTextMeasurer
-import com.justneel.golfrangefinder.shared.watch.ScreenPoint
-import com.justneel.golfrangefinder.shared.watch.WalkScene
+import com.justneel.golfrangefinder.shared.scene.ScreenPoint
+import com.justneel.golfrangefinder.shared.scene.WalkScene
 import com.justneel.golfrangefinder.wear.data.imagery.CourseImagery
 import com.justneel.golfrangefinder.wear.ui.theme.GolfColors
 

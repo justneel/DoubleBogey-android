@@ -1,4 +1,4 @@
-package com.justneel.golfrangefinder.shared.swing
+package com.justneel.golfrangefinder.wear.data.swing
 
 /** One reading from the watch's gyroscope. */
 data class MotionSample(

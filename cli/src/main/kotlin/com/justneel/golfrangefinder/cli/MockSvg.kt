@@ -1,8 +1,8 @@
 package com.justneel.golfrangefinder.cli
 
-import com.justneel.golfrangefinder.shared.watch.HazardMarker
-import com.justneel.golfrangefinder.shared.watch.ScreenPoint
-import com.justneel.golfrangefinder.shared.watch.WatchScene
+import com.justneel.golfrangefinder.shared.scene.HazardMarker
+import com.justneel.golfrangefinder.shared.scene.ScreenPoint
+import com.justneel.golfrangefinder.shared.scene.HoleScene
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -51,7 +51,7 @@ object MockSvg {
         text(100.0, 24.0, title, 11, "#cfd8cf", 600) + (sub?.let { text(100.0, 36.0, it, 9, "#8a968a") } ?: "")
 
     /** Where to put a hazard's label: on the side of the hazard that faces away from the line of play. */
-    private fun hazardLabel(h: HazardMarker, scene: WatchScene, text: String, fill: String): String {
+    private fun hazardLabel(h: HazardMarker, scene: HoleScene, text: String, fill: String): String {
         val cx = h.outline.map { it.x }.average()
         val top = h.outline.minOf { it.y }
         val lineX = scene.line.map { it.x }.average()
@@ -66,7 +66,7 @@ object MockSvg {
     }
 
     /** A hole map with distance markers, from the player's position. */
-    fun holeScreen(scene: WatchScene, title: String, sub: String): String {
+    fun holeScreen(scene: HoleScene, title: String, sub: String): String {
         val b = StringBuilder()
         b.append(header(title, sub))
         scene.fairways.forEach { b.append("""<polygon points="${pts(it)}" fill="$FAIRWAY" stroke="$FAIRWAY_EDGE" stroke-width="1.2" stroke-linejoin="round"/>""") }

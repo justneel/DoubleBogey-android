@@ -1,14 +1,9 @@
-package com.justneel.golfrangefinder.shared
+package com.justneel.golfrangefinder.wear.data.swing
 
-import com.justneel.golfrangefinder.shared.swing.MotionSample
-import com.justneel.golfrangefinder.shared.swing.SwingDetector
-import com.justneel.golfrangefinder.shared.swing.SwingEvent
+import com.google.common.truth.Truth.assertThat
+import org.junit.Test
 import kotlin.math.PI
 import kotlin.math.sin
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertNotNull
-import kotlin.test.assertTrue
 
 class SwingDetectorTest {
     private val stepMs = 10L
@@ -37,44 +32,43 @@ class SwingDetectorTest {
     @Test
     fun detectsAFullSwing() {
         val events = run(burst(startMs = 1_000, peak = 1_000.0, durationMs = 800))
-        assertEquals(1, events.size)
-        assertTrue(events.single().peakDegPerSec >= 990.0)
+        assertThat(events).hasSize(1)
+        assertThat(events.single().peakDegPerSec).isAtLeast(990.0)
     }
 
     @Test
     fun reportsTheTimeOfThePeak() {
         val event = run(burst(startMs = 1_000, peak = 1_000.0, durationMs = 800)).single()
         // A half-sine peaks in the middle of the burst.
-        assertEquals(1_400.0, event.timestampMs.toDouble(), 30.0)
+        assertThat(event.timestampMs.toDouble()).isWithin(30.0).of(1_400.0)
     }
 
     @Test
     fun ignoresWalkingAndGentleArmMotion() {
-        assertTrue(run(burst(startMs = 0, peak = 200.0, durationMs = 600)).isEmpty())
-        assertTrue(run(burst(startMs = 0, peak = 500.0, durationMs = 600)).isEmpty())
+        assertThat(run(burst(startMs = 0, peak = 200.0, durationMs = 600))).isEmpty()
+        assertThat(run(burst(startMs = 0, peak = 500.0, durationMs = 600))).isEmpty()
     }
 
     @Test
     fun ignoresABriefJolt() {
         // A bump of the wrist is fast but very short.
-        assertTrue(run(burst(startMs = 0, peak = 1_200.0, durationMs = 60)).isEmpty())
+        assertThat(run(burst(startMs = 0, peak = 1_200.0, durationMs = 60))).isEmpty()
     }
 
     @Test
     fun ignoresAMotionThatLastsTooLong() {
-        assertTrue(run(burst(startMs = 0, peak = 900.0, durationMs = 2_500)).isEmpty())
+        assertThat(run(burst(startMs = 0, peak = 900.0, durationMs = 2_500))).isEmpty()
     }
 
     @Test
     fun reportsOnlyOneSwingForARapidFollowUp() {
         val events = run(burst(1_000, 1_000.0, 800, quietAfterMs = 300) + burst(2_600, 1_000.0, 800))
-        assertEquals(1, events.size)
+        assertThat(events).hasSize(1)
     }
 
     @Test
     fun reportsTwoSwingsFarApart() {
         val events = run(burst(1_000, 1_000.0, 800) + burst(8_000, 900.0, 700))
-        assertEquals(2, events.size)
-        assertNotNull(events.last())
+        assertThat(events).hasSize(2)
     }
 }
