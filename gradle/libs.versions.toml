@@ -19,6 +19,7 @@ wearCompose = "1.5.3"
 wearComposeMaterial3 = "1.5.4"
 wearComposeNavigation = "1.5.4"
 wearOngoing = "1.1.0"
+wearRemoteInteractions = "1.2.0"
 wearToolingPreview = "1.0.0"
 mockk = "1.13.13"
 truth = "1.4.4"
@@ -49,6 +50,7 @@ wear-compose-navigation = { group = "androidx.wear.compose", name = "compose-nav
 wear-compose-tooling = { group = "androidx.wear.compose", name = "compose-ui-tooling", version.ref = "wearCompose" }
 wear-tooling-preview = { group = "androidx.wear", name = "wear-tooling-preview", version.ref = "wearToolingPreview" }
 wear-ongoing = { group = "androidx.wear", name = "wear-ongoing", version.ref = "wearOngoing" }
+wear-remote-interactions = { group = "androidx.wear", name = "wear-remote-interactions", version.ref = "wearRemoteInteractions" }
 
 hilt-android = { group = "com.google.dagger", name = "hilt-android", version.ref = "hilt" }
 hilt-compiler = { group = "com.google.dagger", name = "hilt-android-compiler", version.ref = "hilt" }

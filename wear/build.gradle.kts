@@ -23,10 +23,15 @@ android {
         debug {
             // The emulator has no real swings or GPS track, so debug builds simulate them.
             buildConfigField("boolean", "SIMULATE_SENSORS", "true")
+            // The phone starts every round. Debug builds also let you start one on the watch, for testing it without a
+            // phone. Turn that off with ./gradlew :wear:assembleDebug -PwatchStart=false, or by changing the default here.
+            val watchStart = (findProperty("watchStart") as String?)?.toBooleanStrictOrNull() ?: true
+            buildConfigField("boolean", "ALLOW_WATCH_START", "$watchStart")
         }
         release {
             isMinifyEnabled = false
             buildConfigField("boolean", "SIMULATE_SENSORS", "false")
+            buildConfigField("boolean", "ALLOW_WATCH_START", "false")
         }
     }
     compileOptions {

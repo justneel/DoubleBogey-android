@@ -8,6 +8,7 @@ import com.justneel.golfrangefinder.phone.data.round.InProgressRoundStore
 import com.justneel.golfrangefinder.phone.data.round.RoundRepository
 import com.justneel.golfrangefinder.phone.round.session.RoundInProgressException
 import com.justneel.golfrangefinder.phone.round.session.RoundSession
+import com.justneel.golfrangefinder.phone.sync.WatchLauncher
 import com.justneel.golfrangefinder.phone.sync.WatchSync
 import com.justneel.golfrangefinder.shared.club.ClubBag
 import com.justneel.golfrangefinder.shared.geo.LatLng
@@ -75,6 +76,17 @@ class RoundSessionTest {
     /** Holes that have a saved image. Others have none. */
     private var holesWithImages = emptySet<Int>()
 
+    private val openedOnWatch = mutableListOf<String>()
+    private var watchOpenFails = false
+
+    private val watchLauncher = object : WatchLauncher {
+        override suspend fun openRound(roundId: String) {
+            if (watchOpenFails) throw IllegalStateException("No watch is connected")
+            events += "open"
+            openedOnWatch += roundId
+        }
+    }
+
     private fun createSession(scope: CoroutineScope, playedCourse: Course = course): RoundSession {
         val courses = mockk<CourseRepository>()
         coEvery { courses.get(any()) } answers { playedCourse.takeIf { firstArg<Long>() == it.osmId } }
@@ -96,6 +108,7 @@ class RoundSessionTest {
                 override suspend fun save(bag: ClubBag) = Unit
             },
             watchSync = watchSync,
+            watchLauncher = watchLauncher,
         )
     }
 
@@ -111,7 +124,7 @@ class RoundSessionTest {
 
         session.start(5L, startingHole = 2)
 
-        assertThat(events).containsExactly("delete", "course:5", "bag", "copy").inOrder()
+        assertThat(events).containsExactly("delete", "course:5", "bag", "copy", "open").inOrder()
         val round = session.state.value.round!!
         assertThat(round.currentHole.ref).isEqualTo(2)
         assertThat(sentCopies.single().roundId).isEqualTo(round.roundId)
@@ -130,7 +143,7 @@ class RoundSessionTest {
         session.start(5L, startingHole = 3)
 
         assertThat(events).containsExactly(
-            "delete", "course:5", "imagery:3", "imagery:4", "bag", "copy", "imagery:1", "imagery:2",
+            "delete", "course:5", "imagery:3", "imagery:4", "bag", "copy", "open", "imagery:1", "imagery:2",
         ).inOrder()
     }
 
@@ -142,6 +155,27 @@ class RoundSessionTest {
         session.start(5L, startingHole = 1)
 
         assertThat(events.filter { it.startsWith("imagery") }).containsExactly("imagery:2")
+    }
+
+    @Test
+    fun startingARoundOpensTheWatchAppOnItAfterTheRoundIsSent() = runTest(dispatcher) {
+        val session = createSession(backgroundScope)
+
+        session.start(5L, startingHole = 1)
+
+        assertThat(openedOnWatch).containsExactly(session.state.value.round!!.roundId)
+        assertThat(events.indexOf("open")).isGreaterThan(events.indexOf("copy"))
+    }
+
+    @Test
+    fun aWatchThatCantBeOpenedDoesNotStopTheRound() = runTest(dispatcher) {
+        watchOpenFails = true
+        val session = createSession(backgroundScope)
+
+        session.start(5L, startingHole = 1)
+
+        assertThat(session.state.value.round).isNotNull()
+        assertThat(session.state.value.watchSyncFailed).isFalse()
     }
 
     @Test

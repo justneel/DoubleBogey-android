@@ -11,13 +11,21 @@ import com.justneel.golfrangefinder.shared.round.ShotRating
 import com.justneel.golfrangefinder.wear.data.course.CourseSummary
 import com.justneel.golfrangefinder.wear.start.StartUI
 import com.justneel.golfrangefinder.wear.start.StartViewState
+import com.justneel.golfrangefinder.wear.start.WaitingUI
 import com.justneel.golfrangefinder.wear.summary.SummaryUI
 import com.justneel.golfrangefinder.wear.summary.SummaryViewState
 
 private val buchanan = CourseSummary(Fixtures.course.osmId, Fixtures.course.name ?: "", Fixtures.course.holes.size)
 
 @PreviewTest
-@Preview(name = "Start", device = ROUND_WATCH)
+@Preview(name = "Waiting for the phone", device = ROUND_WATCH)
+@Composable
+fun WaitingForThePhone() {
+    WatchPreview { WaitingUI().Content() }
+}
+
+@PreviewTest
+@Preview(name = "Debug start", device = ROUND_WATCH)
 @Composable
 fun StartScreen() {
     WatchPreview {
@@ -27,7 +35,7 @@ fun StartScreen() {
 }
 
 @PreviewTest
-@Preview(name = "Start with a round to resume", device = ROUND_WATCH)
+@Preview(name = "Debug start with a round to resume", device = ROUND_WATCH)
 @Composable
 fun StartScreenWithResume() {
     WatchPreview {

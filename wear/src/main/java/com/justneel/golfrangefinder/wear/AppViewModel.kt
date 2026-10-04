@@ -27,7 +27,12 @@ class AppViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
     init {
-        viewModelScope.launch { ingester.ingestExisting() }
+        viewModelScope.launch {
+            // A round saved on the watch comes back first. The phone's copy, which may say the round has ended, is then
+            // merged into it. In the other order, a round the phone already ended would be started again.
+            session.resume()
+            ingester.ingestExisting()
+        }
     }
 
     /** Called when the app is on screen. */

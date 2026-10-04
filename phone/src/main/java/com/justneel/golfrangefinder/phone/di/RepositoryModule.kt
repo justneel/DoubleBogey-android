@@ -11,6 +11,8 @@ import com.justneel.golfrangefinder.phone.data.location.PlayerLocationSource
 import com.justneel.golfrangefinder.phone.data.course.DecodingHoleImageryLoader
 import com.justneel.golfrangefinder.phone.data.course.HoleImageryLoader
 import com.justneel.golfrangefinder.phone.sync.DataLayerWatchConnection
+import com.justneel.golfrangefinder.phone.sync.RemoteActivityWatchLauncher
+import com.justneel.golfrangefinder.phone.sync.WatchLauncher
 import com.justneel.golfrangefinder.phone.sync.WatchConnection
 import com.justneel.golfrangefinder.phone.data.round.FileInProgressRoundStore
 import com.justneel.golfrangefinder.phone.data.round.FileRoundRepository
@@ -59,6 +61,9 @@ internal interface RepositoryModule {
 
     @Binds
     fun watchConnection(impl: DataLayerWatchConnection): WatchConnection
+
+    @Binds
+    fun watchLauncher(impl: RemoteActivityWatchLauncher): WatchLauncher
 
     @Binds
     fun holeImageryLoader(impl: DecodingHoleImageryLoader): HoleImageryLoader

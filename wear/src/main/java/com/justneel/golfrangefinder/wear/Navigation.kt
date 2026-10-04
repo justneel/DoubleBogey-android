@@ -2,7 +2,8 @@ package com.justneel.golfrangefinder.wear
 
 /** Route names and argument keys for the watch app's screens. */
 object Routes {
-    const val START = "start"
+    /** The first screen. It waits for the phone to start a round. */
+    const val WAITING = "waiting"
 
     const val ARG_COURSE_ID = "courseId"
     const val ARG_STARTING_HOLE = "startingHole"

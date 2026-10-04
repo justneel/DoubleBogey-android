@@ -5,6 +5,7 @@ import com.justneel.golfrangefinder.phone.data.course.CourseRepository
 import com.justneel.golfrangefinder.phone.data.round.InProgressRoundStore
 import com.justneel.golfrangefinder.phone.data.round.RoundRepository
 import com.justneel.golfrangefinder.phone.di.ApplicationScope
+import com.justneel.golfrangefinder.phone.sync.WatchLauncher
 import com.justneel.golfrangefinder.phone.sync.WatchSync
 import com.justneel.golfrangefinder.shared.geo.LatLng
 import com.justneel.golfrangefinder.shared.round.Device
@@ -59,6 +60,7 @@ class RoundSession @Inject constructor(
     private val inProgressStore: InProgressRoundStore,
     private val clubBagRepository: ClubBagRepository,
     private val watchSync: WatchSync,
+    private val watchLauncher: WatchLauncher,
 ) {
     private val stateFlow = MutableStateFlow(SessionState())
     val state: StateFlow<SessionState> = stateFlow.asStateFlow()
@@ -116,6 +118,9 @@ class RoundSession @Inject constructor(
         stateFlow.value = SessionState(round = round, watchSyncFailed = !synced)
         persist()
         publishCopy()
+        // Opening the app is a convenience, so a watch that can't be reached doesn't fail the round. The watch
+        // catches up when it connects, and shows the round when someone opens the app.
+        scope.launch { runCatching { watchLauncher.openRound(round.roundId) } }
         scope.launch {
             val failed = runCatching { holesInPlayOrder.drop(FIRST_HOLE_IMAGES).forEach { sendHoleImage(courseId, it) } }.isFailure
             if (failed) stateFlow.update { it.copy(watchSyncFailed = true) }

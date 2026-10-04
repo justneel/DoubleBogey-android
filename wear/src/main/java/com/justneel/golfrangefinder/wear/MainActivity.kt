@@ -1,5 +1,6 @@
 package com.justneel.golfrangefinder.wear
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -18,6 +19,7 @@ import androidx.wear.compose.navigation.rememberSwipeDismissableNavController
 import com.justneel.golfrangefinder.wear.round.RoundUI
 import com.justneel.golfrangefinder.wear.round.RoundViewModel
 import com.justneel.golfrangefinder.wear.start.StartUI
+import com.justneel.golfrangefinder.wear.start.WaitingUI
 import com.justneel.golfrangefinder.wear.start.StartViewModel
 import com.justneel.golfrangefinder.wear.summary.SummaryUI
 import com.justneel.golfrangefinder.wear.summary.SummaryViewModel
@@ -29,6 +31,15 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent { WearApp() }
+    }
+
+    /**
+     * The phone opens the app with a link to the round when it starts one. The round itself arrives on the Data Layer,
+     * and the app opens its round screen when it does, so there's nothing to read from the link here.
+     */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
     }
 }
 
@@ -45,7 +56,7 @@ private fun WearApp() {
             val hasRound by appViewModel.hasRound.collectAsStateWithLifecycle()
             LaunchedEffect(hasRound) {
                 if (hasRound) appViewModel.onAppVisible()
-                if (hasRound && navController.currentDestination?.route == Routes.START) {
+                if (hasRound && navController.currentDestination?.route == Routes.WAITING) {
                     navController.navigate(Routes.round(0L, Routes.RESUME_ROUND))
                 }
             }
@@ -54,16 +65,21 @@ private fun WearApp() {
 
             SwipeDismissableNavHost(
                 navController = navController,
-                startDestination = Routes.START,
+                startDestination = Routes.WAITING,
                 userSwipeEnabled = swipeEnabled,
             ) {
-                composable(Routes.START) {
-                    val viewModel: StartViewModel = hiltViewModel()
-                    StartUI(
-                        viewModel,
-                        onStart = { courseId, hole -> navController.navigate(Routes.round(courseId, hole)) },
-                        onResume = { navController.navigate(Routes.round(0L, Routes.RESUME_ROUND)) },
-                    ).Content()
+                composable(Routes.WAITING) {
+                    if (BuildConfig.ALLOW_WATCH_START) {
+                        // Debug builds can start a round on the watch, to test it without a phone.
+                        val viewModel: StartViewModel = hiltViewModel()
+                        StartUI(
+                            viewModel,
+                            onStart = { courseId, hole -> navController.navigate(Routes.round(courseId, hole)) },
+                            onResume = { navController.navigate(Routes.round(0L, Routes.RESUME_ROUND)) },
+                        ).Content()
+                    } else {
+                        WaitingUI().Content()
+                    }
                 }
                 composable(
                     Routes.ROUND,
@@ -74,7 +90,7 @@ private fun WearApp() {
                 ) {
                     val viewModel: RoundViewModel = hiltViewModel()
                     RoundUI(viewModel) { roundId ->
-                        navController.navigate(Routes.summary(roundId)) { popUpTo(Routes.START) }
+                        navController.navigate(Routes.summary(roundId)) { popUpTo(Routes.WAITING) }
                     }.Content()
                 }
                 composable(
@@ -82,7 +98,7 @@ private fun WearApp() {
                     arguments = listOf(navArgument(Routes.ARG_ROUND_ID) { type = NavType.StringType }),
                 ) {
                     val viewModel: SummaryViewModel = hiltViewModel()
-                    SummaryUI(viewModel) { navController.popBackStack(Routes.START, inclusive = false) }.Content()
+                    SummaryUI(viewModel) { navController.popBackStack(Routes.WAITING, inclusive = false) }.Content()
                 }
             }
         }

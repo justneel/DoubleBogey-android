@@ -49,4 +49,6 @@
     <string name="sim_walk_to_green">Sim: walk to green</string>
     <string name="sim_walk_to_tee">Sim: walk to next tee</string>
     <string name="course_not_found">Course not found</string>
+    <string name="start_on_phone_title">Start a round on your phone</string>
+    <string name="start_on_phone_hint">Open the app on your phone, choose a course, and tap Start round.</string>
 </resources>

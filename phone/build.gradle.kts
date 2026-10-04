@@ -79,6 +79,7 @@ dependencies {
     implementation(libs.ktor.client.okhttp)
     implementation(libs.play.services.location)
     implementation(libs.play.services.wearable)
+    implementation(libs.wear.remote.interactions)
     implementation(libs.kotlinx.coroutines.play.services)
 
     // Previews in src/screenshotTest render to images with ./gradlew :phone:updateDebugScreenshotTest.
