@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -6,6 +8,14 @@ plugins {
     alias(libs.plugins.dagger.hilt)
     alias(libs.plugins.ksp)
 }
+
+// Where debug builds look for the development server. Set `devServerUrl` and `devServerToken` in local.properties
+// (which git ignores) to point a phone at the computer running the server. Without them, the address is the one
+// the Android emulator uses for its host computer.
+val localProperties = Properties()
+rootProject.file("local.properties").takeIf { it.exists() }?.reader()?.use { localProperties.load(it) }
+val devServerUrl = localProperties.getProperty("devServerUrl") ?: "http://10.0.2.2:8099"
+val devServerToken = localProperties.getProperty("devServerToken") ?: "devtoken"
 
 android {
     namespace = "com.justneel.golfrangefinder.phone"
@@ -21,9 +31,8 @@ android {
 
     buildTypes {
         debug {
-            // The Android emulator reaches the computer it runs on at 10.0.2.2.
-            buildConfigField("String", "DEFAULT_SERVER_URL", "\"http://10.0.2.2:8099\"")
-            buildConfigField("String", "DEFAULT_SERVER_TOKEN", "\"devtoken\"")
+            buildConfigField("String", "DEFAULT_SERVER_URL", "\"$devServerUrl\"")
+            buildConfigField("String", "DEFAULT_SERVER_TOKEN", "\"$devServerToken\"")
         }
         release {
             isMinifyEnabled = false

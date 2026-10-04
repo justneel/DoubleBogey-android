@@ -17,7 +17,7 @@ const val PHONE = "id:pixel_7"
 /** Sample data for the previews: the course that ships with the phone app. */
 object Fixtures {
     /** Gradle runs the screenshot tests from the module's folder. */
-    val course: Course by lazy { CourseJson.decode(File("src/main/assets/courses/buchanan-fields.json").readText()) }
+    val course: Course by lazy { CourseJson.decode(File("src/screenshotTest/fixtures/buchanan-fields.json").readText()) }
 
     /** What the course detail screen shows for [course], built the way the view model builds it. */
     val courseDetailWithTees: CourseDetail by lazy {

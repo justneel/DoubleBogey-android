@@ -16,8 +16,6 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import java.io.File
@@ -26,8 +24,7 @@ import javax.inject.Singleton
 
 /**
  * Saves each downloaded course as a JSON file, with an image of each hole next to it, in the app's private storage.
- * The first time it runs, it copies the courses bundled in `assets/courses`, so there's a course to try before
- * the server is set up.
+ * No course comes with the app: every course is downloaded from the server.
  */
 @Singleton
 class FileCourseRepository @Inject constructor(
@@ -36,21 +33,16 @@ class FileCourseRepository @Inject constructor(
     @IODispatcher private val ioDispatcher: CoroutineDispatcher,
 ) : CourseRepository {
 
-    private val seedLock = Mutex()
-    private var seeded = false
-
     private val directory: File get() = File(context.filesDir, "courses").also { it.mkdirs() }
     private val imageryDirectory: File get() = File(context.filesDir, "imagery").also { it.mkdirs() }
 
     override suspend fun savedCourses(): List<Course> = withContext(ioDispatcher) {
-        seedIfNeeded()
         directory.listFiles { f -> f.extension == "json" }.orEmpty()
             .mapNotNull { runCatching { CourseJson.decode(it.readText()) }.getOrNull() }
             .sortedBy { it.name }
     }
 
     override suspend fun get(osmId: Long): Course? = withContext(ioDispatcher) {
-        seedIfNeeded()
         File(directory, "$osmId.json").takeIf { it.exists() }?.let { CourseJson.decode(it.readText()) }
     }
 
@@ -98,21 +90,7 @@ class FileCourseRepository @Inject constructor(
 
     override suspend fun search(text: String): List<CourseSummaryDto> = apiProvider.client().search(text)
 
-    private suspend fun seedIfNeeded() = seedLock.withLock {
-        if (seeded) return
-        if (directory.listFiles { f -> f.extension == "json" }.isNullOrEmpty()) {
-            for (name in context.assets.list(ASSET_DIR).orEmpty().filter { it.endsWith(".json") }) {
-                val text = context.assets.open("$ASSET_DIR/$name").bufferedReader().use { it.readText() }
-                val course = CourseJson.decode(text)
-                File(directory, "${course.osmId}.json").writeText(text)
-            }
-        }
-        seeded = true
-    }
-
     private companion object {
-        const val ASSET_DIR = "courses"
-
         /** The hole images are large, so a few at a time keeps the phone and the server from straining. */
         const val PARALLEL_IMAGE_DOWNLOADS = 3
     }
