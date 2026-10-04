@@ -2,7 +2,11 @@ package com.justneel.golfrangefinder.wear.sync
 
 import com.google.android.gms.wearable.DataEvent
 import com.google.android.gms.wearable.DataEventBuffer
+import com.google.android.gms.wearable.MessageEvent
 import com.google.android.gms.wearable.WearableListenerService
+import com.justneel.golfrangefinder.shared.sync.SyncPaths
+import com.justneel.golfrangefinder.wear.BuildConfig
+import com.justneel.golfrangefinder.wear.data.sim.SimulationController
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -11,11 +15,14 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-/** Receives what the phone sends and hands it to [WatchDataIngester]. */
+/** Receives what the phone sends and hands it to [WatchDataIngester]. In builds that simulate sensors, it also acts on the phone's debug messages. */
 @AndroidEntryPoint
 class WatchDataListenerService : WearableListenerService() {
     @Inject
     lateinit var ingester: WatchDataIngester
+
+    @Inject
+    lateinit var simulation: SimulationController
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -23,6 +30,14 @@ class WatchDataListenerService : WearableListenerService() {
         // The buffer is released when this method returns, so keep frozen copies of the items.
         val items = events.filter { it.type == DataEvent.TYPE_CHANGED }.map { it.dataItem.freeze() }
         scope.launch { items.forEach { ingester.ingest(it) } }
+    }
+
+    override fun onMessageReceived(event: MessageEvent) {
+        if (!BuildConfig.SIMULATE_SENSORS) return
+        when (event.path) {
+            SyncPaths.DEBUG_POSITION -> SyncPaths.decodePosition(event.data)?.let(simulation::teleport)
+            SyncPaths.DEBUG_SWING -> simulation.swing()
+        }
     }
 
     override fun onDestroy() {

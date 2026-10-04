@@ -25,6 +25,14 @@ data class ConfirmState(
     val dismissed: Boolean = false,
 )
 
+/** The debug controls that move a virtual player along the hole. Only debug builds have them. */
+data class SimulationState(
+    /** True while the map uses the virtual player in place of the GPS. */
+    val active: Boolean = false,
+    /** How far along the hole's line of play the virtual player stands: 0 is the tee and 1 is the green. */
+    val fraction: Float = 0f,
+)
+
 data class RoundViewState(
     val loading: Boolean = true,
     /** False once the round is over, or when there never was one. */
@@ -54,6 +62,8 @@ data class RoundViewState(
     val confirm: ConfirmState? = null,
     /** The hole after the one being played, or null on the last hole. */
     val nextHoleRef: Int? = null,
+    /** Null in release builds. */
+    val simulation: SimulationState? = null,
     /** Set when the round is saved, so the screen can move on. */
     val finishedRoundId: String? = null,
 ) {

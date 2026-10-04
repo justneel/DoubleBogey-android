@@ -100,6 +100,7 @@ class RoundUI(
         val hole = state.hole ?: return
         var menuOpen by remember { mutableStateOf(false) }
         var confirmEnd by remember { mutableStateOf(false) }
+        var simulationOpen by remember { mutableStateOf(false) }
 
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
@@ -142,6 +143,9 @@ class RoundUI(
                         Box(Modifier.padding(top = 10.dp)) {
                             MoreButton(onClick = { menuOpen = true })
                             DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                                if (state.simulation != null) {
+                                    DropdownMenuItem(text = { Text(stringResource(R.string.simulate_location)) }, onClick = { menuOpen = false; simulationOpen = true })
+                                }
                                 DropdownMenuItem(text = { Text(stringResource(R.string.end_round)) }, onClick = { menuOpen = false; confirmEnd = true })
                             }
                         }
@@ -158,6 +162,15 @@ class RoundUI(
                 Modifier.align(Alignment.BottomCenter).padding(start = 14.dp, end = 14.dp, bottom = navigationBar + 14.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
+                if (simulationOpen && state.simulation != null) {
+                    SimulationPanel(
+                        state.simulation,
+                        onMove = viewModel::onSimulateAt,
+                        onSwing = viewModel::onSimulateSwing,
+                        onUseGps = viewModel::onSimulationStopped,
+                        onClose = { simulationOpen = false },
+                    )
+                }
                 when {
                     !state.isCurrentHole -> {
                         InfoChip(stringResource(R.string.back_to_hole, state.currentHoleRef), onClick = viewModel::onBackToCurrentHole)

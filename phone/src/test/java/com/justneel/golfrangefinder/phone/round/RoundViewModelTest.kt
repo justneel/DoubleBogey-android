@@ -4,13 +4,16 @@ import com.google.common.truth.Truth.assertThat
 import com.justneel.golfrangefinder.holemap.HoleImagery
 import com.justneel.golfrangefinder.phone.data.bag.ClubBagRepository
 import com.justneel.golfrangefinder.phone.data.course.HoleImageryLoader
+import com.justneel.golfrangefinder.phone.data.location.LocationSimulator
 import com.justneel.golfrangefinder.phone.data.location.PlayerLocation
 import com.justneel.golfrangefinder.phone.data.location.PlayerLocationSource
 import com.justneel.golfrangefinder.phone.data.round.RoundRepository
 import com.justneel.golfrangefinder.phone.round.session.RoundSession
 import com.justneel.golfrangefinder.phone.round.session.SessionState
 import com.justneel.golfrangefinder.phone.sync.WatchConnection
+import com.justneel.golfrangefinder.phone.sync.WatchDebugLink
 import com.justneel.golfrangefinder.shared.club.ClubBag
+import com.justneel.golfrangefinder.shared.geo.Geo
 import com.justneel.golfrangefinder.shared.geo.LatLng
 import com.justneel.golfrangefinder.shared.imagery.ImageBounds
 import com.justneel.golfrangefinder.shared.model.Course
@@ -67,6 +70,9 @@ class RoundViewModelTest {
     private val connection = MutableStateFlow(false)
     private val savedRounds = mutableListOf<Round>()
     private val images = mutableMapOf<Pair<Long, Int>, HoleImagery>()
+    private val simulator = LocationSimulator()
+    private val sentPositions = mutableListOf<LatLng>()
+    private var swingsSent = 0
 
     @Before
     fun setUp() = Dispatchers.setMain(dispatcher)
@@ -90,6 +96,11 @@ class RoundViewModelTest {
         },
         locationSource = object : PlayerLocationSource { override fun locations() = locations },
         watchConnection = object : WatchConnection { override fun connected() = connection },
+        simulator = simulator,
+        watchDebugLink = object : WatchDebugLink {
+            override suspend fun sendPosition(position: LatLng) { sentPositions += position }
+            override suspend fun sendSwing() { swingsSent++ }
+        },
     )
 
     private fun startRound(startingHole: Int = 1): RoundState =
@@ -410,5 +421,61 @@ class RoundViewModelTest {
 
         viewModel.onFinishedHandled()
         verify { session.acknowledgeFinished() }
+    }
+
+    @Test
+    fun simulatingMovesThePlayerAlongTheHoleOnBothDevices() = runTest(dispatcher) {
+        startRound()
+        val viewModel = createViewModel()
+
+        viewModel.onSimulateAt(0.5f)
+
+        val halfway = Geo.pointAlong(course.holes[0].line, 0.5)
+        assertThat(simulator.position.value).isEqualTo(halfway)
+        assertThat(sentPositions).containsExactly(halfway)
+        assertThat(viewModel.uiState.value.simulation).isEqualTo(SimulationState(active = true, fraction = 0.5f))
+    }
+
+    @Test
+    fun stoppingTheSimulationGoesBackToTheGps() = runTest(dispatcher) {
+        startRound()
+        val viewModel = createViewModel()
+        viewModel.onSimulateAt(0.5f)
+
+        viewModel.onSimulationStopped()
+
+        assertThat(simulator.position.value).isNull()
+        assertThat(viewModel.uiState.value.simulation?.active).isFalse()
+    }
+
+    @Test
+    fun aSimulatedSwingGoesToTheWatch() = runTest(dispatcher) {
+        startRound()
+        createViewModel().onSimulateSwing()
+
+        assertThat(swingsSent).isEqualTo(1)
+    }
+
+    @Test
+    fun theSimulatedPlayerFollowsTheRoundToTheNextTee() = runTest(dispatcher) {
+        val round = startRound()
+        val viewModel = createViewModel()
+        viewModel.onSimulateAt(1f)
+        sentPositions.clear()
+
+        update { RoundEngine.advanceToNextHole(RoundEngine.finishHole(round, putts = 2)) }
+
+        assertThat(simulator.position.value).isEqualTo(course.holes[1].tee)
+        assertThat(sentPositions).containsExactly(course.holes[1].tee)
+        assertThat(viewModel.uiState.value.simulation?.fraction).isEqualTo(0f)
+    }
+
+    @Test
+    fun theGpsIsUntouchedUntilTheSimulationStarts() = runTest(dispatcher) {
+        startRound()
+        val viewModel = createViewModel()
+
+        assertThat(viewModel.uiState.value.simulation?.active).isFalse()
+        assertThat(sentPositions).isEmpty()
     }
 }

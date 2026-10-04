@@ -6,11 +6,13 @@ import com.justneel.golfrangefinder.phone.data.course.CourseRepository
 import com.justneel.golfrangefinder.phone.data.course.FileCourseRepository
 import com.justneel.golfrangefinder.phone.data.location.CurrentLocationProvider
 import com.justneel.golfrangefinder.phone.data.location.FusedCurrentLocationProvider
-import com.justneel.golfrangefinder.phone.data.location.FusedPlayerLocationSource
+import com.justneel.golfrangefinder.phone.data.location.SimulatableLocationSource
 import com.justneel.golfrangefinder.phone.data.location.PlayerLocationSource
 import com.justneel.golfrangefinder.phone.data.course.DecodingHoleImageryLoader
 import com.justneel.golfrangefinder.phone.data.course.HoleImageryLoader
 import com.justneel.golfrangefinder.phone.sync.DataLayerWatchConnection
+import com.justneel.golfrangefinder.phone.sync.DataLayerWatchDebugLink
+import com.justneel.golfrangefinder.phone.sync.WatchDebugLink
 import com.justneel.golfrangefinder.phone.sync.RemoteActivityWatchLauncher
 import com.justneel.golfrangefinder.phone.sync.WatchLauncher
 import com.justneel.golfrangefinder.phone.sync.WatchConnection
@@ -57,10 +59,13 @@ internal interface RepositoryModule {
     fun currentLocationProvider(impl: FusedCurrentLocationProvider): CurrentLocationProvider
 
     @Binds
-    fun playerLocationSource(impl: FusedPlayerLocationSource): PlayerLocationSource
+    fun playerLocationSource(impl: SimulatableLocationSource): PlayerLocationSource
 
     @Binds
     fun watchConnection(impl: DataLayerWatchConnection): WatchConnection
+
+    @Binds
+    fun watchDebugLink(impl: DataLayerWatchDebugLink): WatchDebugLink
 
     @Binds
     fun watchLauncher(impl: RemoteActivityWatchLauncher): WatchLauncher

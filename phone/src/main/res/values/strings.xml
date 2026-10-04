@@ -133,6 +133,14 @@
     <string name="end_round_message">Holes you\'ve saved are kept. The hole in progress isn\'t scored.</string>
     <string name="cancel">Cancel</string>
     <string name="more">More</string>
+    <string name="close">Close</string>
+    <string name="simulate_location">Simulate location</string>
+    <string name="simulated_location_title">Simulated location</string>
+    <string name="simulated_location_hint">Slide to walk the hole. The watch follows.</string>
+    <string name="simulate_tee">Tee</string>
+    <string name="simulate_green">Green</string>
+    <string name="simulate_swing">Swing</string>
+    <string name="simulate_use_gps">Use GPS</string>
     <string name="score_eagle">Eagle or better</string>
     <string name="score_birdie">Birdie</string>
     <string name="score_par">Par</string>

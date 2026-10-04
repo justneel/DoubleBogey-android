@@ -97,3 +97,14 @@ private suspend fun ownItemHash(context: Context, path: String): String? {
 
 /** A URI that matches [path] on any device. */
 private fun pathUri(path: String): Uri = Uri.Builder().scheme(PutDataRequest.WEAR_URI_SCHEME).path(path).build()
+
+/**
+ * Sends a message to every connected device. Unlike a data item, a message isn't stored: it arrives now or not at all.
+ * Returns how many devices it went to.
+ */
+suspend fun sendMessage(context: Context, path: String, payload: ByteArray = ByteArray(0)): Int {
+    val nodes = Wearable.getNodeClient(context).connectedNodes.await()
+    val client = Wearable.getMessageClient(context)
+    nodes.forEach { client.sendMessage(it.id, path, payload).await() }
+    return nodes.size
+}

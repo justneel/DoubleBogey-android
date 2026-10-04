@@ -26,6 +26,8 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -310,3 +312,48 @@ internal fun ThumbIcon(thumbsUp: Boolean, color: Color, modifier: Modifier = Mod
 
 /** A thumb outline, roughly 28 by 36 units, centered on the origin. */
 private const val THUMB_PATH = "M-9 4 v-12 h6 l6 -11 q4 -1 4 4 l-1.5 7 h9 q4 0 3 4.5 l-2.5 11 q-1 3.5 -4.5 3.5 h-14z"
+
+/**
+ * Debug controls for testing away from the course: a slider that walks a virtual player from the tee to the green,
+ * and a button that swings for them. The watch follows the same player.
+ */
+@Composable
+internal fun SimulationPanel(
+    state: SimulationState,
+    onMove: (Float) -> Unit,
+    onSwing: () -> Unit,
+    onUseGps: () -> Unit,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier.fillMaxWidth().glass(RoundedCornerShape(24.dp), solid = true).padding(horizontal = 16.dp, vertical = 12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.simulated_location_title), color = OnDark, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
+                Text(stringResource(R.string.simulated_location_hint), color = OnDarkMuted, fontSize = 12.sp)
+            }
+            Text(stringResource(R.string.close), Modifier.clickable(onClick = onClose).padding(8.dp), color = BrightGreen, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+        }
+        Slider(
+            value = state.fraction,
+            onValueChange = onMove,
+            colors = SliderDefaults.colors(thumbColor = BrightGreen, activeTrackColor = BrightGreen, inactiveTrackColor = ControlTint),
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SimulationButton(stringResource(R.string.simulate_tee), Modifier.weight(1f)) { onMove(0f) }
+            SimulationButton(stringResource(R.string.simulate_green), Modifier.weight(1f)) { onMove(1f) }
+            SimulationButton(stringResource(R.string.simulate_swing), Modifier.weight(1f), onClick = onSwing)
+            SimulationButton(stringResource(R.string.simulate_use_gps), Modifier.weight(1f), enabled = state.active, onClick = onUseGps)
+        }
+    }
+}
+
+@Composable
+private fun SimulationButton(label: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
+    Box(
+        modifier.height(42.dp).clip(RoundedCornerShape(21.dp)).background(ControlTint).then(if (enabled) Modifier.clickable(onClick = onClick) else Modifier),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(label, color = if (enabled) OnDark else OnDarkMuted.copy(alpha = 0.5f), fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+    }
+}

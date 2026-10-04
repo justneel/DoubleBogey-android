@@ -55,6 +55,11 @@
                 <data android:scheme="wear" android:host="*" android:pathPrefix="/imagery" />
                 <data android:scheme="wear" android:host="*" android:pathPrefix="/round/" />
             </intent-filter>
+            <!-- Debug messages from the phone's simulation controls. SyncPaths.DEBUG_PREFIX names the same paths. -->
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.MESSAGE_RECEIVED" />
+                <data android:scheme="wear" android:host="*" android:pathPrefix="/debug/" />
+            </intent-filter>
         </service>
 
         <service

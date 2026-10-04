@@ -27,6 +27,8 @@ import com.justneel.golfrangefinder.phone.round.ConfirmSheetContent
 import com.justneel.golfrangefinder.phone.round.RoundUI
 import com.justneel.golfrangefinder.phone.round.RoundViewState
 import com.justneel.golfrangefinder.phone.round.SheetColor
+import com.justneel.golfrangefinder.phone.round.SimulationPanel
+import com.justneel.golfrangefinder.phone.round.SimulationState
 import com.justneel.golfrangefinder.shared.club.ClubBag
 import com.justneel.golfrangefinder.shared.geo.Geo
 import com.justneel.golfrangefinder.shared.round.HolePhase
@@ -134,6 +136,19 @@ fun CoursesWithARoundInProgress() {
     PhonePreview {
         CoursesUI(unused(), onCourseClick = {}, onFindNearby = {}).Content(
             CoursesViewState(courses = Success(courses), activeRound = ActiveRound("Buchanan Fields Golf Course", 3)),
+        )
+    }
+}
+
+@PreviewTest
+@Preview(name = "Round, simulating location", device = PHONE)
+@Composable
+fun RoundSimulatingLocation() = PhonePreview {
+    Box(Modifier.fillMaxSize()) {
+        RoundUI(unused(), onLeave = {}, onFinished = {}).Content(playing(3, fraction = 0.4))
+        SimulationPanel(
+            SimulationState(active = true, fraction = 0.4f), onMove = {}, onSwing = {}, onUseGps = {}, onClose = {},
+            Modifier.align(Alignment.BottomCenter).padding(start = 14.dp, end = 14.dp, bottom = 120.dp),
         )
     }
 }

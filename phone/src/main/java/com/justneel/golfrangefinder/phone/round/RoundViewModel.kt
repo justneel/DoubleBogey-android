@@ -4,12 +4,16 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.justneel.golfrangefinder.phone.data.bag.ClubBagRepository
 import com.justneel.golfrangefinder.phone.data.course.HoleImageryLoader
+import com.justneel.golfrangefinder.phone.BuildConfig
+import com.justneel.golfrangefinder.phone.data.location.LocationSimulator
 import com.justneel.golfrangefinder.phone.data.location.PlayerLocationSource
 import com.justneel.golfrangefinder.phone.data.round.RoundRepository
 import com.justneel.golfrangefinder.phone.round.session.RoundSession
 import com.justneel.golfrangefinder.phone.sync.WatchConnection
+import com.justneel.golfrangefinder.phone.sync.WatchDebugLink
 import com.justneel.golfrangefinder.shared.club.ClubBag
 import com.justneel.golfrangefinder.shared.geo.Geo
+import com.justneel.golfrangefinder.shared.geo.LatLng
 import com.justneel.golfrangefinder.shared.round.ClubStats
 import com.justneel.golfrangefinder.shared.round.ClubSuggester
 import com.justneel.golfrangefinder.shared.round.RoundState
@@ -40,6 +44,8 @@ class RoundViewModel @Inject constructor(
     private val imageryLoader: HoleImageryLoader,
     private val locationSource: PlayerLocationSource,
     private val watchConnection: WatchConnection,
+    private val simulator: LocationSimulator,
+    private val watchDebugLink: WatchDebugLink,
 ) : ViewModel() {
 
     private val uiStateFlow = MutableStateFlow(RoundViewState())
@@ -61,6 +67,7 @@ class RoundViewModel @Inject constructor(
     private var imageryFor: Pair<Long, Int>? = null
     private var imagery: com.justneel.golfrangefinder.holemap.HoleImagery? = null
     private var locationJob: Job? = null
+    private var simulatedFraction = 0f
 
     init {
         viewModelScope.launch {
@@ -86,6 +93,32 @@ class RoundViewModel @Inject constructor(
             }
             .catch { }
             .launchIn(viewModelScope)
+    }
+
+    // --- Debug simulation ---
+
+    /** Puts the virtual player [fraction] of the way along the hole being played, on this phone and on the watch. */
+    fun onSimulateAt(fraction: Float) {
+        val hole = session.state.value.round?.currentHole ?: return
+        simulatedFraction = fraction.coerceIn(0f, 1f)
+        moveSimulatedPlayer(Geo.pointAlong(hole.line, simulatedFraction.toDouble()))
+    }
+
+    /** Makes the watch's virtual player swing. */
+    fun onSimulateSwing() {
+        viewModelScope.launch { watchDebugLink.sendSwing() }
+    }
+
+    /** Goes back to the phone's GPS. The watch keeps its last simulated position. */
+    fun onSimulationStopped() {
+        simulator.stop()
+        publish()
+    }
+
+    private fun moveSimulatedPlayer(position: LatLng) {
+        simulator.moveTo(position)
+        viewModelScope.launch { watchDebugLink.sendPosition(position) }
+        publish()
     }
 
     // --- Moving around the course ---
@@ -188,7 +221,13 @@ class RoundViewModel @Inject constructor(
         val playing = round.currentHole
         // A new hole starts with a clean slate: the map follows the player, and nothing is half-confirmed.
         if (lastPlayedHoleRef != playing.ref) {
+            val newRound = lastPlayedHoleRef == null
             lastPlayedHoleRef = playing.ref
+            // A virtual player moves to the new tee with the round. Moving publishes again, so this runs after the ref is set.
+            if (!newRound && simulator.position.value != null) {
+                simulatedFraction = 0f
+                moveSimulatedPlayer(playing.tee)
+            }
             viewedHoleRef = null
             putts = null
             confirmStep = ConfirmStep.Club
@@ -220,6 +259,7 @@ class RoundViewModel @Inject constructor(
             putts = putts ?: round.puttSuggestion,
             confirm = buildConfirmState(round),
             nextHoleRef = round.nextHole?.ref,
+            simulation = if (BuildConfig.DEBUG) SimulationState(active = simulator.position.value != null, fraction = simulatedFraction) else null,
             finishedRoundId = sessionState.finishedRoundId,
         )
     }
