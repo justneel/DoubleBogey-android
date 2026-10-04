@@ -52,6 +52,7 @@ apply(plugin = "com.android.compose.screenshot")
 dependencies {
     implementation(project(":shared"))
     implementation(project(":datalayer"))
+    implementation(project(":holemap"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)

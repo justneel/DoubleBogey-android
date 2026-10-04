@@ -71,8 +71,9 @@ public class ContactSheet {
     }
 
     private static String label(Path file) {
-        String[] parts = file.getFileName().toString().replace(".png", "").split("_");
-        // Function_Preview name_hash_0
-        return parts.length >= 4 ? String.join("_", List.of(parts).subList(1, parts.length - 2)) : parts[0];
+        String name = file.getFileName().toString().replace(".png", "");
+        String[] parts = name.split("_");
+        // Preview files: Function_Preview name_hash_0. Anything else: the file name, without a leading "01-".
+        return parts.length >= 4 ? String.join("_", List.of(parts).subList(1, parts.length - 2)) : name.replaceFirst("^\\d+-", "");
     }
 }
