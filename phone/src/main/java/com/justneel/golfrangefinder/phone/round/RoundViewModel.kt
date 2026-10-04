@@ -13,6 +13,7 @@ import com.justneel.golfrangefinder.shared.geo.Geo
 import com.justneel.golfrangefinder.shared.round.ClubStats
 import com.justneel.golfrangefinder.shared.round.ClubSuggester
 import com.justneel.golfrangefinder.shared.round.RoundState
+import com.justneel.golfrangefinder.shared.round.Shot
 import com.justneel.golfrangefinder.shared.round.ShotRating
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
@@ -245,9 +246,9 @@ class RoundViewModel @Inject constructor(
     private fun lastShotYards(round: RoundState): Int? {
         val last = round.shots.lastOrNull() ?: return null
         // A shot that went almost nowhere, such as one added by hand where the player stood, has nothing to report.
-        last.distanceYards?.let { return it.takeIf { yards -> yards >= MIN_SHOT_YARDS_TO_SHOW } }
+        if (last.distanceYards != null) return last.measuredDistanceYards
         val position = round.position ?: return null
-        return Geo.distanceYards(last.from, position).roundToInt().takeIf { it >= MIN_SHOT_YARDS_TO_SHOW }
+        return Geo.distanceYards(last.from, position).roundToInt().takeIf { it >= Shot.MIN_MEASURED_YARDS }
     }
 
     private fun buildConfirmState(round: RoundState): ConfirmState? {
@@ -269,8 +270,5 @@ class RoundViewModel @Inject constructor(
 
     private companion object {
         const val MAX_PUTTS = 9
-
-        /** Below this, the player is still standing at the spot they hit from. */
-        const val MIN_SHOT_YARDS_TO_SHOW = 10
     }
 }

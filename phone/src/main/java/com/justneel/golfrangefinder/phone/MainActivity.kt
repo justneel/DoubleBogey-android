@@ -40,6 +40,10 @@ import com.justneel.golfrangefinder.phone.nearby.NearbyUI
 import com.justneel.golfrangefinder.phone.nearby.NearbyViewModel
 import com.justneel.golfrangefinder.phone.round.RoundUI
 import com.justneel.golfrangefinder.phone.round.RoundViewModel
+import com.justneel.golfrangefinder.phone.scorecard.ScorecardUI
+import com.justneel.golfrangefinder.phone.scorecard.ScorecardViewModel
+import com.justneel.golfrangefinder.phone.summary.RoundSummaryUI
+import com.justneel.golfrangefinder.phone.summary.RoundSummaryViewModel
 import com.justneel.golfrangefinder.phone.rounddetail.RoundDetailUI
 import com.justneel.golfrangefinder.phone.rounddetail.RoundDetailViewModel
 import com.justneel.golfrangefinder.phone.rounds.RoundsUI
@@ -76,12 +80,14 @@ private fun PhoneApp() {
         val destination = backStackEntry?.destination
         val showBottomBar = topLevelDestinations.any { top -> destination?.hasRoute(top.route::class) == true }
 
-        // The round screen draws the map edge to edge, behind the system bars, and handles the insets itself.
+        // The round screen draws the map edge to edge, and the summary starts with a dark header behind the status bar.
+        // Both handle the system bars' insets themselves.
         val showingRound = destination?.hasRoute(RoundRoute::class) == true
+        val handlesOwnInsets = showingRound || destination?.hasRoute(RoundSummaryRoute::class) == true
 
         Scaffold(
             containerColor = if (showingRound) GolfColors.Rough else MaterialTheme.colorScheme.background,
-            contentWindowInsets = if (showingRound) WindowInsets(0, 0, 0, 0) else ScaffoldDefaults.contentWindowInsets,
+            contentWindowInsets = if (handlesOwnInsets) WindowInsets(0, 0, 0, 0) else ScaffoldDefaults.contentWindowInsets,
             bottomBar = {
                 if (showBottomBar) {
                     NavigationBar {
@@ -147,9 +153,22 @@ private fun PhoneApp() {
                     RoundUI(
                         viewModel,
                         onLeave = { navController.popBackStack() },
-                        // The finished round is in the history, so show it there. Back from it skips the round screen.
-                        onFinished = { roundId -> navController.navigate(RoundDetailRoute(roundId)) { popUpTo<RoundRoute> { inclusive = true } } },
+                        onFinished = { roundId -> navController.navigate(RoundSummaryRoute(roundId)) { popUpTo<RoundRoute> { inclusive = true } } },
+                        onOpenScorecard = { navController.navigate(ScorecardRoute) },
                     ).Content()
+                }
+                composable<ScorecardRoute> {
+                    val viewModel: ScorecardViewModel = hiltViewModel()
+                    ScorecardUI(
+                        viewModel,
+                        onBack = { navController.popBackStack() },
+                        // Ending the round from here leaves both this screen and the round screen below it.
+                        onFinished = { roundId -> navController.navigate(RoundSummaryRoute(roundId)) { popUpTo<RoundRoute> { inclusive = true } } },
+                    ).Content()
+                }
+                composable<RoundSummaryRoute> {
+                    val viewModel: RoundSummaryViewModel = hiltViewModel()
+                    RoundSummaryUI(viewModel, onDone = { navController.popBackStack(CoursesRoute, inclusive = false) }).Content()
                 }
             }
         }

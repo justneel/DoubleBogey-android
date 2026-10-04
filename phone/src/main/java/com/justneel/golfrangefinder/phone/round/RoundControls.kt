@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.Icon
@@ -109,6 +110,11 @@ internal fun InfoChip(text: String, modifier: Modifier = Modifier, onClick: (() 
 @Composable
 internal fun GlassIconButton(onClick: () -> Unit, contentDescription: String, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Box(modifier.size(48.dp).glass(CircleShape).clickable(onClick = onClick), contentAlignment = Alignment.Center) { content() }
+}
+
+@Composable
+internal fun ScorecardButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    GlassIconButton(onClick, stringResource(R.string.scorecard), modifier) { Icon(Icons.AutoMirrored.Filled.List, stringResource(R.string.scorecard), tint = OnDark) }
 }
 
 @Composable

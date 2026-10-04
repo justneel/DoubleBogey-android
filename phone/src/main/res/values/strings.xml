@@ -142,4 +142,36 @@
     <string name="round_in_progress_title">Round in progress</string>
     <string name="round_in_progress_detail">%1$s · Hole %2$d</string>
     <string name="resume">Resume</string>
+
+    <!-- Scorecard and summary -->
+    <string name="scorecard">Scorecard</string>
+    <string name="score_label">Score</string>
+    <string name="strokes_label">Strokes</string>
+    <string name="putts_label">Putts</string>
+    <string name="header_hole">Hole</string>
+    <string name="header_yards">Yards</string>
+    <string name="header_par">Par</string>
+    <string name="header_putts">Putts</string>
+    <string name="header_score">Score</string>
+    <string name="you_are_here">You are here</string>
+    <string name="back_to_the_map">Back to the map</string>
+    <string name="even_par">E</string>
+    <string name="round_complete">Round complete</string>
+    <plurals name="holes_played">
+        <item quantity="one">%1$d hole</item>
+        <item quantity="other">%1$d holes</item>
+    </plurals>
+    <string name="over_under_and_holes">%1$s · %2$s</string>
+    <string name="course_and_date">%1$s · %2$s</string>
+    <string name="duration_hours_minutes">%1$d h %2$d min</string>
+    <string name="duration_minutes">%1$d min</string>
+    <string name="putts_per_hole">%1$s per hole</string>
+    <string name="longest_shot">Longest</string>
+    <string name="longest_detail">%1$s, hole %2$d</string>
+    <string name="your_clubs">Your clubs</string>
+    <string name="club_shots">%1$d shots</string>
+    <string name="club_one_shot">1 shot</string>
+    <string name="avg_yards">%1$d yd</string>
+    <string name="done">Done</string>
+    <string name="round_not_found">That round isn\'t saved.</string>
 </resources>

@@ -1,9 +1,6 @@
 package com.justneel.golfrangefinder.phone.round
 
 import android.Manifest
-import android.app.Activity
-import android.content.Context
-import android.content.ContextWrapper
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -30,7 +27,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -41,17 +37,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
-import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.justneel.golfrangefinder.holemap.GolfColors
 import com.justneel.golfrangefinder.holemap.HoleMap
 import com.justneel.golfrangefinder.phone.R
+import com.justneel.golfrangefinder.phone.ui.LightStatusBarIcons
 import com.justneel.golfrangefinder.shared.round.HolePhase
 import com.justneel.golfrangefinder.shared.scene.HoleLayout
 import com.justneel.golfrangefinder.shared.scene.SceneFrame
@@ -65,6 +60,7 @@ class RoundUI(
     private val viewModel: RoundViewModel,
     private val onLeave: () -> Unit,
     private val onFinished: (roundId: String) -> Unit,
+    private val onOpenScorecard: () -> Unit = {},
 ) {
     @Composable
     fun Content() {
@@ -142,6 +138,7 @@ class RoundUI(
                     HoleChip(state.holeRef, state.par, state.lengthYards)
                     Column(horizontalAlignment = Alignment.End) {
                         StatusChip(state.watchConnected, state.accuracyMeters.takeIf { state.position != null })
+                        ScorecardButton(onOpenScorecard, Modifier.padding(top = 10.dp))
                         Box(Modifier.padding(top = 10.dp)) {
                             MoreButton(onClick = { menuOpen = true })
                             DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
@@ -221,27 +218,4 @@ private fun LocationPermission(onGranted: () -> Unit) {
         val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
         if (!granted) launcher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
     }
-}
-
-/** The map is dark, so the status bar icons are light while this screen shows. */
-@Composable
-private fun LightStatusBarIcons() {
-    val view = LocalView.current
-    if (view.isInEditMode) return
-    DisposableEffect(view) {
-        val window = view.context.findActivity()?.window
-        val controller = window?.let { WindowCompat.getInsetsController(it, view) }
-        val previous = controller?.isAppearanceLightStatusBars
-        controller?.isAppearanceLightStatusBars = false
-        onDispose { previous?.let { controller.isAppearanceLightStatusBars = it } }
-    }
-}
-
-private fun Context.findActivity(): Activity? {
-    var context = this
-    while (context is ContextWrapper) {
-        if (context is Activity) return context
-        context = context.baseContext
-    }
-    return null
 }

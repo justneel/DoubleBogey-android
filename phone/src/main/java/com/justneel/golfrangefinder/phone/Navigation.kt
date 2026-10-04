@@ -25,4 +25,10 @@ data class RoundDetailRoute(val roundId: String)
 object RoundRoute
 
 @Serializable
+object ScorecardRoute
+
+@Serializable
+data class RoundSummaryRoute(val roundId: String)
+
+@Serializable
 object SettingsRoute
