@@ -1,0 +1,101 @@
+package com.justneel.golfrangefinder.wear
+
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.tooling.preview.Preview
+import com.android.tools.screenshot.PreviewTest
+import com.justneel.golfrangefinder.shared.round.HolePhase
+import com.justneel.golfrangefinder.shared.scene.HoleLayout
+import com.justneel.golfrangefinder.shared.scene.SceneFrame
+import com.justneel.golfrangefinder.wear.round.HoleUI
+import com.justneel.golfrangefinder.wear.round.RoundViewState
+
+@PreviewTest
+@Preview(name = "Hole 1 on the tee", device = ROUND_WATCH)
+@Composable
+fun HoleOnTheTee() {
+    val hole = Fixtures.hole(1)
+    val scene = HoleLayout.build(hole, hole.tee)
+    WatchPreview {
+        HoleUI(
+            state = RoundViewState(loading = false, holeRef = 1, holePar = hole.effectivePar, scene = scene, imagery = Fixtures.imagery, hasGpsFix = true),
+            scene = scene,
+            onOpenMenu = {},
+        )
+    }
+}
+
+@PreviewTest
+@Preview(name = "Hole 1 without imagery", device = ROUND_WATCH)
+@Composable
+fun HoleWithoutImagery() {
+    val hole = Fixtures.hole(1)
+    val scene = HoleLayout.build(hole, hole.tee)
+    WatchPreview {
+        HoleUI(
+            state = RoundViewState(loading = false, holeRef = 1, holePar = hole.effectivePar, scene = scene, hasGpsFix = true),
+            scene = scene,
+            onOpenMenu = {},
+        )
+    }
+}
+
+@PreviewTest
+@Preview(name = "Hole 3 dogleg and water", device = ROUND_WATCH)
+@Composable
+fun HoleWithDoglegAndWater() {
+    val hole = Fixtures.hole(3)
+    val scene = HoleLayout.build(hole, hole.tee)
+    WatchPreview {
+        HoleUI(
+            state = RoundViewState(loading = false, holeRef = 3, holePar = hole.effectivePar, scene = scene, imagery = Fixtures.imagery, hasGpsFix = true),
+            scene = scene,
+            onOpenMenu = {},
+        )
+    }
+}
+
+@PreviewTest
+@Preview(name = "Hole 3 after the first shot", device = ROUND_WATCH)
+@Composable
+fun HoleAfterTheFirstShot() {
+    val hole = Fixtures.hole(3)
+    // After a shot, a line of text curves along the bottom edge, so the map ends higher.
+    val scene = HoleLayout.build(hole, Fixtures.along(hole, 0.55), frame = SceneFrame.Watch.copy(mapBottom = 160.0))
+    WatchPreview {
+        HoleUI(
+            state = RoundViewState(
+                loading = false, holeRef = 3, holePar = hole.effectivePar, shots = 1, lastShotYards = 250,
+                scene = scene, imagery = Fixtures.imagery, hasGpsFix = true,
+            ),
+            scene = scene,
+            onOpenMenu = {},
+        )
+    }
+}
+
+@PreviewTest
+@Preview(name = "Hole 8 approach over water", device = ROUND_WATCH)
+@Composable
+fun HoleApproachOverWater() {
+    val hole = Fixtures.hole(8)
+    val scene = HoleLayout.build(hole, Fixtures.along(hole, 0.72), frame = SceneFrame.Watch.copy(mapBottom = 160.0))
+    WatchPreview {
+        HoleUI(
+            state = RoundViewState(
+                loading = false, holeRef = 8, holePar = hole.effectivePar, shots = 1, lastShotYards = 180,
+                scene = scene, imagery = Fixtures.imagery, hasGpsFix = true,
+            ),
+            scene = scene,
+            onOpenMenu = {},
+        )
+    }
+}
+
+@PreviewTest
+@Preview(name = "Waiting for GPS", device = ROUND_WATCH)
+@Composable
+fun HoleWaitingForGps() {
+    WatchPreview {
+        HoleUI(state = RoundViewState(loading = false, holeRef = 1, holePar = 4, hasGpsFix = false), scene = null, onOpenMenu = {})
+    }
+}

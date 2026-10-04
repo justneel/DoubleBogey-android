@@ -64,6 +64,8 @@ private val topLevelDestinations = listOf(
 private fun PhoneApp() {
     GolfRangefinderTheme {
         val navController = rememberNavController()
+        // Picks up the watch's copy of a round that arrived while the app wasn't running.
+        hiltViewModel<AppViewModel>()
         val backStackEntry by navController.currentBackStackEntryAsState()
         val destination = backStackEntry?.destination
         val showBottomBar = topLevelDestinations.any { top -> destination?.hasRoute(top.route::class) == true }

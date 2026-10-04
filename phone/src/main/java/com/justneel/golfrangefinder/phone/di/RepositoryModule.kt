@@ -6,7 +6,9 @@ import com.justneel.golfrangefinder.phone.data.course.CourseRepository
 import com.justneel.golfrangefinder.phone.data.course.FileCourseRepository
 import com.justneel.golfrangefinder.phone.data.location.CurrentLocationProvider
 import com.justneel.golfrangefinder.phone.data.location.FusedCurrentLocationProvider
+import com.justneel.golfrangefinder.phone.data.round.FileInProgressRoundStore
 import com.justneel.golfrangefinder.phone.data.round.FileRoundRepository
+import com.justneel.golfrangefinder.phone.data.round.InProgressRoundStore
 import com.justneel.golfrangefinder.phone.data.round.RoundRepository
 import com.justneel.golfrangefinder.phone.sync.DataLayerWatchSync
 import com.justneel.golfrangefinder.phone.sync.WatchSync
@@ -30,6 +32,9 @@ internal interface RepositoryModule {
 
     @Binds
     fun roundRepository(impl: FileRoundRepository): RoundRepository
+
+    @Binds
+    fun inProgressRoundStore(impl: FileInProgressRoundStore): InProgressRoundStore
 
     @Binds
     fun watchSync(impl: DataLayerWatchSync): WatchSync

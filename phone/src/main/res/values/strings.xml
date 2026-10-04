@@ -21,9 +21,14 @@
     <string name="download">Download</string>
     <string name="saved">Saved</string>
 
-    <string name="send_to_watch">Send to watch</string>
-    <string name="sent_to_watch">Sent. It appears on the watch shortly.</string>
-    <string name="send_to_watch_failed">Couldn\'t reach the watch. Make sure it\'s paired and connected.</string>
+    <string name="start_round">Start round</string>
+    <string name="starting_hole">Starting hole</string>
+    <string name="previous_hole">Previous hole</string>
+    <string name="next_hole">Next hole</string>
+    <string name="round_started">The round started. Open the app on your watch if it doesn\'t open by itself.</string>
+    <string name="round_started_watch_unreachable">The round started, but your watch isn\'t connected. It catches up when it connects.</string>
+    <string name="round_already_in_progress">A round is already in progress. Finish it before you start another.</string>
+    <string name="start_round_failed">Couldn\'t start the round.</string>
     <string name="ready_for_the_watch">Ready for the watch</string>
     <string name="missing_greens">Some greens aren\'t mapped</string>
     <string name="coverage_summary">%1$d of %2$d greens, %3$d pins, %4$d bunkers mapped</string>
@@ -49,7 +54,7 @@
     </plurals>
     <string name="typical_carry">%1$d yd</string>
 
-    <string name="no_rounds">No rounds yet. Rounds you finish on your watch show up here.</string>
+    <string name="no_rounds">No rounds yet. Rounds you finish show up here.</string>
     <string name="club_distances">Club distances</string>
     <plurals name="good_hits">
         <item quantity="one">Good hits: %1$s yd average (%2$d shot)</item>

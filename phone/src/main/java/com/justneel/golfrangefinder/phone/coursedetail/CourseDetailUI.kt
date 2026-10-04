@@ -2,6 +2,7 @@ package com.justneel.golfrangefinder.phone.coursedetail
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -16,6 +17,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -24,6 +26,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -31,6 +35,7 @@ import com.justneel.golfrangefinder.phone.Async
 import com.justneel.golfrangefinder.phone.Fail
 import com.justneel.golfrangefinder.phone.Loading
 import com.justneel.golfrangefinder.phone.R
+import com.justneel.golfrangefinder.phone.round.session.RoundInProgressException
 import com.justneel.golfrangefinder.phone.Success
 
 /** What OpenStreetMap has mapped for each hole of a course. The watch needs the greens to measure distances. */
@@ -59,7 +64,7 @@ class CourseDetailUI(
         ) { padding ->
             Box(Modifier.fillMaxSize().padding(padding)) {
                 when (val detail = state.detail) {
-                    is Success -> Holes(detail(), state.sendToWatch)
+                    is Success -> Holes(detail(), state)
                     is Fail -> Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(stringResource(R.string.something_went_wrong))
                         Button(onClick = viewModel::load) { Text(stringResource(R.string.try_again)) }
@@ -71,7 +76,7 @@ class CourseDetailUI(
     }
 
     @Composable
-    private fun Holes(detail: CourseDetail, sendToWatch: Async<Unit>) {
+    private fun Holes(detail: CourseDetail, state: CourseDetailViewState) {
         LazyColumn {
             item {
                 val coverage = detail.coverage
@@ -91,18 +96,7 @@ class CourseDetailUI(
                         )
                     },
                 )
-                Button(
-                    onClick = viewModel::sendToWatch,
-                    enabled = sendToWatch !is Loading,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                ) {
-                    Text(stringResource(R.string.send_to_watch))
-                }
-                when (sendToWatch) {
-                    is Success -> Text(stringResource(R.string.sent_to_watch), Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.primary)
-                    is Fail -> Text(stringResource(R.string.send_to_watch_failed), Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.error)
-                    else -> Unit
-                }
+                StartRound(state)
                 HorizontalDivider(Modifier.padding(top = 8.dp))
             }
             items(detail.holes, key = { it.ref }) { hole ->
@@ -112,6 +106,40 @@ class CourseDetailUI(
                     supportingContent = { Text(features(hole)) },
                 )
             }
+        }
+    }
+
+    @Composable
+    private fun StartRound(state: CourseDetailViewState) {
+        val previousHole = stringResource(R.string.previous_hole)
+        val nextHole = stringResource(R.string.next_hole)
+        Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.starting_hole), Modifier.weight(1f))
+            OutlinedButton(onClick = { viewModel.onStartingHoleChanged(-1) }) {
+                Text("−", Modifier.semantics { contentDescription = previousHole })
+            }
+            Text(state.startingHole.toString(), Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.titleLarge)
+            OutlinedButton(onClick = { viewModel.onStartingHoleChanged(1) }) {
+                Text("+", Modifier.semantics { contentDescription = nextHole })
+            }
+        }
+        Button(
+            onClick = viewModel::startRound,
+            enabled = state.startRound !is Loading,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        ) {
+            Text(stringResource(R.string.start_round))
+        }
+        val error = (state.startRound as? Fail)?.error
+        when {
+            state.startRound is Success && state.watchUnreachable ->
+                Text(stringResource(R.string.round_started_watch_unreachable), Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.error)
+            state.startRound is Success ->
+                Text(stringResource(R.string.round_started), Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.primary)
+            error is RoundInProgressException ->
+                Text(stringResource(R.string.round_already_in_progress), Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.error)
+            error != null ->
+                Text(stringResource(R.string.start_round_failed), Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.error)
         }
     }
 

@@ -44,6 +44,7 @@
                 <data android:scheme="wear" android:host="*" android:pathPrefix="/courses" />
                 <data android:scheme="wear" android:host="*" android:path="/bag" />
                 <data android:scheme="wear" android:host="*" android:pathPrefix="/imagery" />
+                <data android:scheme="wear" android:host="*" android:pathPrefix="/round/" />
             </intent-filter>
         </service>
 

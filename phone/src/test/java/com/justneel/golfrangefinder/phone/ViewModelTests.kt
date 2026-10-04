@@ -16,6 +16,10 @@ import com.justneel.golfrangefinder.shared.model.Hole
 import com.justneel.golfrangefinder.shared.api.CourseSummaryDto
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.every
+import com.justneel.golfrangefinder.phone.round.session.RoundInProgressException
+import com.justneel.golfrangefinder.phone.round.session.RoundSession
+import com.justneel.golfrangefinder.phone.round.session.SessionState
 import com.justneel.golfrangefinder.phone.sync.WatchSync
 import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
@@ -137,51 +141,68 @@ class ViewModelTests {
     private fun kotlinx.coroutines.CoroutineScope.launchCollect(viewModel: BagViewModel) =
         launch { viewModel.uiState.collect { } }
 
-    @Test
-    fun courseDetailSendsTheCourseToTheWatch() = runTest(dispatcher) {
+    private val threeHoleCourse = Course(5L, "Test Course", (1..3).map { Hole(it, listOf(here, LatLng(37.981, -122.06)), green = listOf(here, here, here)) })
+
+    private fun courseDetailViewModel(
+        session: RoundSession,
+        course: Course = threeHoleCourse,
+    ): CourseDetailViewModel {
         val repo = mockk<CourseRepository>()
         coEvery { repo.get(5L) } returns course
-        val bounds = """{"minLat":1.0,"minLon":2.0,"maxLat":3.0,"maxLon":4.0,"width":10,"height":20}"""
-        coEvery { repo.imagery(5L) } returns com.justneel.golfrangefinder.phone.data.course.StoredImagery(
-            byteArrayOf(1, 2, 3), com.justneel.golfrangefinder.shared.imagery.ImageBounds.decode(bounds), bounds,
-        )
-        val sync = mockk<WatchSync>(relaxed = true)
-        val viewModel = CourseDetailViewModel(androidx.lifecycle.SavedStateHandle(mapOf<String, Any>("courseId" to 5L)), repo, sync)
+        return CourseDetailViewModel(androidx.lifecycle.SavedStateHandle(mapOf<String, Any>("courseId" to 5L)), repo, session)
+    }
 
-        viewModel.sendToWatch()
-
-        coVerify { sync.sendCourse(course) }
-        // The imagery goes along with the course.
-        coVerify { sync.sendImagery(5L, any(), bounds) }
-        assertThat(viewModel.uiState.value.sendToWatch).isInstanceOf(Success::class.java)
+    private fun roundSession(state: SessionState = SessionState()): RoundSession {
+        val session = mockk<RoundSession>(relaxed = true)
+        every { session.state } returns MutableStateFlow(state)
+        return session
     }
 
     @Test
-    fun aCourseWithoutImageryStillSends() = runTest(dispatcher) {
-        val repo = mockk<CourseRepository>()
-        coEvery { repo.get(5L) } returns course
-        coEvery { repo.imagery(5L) } returns null
-        val sync = mockk<WatchSync>(relaxed = true)
-        val viewModel = CourseDetailViewModel(androidx.lifecycle.SavedStateHandle(mapOf<String, Any>("courseId" to 5L)), repo, sync)
+    fun courseDetailStartsARoundOnTheChosenHole() = runTest(dispatcher) {
+        val session = roundSession()
+        val viewModel = courseDetailViewModel(session)
 
-        viewModel.sendToWatch()
+        viewModel.onStartingHoleChanged(1)
+        viewModel.startRound()
 
-        coVerify(exactly = 0) { sync.sendImagery(any(), any(), any()) }
-        assertThat(viewModel.uiState.value.sendToWatch).isInstanceOf(Success::class.java)
+        coVerify { session.start(5L, 2) }
+        assertThat(viewModel.uiState.value.startRound).isInstanceOf(Success::class.java)
+        assertThat(viewModel.uiState.value.watchUnreachable).isFalse()
     }
 
     @Test
-    fun courseDetailReportsWhenTheWatchCantBeReached() = runTest(dispatcher) {
-        val repo = mockk<CourseRepository>()
-        coEvery { repo.get(5L) } returns course
-        coEvery { repo.imagery(5L) } returns null
-        val sync = mockk<WatchSync>()
-        coEvery { sync.sendCourse(any()) } throws RuntimeException("API not available")
-        val viewModel = CourseDetailViewModel(androidx.lifecycle.SavedStateHandle(mapOf<String, Any>("courseId" to 5L)), repo, sync)
+    fun theStartingHoleWrapsAroundTheCourse() = runTest(dispatcher) {
+        val viewModel = courseDetailViewModel(roundSession())
 
-        viewModel.sendToWatch()
+        viewModel.onStartingHoleChanged(-1)
+        assertThat(viewModel.uiState.value.startingHole).isEqualTo(3)
 
-        assertThat(viewModel.uiState.value.sendToWatch).isInstanceOf(Fail::class.java)
+        viewModel.onStartingHoleChanged(1)
+        assertThat(viewModel.uiState.value.startingHole).isEqualTo(1)
+    }
+
+    @Test
+    fun courseDetailReportsWhenARoundIsAlreadyInProgress() = runTest(dispatcher) {
+        val session = roundSession()
+        coEvery { session.start(any(), any()) } throws RoundInProgressException()
+        val viewModel = courseDetailViewModel(session)
+
+        viewModel.startRound()
+
+        val result = viewModel.uiState.value.startRound
+        assertThat(result).isInstanceOf(Fail::class.java)
+        assertThat((result as Fail).error).isInstanceOf(RoundInProgressException::class.java)
+    }
+
+    @Test
+    fun courseDetailSaysWhenTheWatchCouldNotBeReached() = runTest(dispatcher) {
+        val viewModel = courseDetailViewModel(roundSession(SessionState(watchSyncFailed = true)))
+
+        viewModel.startRound()
+
+        assertThat(viewModel.uiState.value.startRound).isInstanceOf(Success::class.java)
+        assertThat(viewModel.uiState.value.watchUnreachable).isTrue()
     }
 
     @Test

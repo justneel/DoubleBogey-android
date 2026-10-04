@@ -1,0 +1,268 @@
+package com.justneel.golfrangefinder.phone.round
+
+import com.google.common.truth.Truth.assertThat
+import com.justneel.golfrangefinder.phone.data.bag.ClubBagRepository
+import com.justneel.golfrangefinder.phone.data.course.CourseRepository
+import com.justneel.golfrangefinder.phone.data.round.InProgressRoundStore
+import com.justneel.golfrangefinder.phone.data.round.RoundRepository
+import com.justneel.golfrangefinder.phone.round.session.RoundInProgressException
+import com.justneel.golfrangefinder.phone.round.session.RoundSession
+import com.justneel.golfrangefinder.phone.sync.WatchSync
+import com.justneel.golfrangefinder.shared.club.ClubBag
+import com.justneel.golfrangefinder.shared.geo.LatLng
+import com.justneel.golfrangefinder.shared.model.Course
+import com.justneel.golfrangefinder.shared.model.Hole
+import com.justneel.golfrangefinder.shared.round.Device
+import com.justneel.golfrangefinder.shared.round.HolePhase
+import com.justneel.golfrangefinder.shared.round.Round
+import com.justneel.golfrangefinder.shared.round.RoundEngine
+import com.justneel.golfrangefinder.shared.round.RoundMerge
+import com.justneel.golfrangefinder.shared.round.RoundSnapshot
+import com.justneel.golfrangefinder.shared.round.RoundState
+import io.mockk.coEvery
+import io.mockk.mockk
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runTest
+import org.junit.Test
+
+/** How the phone starts a round, sends it to the watch, and takes in the watch's copy. */
+@OptIn(ExperimentalCoroutinesApi::class)
+class RoundSessionTest {
+    private val tee = LatLng(37.98, -122.06)
+    private fun north(p: LatLng, meters: Double) = LatLng(p.lat + meters / 111_195.0, p.lon)
+
+    private fun hole(ref: Int): Hole {
+        val green = north(tee, 300.0)
+        return Hole(
+            ref = ref,
+            line = listOf(tee, green),
+            green = listOf(
+                green.copy(lon = green.lon - 0.0001), green.copy(lon = green.lon + 0.0001),
+                north(green, 15.0).copy(lon = green.lon + 0.0001), north(green, 15.0).copy(lon = green.lon - 0.0001),
+            ),
+        )
+    }
+
+    private val course = Course(5L, "Test Course", listOf(hole(1), hole(2)))
+    private val dispatcher = UnconfinedTestDispatcher()
+
+    private val events = mutableListOf<String>()
+    private val sentCopies = mutableListOf<RoundSnapshot>()
+    private val savedRounds = mutableListOf<Round>()
+    private var failSync = false
+
+    private val inProgress = object : InProgressRoundStore {
+        var snapshot: RoundSnapshot? = null
+        override suspend fun save(snapshot: RoundSnapshot) { this.snapshot = snapshot }
+        override suspend fun load() = snapshot
+        override suspend fun clear() { snapshot = null }
+    }
+
+    private val watchSync = object : WatchSync {
+        private fun check() { if (failSync) throw RuntimeException("API not available") }
+        override suspend fun sendCourse(course: Course) { check(); events += "course:${course.osmId}" }
+        override suspend fun sendImagery(courseId: Long, jpeg: ByteArray, boundsJson: String) { check(); events += "imagery:$courseId" }
+        override suspend fun sendBag(bag: ClubBag) { check(); events += "bag" }
+        override suspend fun sendRoundCopy(copy: RoundSnapshot) { check(); events += "copy"; sentCopies += copy }
+        override suspend fun deleteRoundCopies() { check(); events += "delete" }
+    }
+
+    private fun createSession(scope: CoroutineScope): RoundSession {
+        val courses = mockk<CourseRepository>()
+        coEvery { courses.get(any()) } answers { course.takeIf { firstArg<Long>() == it.osmId } }
+        coEvery { courses.imagery(any()) } returns null
+        return RoundSession(
+            scope = scope,
+            courseRepository = courses,
+            roundRepository = object : RoundRepository {
+                override suspend fun save(round: Round) { savedRounds += round }
+                override suspend fun get(id: String) = savedRounds.firstOrNull { it.id == id }
+                override suspend fun all() = savedRounds.toList()
+            },
+            inProgressStore = inProgress,
+            clubBagRepository = object : ClubBagRepository {
+                override val bag = MutableStateFlow(ClubBag.Default)
+                override suspend fun save(bag: ClubBag) = Unit
+            },
+            watchSync = watchSync,
+        )
+    }
+
+    /** The watch makes a change to [state], having seen every revision up to the one in [state]. */
+    private fun watchChange(state: RoundState, change: (RoundState) -> RoundState): RoundState =
+        RoundMerge.revised(change(state), Device.Watch, nowMs = 9_000L, seenRevision = state.revisionInfo.revision)
+
+    private fun copyOf(state: RoundState) = RoundEngine.snapshot(state)
+
+    @Test
+    fun startSendsTheCourseTheBagAndTheRoundToTheWatchInThatOrder() = runTest(dispatcher) {
+        val session = createSession(backgroundScope)
+
+        session.start(5L, startingHole = 2)
+
+        assertThat(events).containsExactly("delete", "course:5", "bag", "copy").inOrder()
+        val round = session.state.value.round!!
+        assertThat(round.currentHole.ref).isEqualTo(2)
+        assertThat(sentCopies.single().roundId).isEqualTo(round.roundId)
+        assertThat(sentCopies.single().revisionInfo.editedBy).isEqualTo(Device.Phone)
+        assertThat(inProgress.snapshot?.roundId).isEqualTo(round.roundId)
+        assertThat(session.state.value.watchSyncFailed).isFalse()
+    }
+
+    @Test
+    fun startsEvenWhenTheWatchCantBeReached() = runTest(dispatcher) {
+        failSync = true
+        val session = createSession(backgroundScope)
+
+        session.start(5L, startingHole = 1)
+
+        assertThat(session.state.value.round).isNotNull()
+        assertThat(session.state.value.watchSyncFailed).isTrue()
+        assertThat(inProgress.snapshot).isNotNull()
+    }
+
+    @Test
+    fun aSecondStartIsRefusedWhileARoundIsUnderWay() = runTest(dispatcher) {
+        val session = createSession(backgroundScope)
+        session.start(5L, 1)
+
+        val error = runCatching { session.start(5L, 1) }.exceptionOrNull()
+
+        assertThat(error).isInstanceOf(RoundInProgressException::class.java)
+    }
+
+    @Test
+    fun aRoundSavedOnThePhoneBlocksAStartAndCanBeResumed() = runTest(dispatcher) {
+        createSession(backgroundScope).start(5L, 1)
+
+        // The app is restarted. A new session finds the saved round.
+        val restarted = createSession(backgroundScope)
+        assertThat(runCatching { restarted.start(5L, 1) }.exceptionOrNull()).isInstanceOf(RoundInProgressException::class.java)
+        assertThat(restarted.resume()).isTrue()
+        assertThat(restarted.state.value.round?.roundId).isEqualTo(inProgress.snapshot?.roundId)
+    }
+
+    @Test
+    fun aChangeOnThePhoneGoesToTheWatchAsANewRevision() = runTest(dispatcher) {
+        val session = createSession(backgroundScope)
+        session.start(5L, 1)
+        val firstRevision = sentCopies.last().revisionInfo.revision
+
+        session.markOnGreen()
+
+        assertThat(sentCopies.last().phase).isEqualTo(HolePhase.OnGreen)
+        assertThat(sentCopies.last().revisionInfo.revision).isGreaterThan(firstRevision)
+    }
+
+    @Test
+    fun theWatchsCopyWinsWhenItIsFurtherAlongAndIsNotSentBack() = runTest(dispatcher) {
+        val session = createSession(backgroundScope)
+        session.start(5L, 1)
+        val sentBefore = sentCopies.size
+
+        val onTheWatch = watchChange(session.state.value.round!!) { RoundEngine.markOnGreen(it) }
+        session.onWatchCopy(copyOf(onTheWatch))
+
+        assertThat(session.state.value.round?.phase).isEqualTo(HolePhase.OnGreen)
+        assertThat(sentCopies).hasSize(sentBefore)
+    }
+
+    @Test
+    fun aChangeAfterSeeingTheWatchsRevisionCountsAsNewer() = runTest(dispatcher) {
+        val session = createSession(backgroundScope)
+        session.start(5L, 1)
+        val started = session.state.value.round!!
+        // The phone moves ahead. The watch's copy is behind but has a high revision, so the phone keeps its own state.
+        session.markOnGreen()
+        val watchBehindWithHighRevision = RoundMerge.revised(started, Device.Watch, nowMs = 3_000L, seenRevision = 39)
+        session.onWatchCopy(copyOf(watchBehindWithHighRevision))
+        assertThat(session.state.value.round?.phase).isEqualTo(HolePhase.OnGreen)
+
+        session.finishHole(putts = 2)
+
+        assertThat(sentCopies.last().revisionInfo.revision).isGreaterThan(40)
+    }
+
+    @Test
+    fun adoptsARoundTheWatchStartedThatThePhoneDoesNotKnow() = runTest(dispatcher) {
+        val session = createSession(backgroundScope)
+        val onTheWatch = RoundMerge.revised(RoundEngine.start(course, 1, "watch-round", 1_000L), Device.Watch, nowMs = 1_000L)
+
+        session.onWatchCopy(copyOf(onTheWatch))
+
+        assertThat(session.state.value.round?.roundId).isEqualTo("watch-round")
+        assertThat(sentCopies).isEmpty()
+    }
+
+    @Test
+    fun ignoresACopyOfARoundThatIsAlreadyInTheHistory() = runTest(dispatcher) {
+        val session = createSession(backgroundScope)
+        val onTheWatch = RoundMerge.revised(RoundEngine.start(course, 1, "done", 1_000L), Device.Watch, nowMs = 1_000L)
+        savedRounds += RoundEngine.toRound(onTheWatch, finishedAtMs = 2_000L)
+
+        session.onWatchCopy(copyOf(onTheWatch))
+
+        assertThat(session.state.value.round).isNull()
+    }
+
+    @Test
+    fun ignoresACopyOfAnotherRoundWhileOneIsUnderWay() = runTest(dispatcher) {
+        val session = createSession(backgroundScope)
+        session.start(5L, 1)
+        val current = session.state.value.round!!.roundId
+        val other = RoundMerge.revised(RoundEngine.start(course, 1, "other", 99_000L), Device.Watch, nowMs = 99_000L, seenRevision = 50)
+
+        session.onWatchCopy(copyOf(other))
+
+        assertThat(session.state.value.round?.roundId).isEqualTo(current)
+    }
+
+    @Test
+    fun theWatchEndingTheRoundSavesItToTheHistory() = runTest(dispatcher) {
+        val session = createSession(backgroundScope)
+        session.start(5L, 1)
+        session.markOnGreen()
+        session.finishHole(putts = 2)
+        val state = session.state.value.round!!
+
+        val ended = watchChange(state) { RoundEngine.endRound(it) }
+        session.onWatchCopy(copyOf(ended))
+
+        assertThat(savedRounds).hasSize(1)
+        assertThat(savedRounds.single().holes.map { it.putts }).containsExactly(2)
+        assertThat(session.state.value.round).isNull()
+        assertThat(session.state.value.finishedRoundId).isEqualTo(savedRounds.single().id)
+        assertThat(inProgress.snapshot).isNull()
+    }
+
+    @Test
+    fun finishingTheLastHoleOnThePhoneSavesTheRoundAndTellsTheWatch() = runTest(dispatcher) {
+        val session = createSession(backgroundScope)
+        session.start(5L, 1)
+        session.markOnGreen()
+        session.finishHole(putts = 2)
+        session.startNextHole()
+        session.markOnGreen()
+        session.finishHole(putts = 3)
+
+        assertThat(savedRounds.single().totalStrokes).isEqualTo(5)
+        assertThat(sentCopies.last().phase).isEqualTo(HolePhase.RoundComplete)
+        assertThat(inProgress.snapshot).isNull()
+    }
+
+    @Test
+    fun endingTheRoundOnThePhoneKeepsScoredHoles() = runTest(dispatcher) {
+        val session = createSession(backgroundScope)
+        session.start(5L, 1)
+        session.markOnGreen()
+        session.finishHole(putts = 2)
+
+        session.endRound()
+
+        assertThat(savedRounds.single().holes).hasSize(1)
+        assertThat(sentCopies.last().phase).isEqualTo(HolePhase.RoundComplete)
+    }
+}

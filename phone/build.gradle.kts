@@ -42,7 +42,12 @@ android {
         compose = true
         buildConfig = true
     }
+    // Compose Preview Screenshot Testing. Previews in src/screenshotTest render to images.
+    experimentalProperties["android.experimental.enableScreenshotTest"] = true
 }
+
+// Applied after the android block, which enables the screenshotTest source set that the plugin checks for.
+apply(plugin = "com.android.compose.screenshot")
 
 dependencies {
     implementation(project(":shared"))
@@ -74,6 +79,10 @@ dependencies {
     implementation(libs.play.services.location)
     implementation(libs.play.services.wearable)
     implementation(libs.kotlinx.coroutines.play.services)
+
+    // Previews in src/screenshotTest render to images with ./gradlew :phone:updateDebugScreenshotTest.
+    "screenshotTestImplementation"(libs.screenshot.validation.api)
+    "screenshotTestImplementation"(libs.compose.ui.tooling)
 
     testImplementation(libs.junit)
     testImplementation(libs.mockk)

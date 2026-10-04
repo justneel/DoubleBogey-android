@@ -1,11 +1,15 @@
 package com.justneel.golfrangefinder.phone.sync
 
 import android.content.Context
+import com.justneel.golfrangefinder.datalayer.deleteItems
 import com.justneel.golfrangefinder.datalayer.sendImageryItem
 import com.justneel.golfrangefinder.datalayer.sendJson
 import com.justneel.golfrangefinder.shared.club.ClubBag
 import com.justneel.golfrangefinder.shared.model.Course
 import com.justneel.golfrangefinder.shared.model.CourseJson
+import com.justneel.golfrangefinder.shared.round.Device
+import com.justneel.golfrangefinder.shared.round.RoundSnapshot
+import com.justneel.golfrangefinder.shared.round.RoundSnapshotJson
 import com.justneel.golfrangefinder.shared.sync.SyncPaths
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.serialization.json.Json
@@ -24,5 +28,13 @@ class DataLayerWatchSync @Inject constructor(
 
     override suspend fun sendBag(bag: ClubBag) {
         sendJson(context, SyncPaths.BAG, Json.encodeToString(ClubBag.serializer(), bag))
+    }
+
+    override suspend fun sendRoundCopy(copy: RoundSnapshot) {
+        sendJson(context, SyncPaths.roundCopy(copy.roundId, Device.Phone), RoundSnapshotJson.encode(copy))
+    }
+
+    override suspend fun deleteRoundCopies() {
+        deleteItems(context, SyncPaths.ROUND_COPIES_PREFIX)
     }
 }

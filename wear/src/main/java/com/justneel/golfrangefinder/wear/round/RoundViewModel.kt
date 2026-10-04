@@ -80,7 +80,7 @@ class RoundViewModel @Inject constructor(
     /** Starts the round the player chose, unless one is already running (for example, after the screen turned off). */
     private suspend fun beginOrResume() {
         when {
-            session.state.value.round != null -> Unit
+            session.state.value.round != null -> session.ensureTracking()
             startingHole == Routes.RESUME_ROUND -> if (!session.resume()) {
                 uiStateFlow.value = uiStateFlow.value.copy(loading = false, error = "No round to resume")
             }

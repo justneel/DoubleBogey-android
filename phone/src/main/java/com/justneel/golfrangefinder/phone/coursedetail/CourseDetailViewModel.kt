@@ -10,7 +10,7 @@ import com.justneel.golfrangefinder.phone.Loading
 import com.justneel.golfrangefinder.phone.Success
 import com.justneel.golfrangefinder.phone.Uninitialized
 import com.justneel.golfrangefinder.phone.data.course.CourseRepository
-import com.justneel.golfrangefinder.phone.sync.WatchSync
+import com.justneel.golfrangefinder.phone.round.session.RoundSession
 import com.justneel.golfrangefinder.shared.model.CourseCoverage
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -40,15 +40,19 @@ data class CourseDetail(
 
 data class CourseDetailViewState(
     val detail: Async<CourseDetail> = Uninitialized,
-    /** Progress of sending the course to the watch. [Uninitialized] until the player taps Send. */
-    val sendToWatch: Async<Unit> = Uninitialized,
+    /** The hole the round starts on. */
+    val startingHole: Int = 1,
+    /** Progress of starting the round. [Uninitialized] until the player taps Start round. */
+    val startRound: Async<Unit> = Uninitialized,
+    /** True when the round started but the watch couldn't be reached. The watch catches up when it connects. */
+    val watchUnreachable: Boolean = false,
 )
 
 @HiltViewModel
 class CourseDetailViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val courseRepository: CourseRepository,
-    private val watchSync: WatchSync,
+    private val roundSession: RoundSession,
 ) : ViewModel() {
 
     // Type-safe navigation stores each route argument in the SavedStateHandle under its property name.
@@ -61,17 +65,26 @@ class CourseDetailViewModel @Inject constructor(
         load()
     }
 
-    fun sendToWatch() {
-        uiStateFlow.update { it.copy(sendToWatch = Loading()) }
+    /** Moves the starting hole by [delta] holes, wrapping around the course's holes. */
+    fun onStartingHoleChanged(delta: Int) {
+        val refs = uiStateFlow.value.detail()?.holes?.map { it.ref }?.sorted().orEmpty()
+        if (refs.isEmpty()) return
+        uiStateFlow.update {
+            val index = refs.indexOf(it.startingHole).coerceAtLeast(0)
+            it.copy(startingHole = refs[(index + delta).mod(refs.size)])
+        }
+    }
+
+    /** Starts a round. The round session sends the course, the bag, and the round to the watch. */
+    fun startRound() {
+        uiStateFlow.update { it.copy(startRound = Loading(), watchUnreachable = false) }
         viewModelScope.launch {
-            val result = runCatching {
-                val course = courseRepository.get(courseId) ?: error("Course not found")
-                watchSync.sendCourse(course)
-                // The watch can play without imagery, so a course with none still sends.
-                courseRepository.imagery(courseId)?.let { watchSync.sendImagery(courseId, it.jpeg, it.boundsJson) }
-            }
+            val result = runCatching { roundSession.start(courseId, uiStateFlow.value.startingHole) }
             uiStateFlow.update {
-                it.copy(sendToWatch = result.fold({ Success(Unit) }, { e -> Fail(e) }))
+                it.copy(
+                    startRound = result.fold({ Success(Unit) }, { e -> Fail(e) }),
+                    watchUnreachable = result.isSuccess && roundSession.state.value.watchSyncFailed,
+                )
             }
         }
     }

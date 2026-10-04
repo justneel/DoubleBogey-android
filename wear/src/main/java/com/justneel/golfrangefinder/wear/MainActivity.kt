@@ -4,9 +4,11 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavType
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.navArgument
 import androidx.wear.compose.material3.AppScaffold
@@ -37,6 +39,16 @@ private fun WearApp() {
         AppScaffold(timeText = {}) {
             val navController = rememberSwipeDismissableNavController()
             val route by navController.currentBackStackEntryAsState()
+
+            // The phone starts rounds. When one arrives while the start screen is showing, open it.
+            val appViewModel: AppViewModel = hiltViewModel()
+            val hasRound by appViewModel.hasRound.collectAsStateWithLifecycle()
+            LaunchedEffect(hasRound) {
+                if (hasRound) appViewModel.onAppVisible()
+                if (hasRound && navController.currentDestination?.route == Routes.START) {
+                    navController.navigate(Routes.round(0L, Routes.RESUME_ROUND))
+                }
+            }
             // Swiping back in the middle of a round would leave it. The round screens use their own back handling.
             val swipeEnabled = route?.destination?.route != Routes.ROUND
 

@@ -1,9 +1,9 @@
 package com.justneel.golfrangefinder.wear.sync
 
-import com.justneel.golfrangefinder.shared.round.Round
+import com.justneel.golfrangefinder.shared.round.RoundSnapshot
 
-/** Sends results to the paired phone. */
+/** Sends this watch's copy of the round in progress to the paired phone. */
 interface PhoneSync {
-    /** Sends a finished round. The Data Layer holds it until the phone is reachable. */
-    suspend fun sendRound(round: Round)
+    /** Sends the watch's copy. The Data Layer holds it until the phone is reachable. */
+    suspend fun sendRoundCopy(copy: RoundSnapshot)
 }

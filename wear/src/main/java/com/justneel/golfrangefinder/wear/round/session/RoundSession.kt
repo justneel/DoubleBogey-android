@@ -4,8 +4,11 @@ import android.content.Context
 import com.justneel.golfrangefinder.shared.geo.Geo
 import com.justneel.golfrangefinder.shared.geo.LatLng
 import com.justneel.golfrangefinder.shared.geo.PositionHistory
+import com.justneel.golfrangefinder.shared.round.Device
 import com.justneel.golfrangefinder.shared.round.HolePhase
 import com.justneel.golfrangefinder.shared.round.RoundEngine
+import com.justneel.golfrangefinder.shared.round.RoundMerge
+import com.justneel.golfrangefinder.shared.round.RoundSnapshot
 import com.justneel.golfrangefinder.shared.round.RoundState
 import com.justneel.golfrangefinder.shared.round.ShotRating
 import com.justneel.golfrangefinder.wear.data.course.CourseRepository
@@ -24,11 +27,16 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -48,6 +56,10 @@ data class SessionState(
  * The round in progress. It lives as long as the app process, not as long as a screen, so a round keeps
  * tracking GPS and swings while the screen is off. While a round is active, a foreground service keeps
  * the process alive. The round is saved after every change, so it also survives the process being killed.
+ *
+ * The phone starts the round and holds its own copy. This session follows it: [onPhoneCopy] takes in each copy
+ * the phone sends, and every change made here goes back to the phone as this device's copy. [RoundMerge] decides
+ * which copy wins when the two differ.
  */
 @Singleton
 class RoundSession @Inject constructor(
@@ -67,7 +79,30 @@ class RoundSession @Inject constructor(
     private val positionHistory = PositionHistory()
     private var sensorJobs = emptyList<Job>()
 
-    /** Starts a new round. Replaces any round already in progress. */
+    /** The highest revision seen in a copy from the phone, so the next change here counts as newer than it. */
+    @Volatile
+    private var seenRevision = 0L
+
+    /** A copy from the phone that waits for its course to arrive. */
+    @Volatile
+    private var copyWaitingForCourse: RoundSnapshot? = null
+
+    private val remoteLock = Mutex()
+    private val finishing = AtomicBoolean(false)
+    private val outgoingCopy = MutableStateFlow<RoundSnapshot?>(null)
+    private var trackingStarted = false
+
+    init {
+        // One collector sends copies in order. A copy that is replaced before it is sent is skipped.
+        scope.launch {
+            outgoingCopy.filterNotNull().collectLatest { phoneSync.sendRoundCopy(it) }
+        }
+    }
+
+    /**
+     * Starts a new round on this watch, without the phone. The phone normally starts rounds, so this is for
+     * debug builds. Replaces any round already in progress.
+     */
     fun start(courseId: Long, startingHole: Int) {
         stopSensors()
         stateFlow.value = SessionState(loading = true)
@@ -77,8 +112,12 @@ class RoundSession @Inject constructor(
                 stateFlow.value = SessionState(error = "Course not found")
                 return@launch
             }
-            val round = RoundEngine.start(course, startingHole, UUID.randomUUID().toString(), System.currentTimeMillis())
-            begin(round)
+            val now = System.currentTimeMillis()
+            val round = RoundMerge.revised(
+                RoundEngine.start(course, startingHole, UUID.randomUUID().toString(), now),
+                Device.Watch, now, seenRevision,
+            )
+            begin(round, publish = true)
         }
     }
 
@@ -88,17 +127,84 @@ class RoundSession @Inject constructor(
         val snapshot = inProgressStore.load() ?: return false
         val course = courseRepository.course(snapshot.courseId) ?: return false
         val round = RoundEngine.restore(course, snapshot) ?: return false
-        begin(round)
+        begin(round, publish = true)
         return true
     }
 
     suspend fun hasRoundInProgress(): Boolean = stateFlow.value.round != null || inProgressStore.load() != null
 
-    private fun begin(round: RoundState) {
+    /**
+     * Starts GPS and swing tracking and the foreground service, if they aren't running. Call it when the app is on
+     * screen. Android only lets an app start the service from the foreground, so a round that arrived while the
+     * app was in the background gets its service here.
+     */
+    fun ensureTracking() {
+        if (stateFlow.value.round == null) return
+        startTrackingService()
+        if (sensorJobs.isEmpty()) startSensors()
+    }
+
+    private fun begin(round: RoundState, publish: Boolean) {
+        finishing.set(false)
         stateFlow.value = SessionState(round = round)
-        RoundTrackingService.start(context)
+        startTrackingService()
         startSensors()
         persist()
+        if (publish) publishCopy() else lastPublished = RoundEngine.snapshot(round)
+    }
+
+    // --- Copies from the phone ---
+
+    /**
+     * Takes in the phone's copy of a round. If there's no round here, this starts following it, once its course
+     * is on the watch. If this watch has the same round, the copy that wins is kept. A copy of a round that's
+     * already finished is ignored.
+     */
+    suspend fun onPhoneCopy(copy: RoundSnapshot) = remoteLock.withLock {
+        seenRevision = maxOf(seenRevision, copy.revisionInfo.revision)
+        val current = stateFlow.value.round
+        when {
+            current == null -> follow(copy)
+            current.roundId == copy.roundId -> merge(copy)
+            // The phone started a different, newer round. The phone is the source of truth, so this watch moves on.
+            copy.startedAtMs > current.startedAtMs && copy.phase != HolePhase.RoundComplete -> {
+                stopSensors()
+                inProgressStore.clear()
+                stateFlow.value = SessionState()
+                follow(copy)
+            }
+        }
+    }
+
+    /** Call when a course has been saved on the watch, so a round that was waiting for it can start. */
+    fun onCourseSaved(courseId: Long) {
+        val waiting = copyWaitingForCourse?.takeIf { it.courseId == courseId } ?: return
+        copyWaitingForCourse = null
+        scope.launch { onPhoneCopy(waiting) }
+    }
+
+    private suspend fun follow(copy: RoundSnapshot) {
+        if (copy.phase == HolePhase.RoundComplete || roundRepository.get(copy.roundId) != null) return
+        val course = courseRepository.course(copy.courseId)
+        if (course == null) {
+            copyWaitingForCourse = copy
+            return
+        }
+        copyWaitingForCourse = null
+        val round = RoundEngine.restore(course, copy) ?: return
+        begin(round, publish = false)
+    }
+
+    private fun merge(copy: RoundSnapshot) {
+        val before = stateFlow.value.round ?: return
+        stateFlow.update { s -> s.round?.let { s.copy(round = RoundMerge.applyRemote(it, copy)) } ?: s }
+        val merged = stateFlow.value.round ?: return
+        if (merged !== before) {
+            // The phone's copy won, so the phone already has this state.
+            lastPublished = RoundEngine.snapshot(merged)
+            persist()
+            finishIfComplete()
+        }
     }
 
     // --- Actions ---
@@ -111,30 +217,30 @@ class RoundSession @Inject constructor(
 
     fun markOnGreen() = change { RoundEngine.markOnGreen(it) }
 
-    fun finishHole(putts: Int) {
-        change { RoundEngine.finishHole(it, putts) }
-        if (stateFlow.value.round?.phase == HolePhase.RoundComplete) finishRound()
-    }
+    fun finishHole(putts: Int) = change { RoundEngine.finishHole(it, putts) }
 
     fun startNextHole() = change { RoundEngine.advanceToNextHole(it) }
 
-    /** Saves the round and ends it. Holes already scored are kept. */
-    fun finishRound() {
-        val current = stateFlow.value.round ?: return
-        scope.launch {
-            val saved = RoundEngine.toRound(current, finishedAtMs = System.currentTimeMillis())
-            roundRepository.save(saved)
-            phoneSync.sendRound(saved)
-            inProgressStore.clear()
-            stopSensors()
-            RoundTrackingService.stop(context)
-            stateFlow.value = SessionState(finishedRoundId = saved.id)
-        }
-    }
+    /** Ends the round. Holes already scored are kept. */
+    fun finishRound() = change { RoundEngine.endRound(it) }
 
     /** Clears the finished round, once the summary has been shown. */
     fun acknowledgeFinished() {
         if (stateFlow.value.finishedRoundId != null) stateFlow.value = SessionState()
+    }
+
+    /** Saves the round and stops tracking once the round is complete, whether this watch or the phone completed it. */
+    private fun finishIfComplete() {
+        val current = stateFlow.value.round ?: return
+        if (current.phase != HolePhase.RoundComplete || !finishing.compareAndSet(false, true)) return
+        scope.launch {
+            val saved = RoundEngine.toRound(current, finishedAtMs = System.currentTimeMillis())
+            roundRepository.save(saved)
+            inProgressStore.clear()
+            stopSensors()
+            stopTrackingService()
+            stateFlow.value = SessionState(finishedRoundId = saved.id)
+        }
     }
 
     // --- Sensors ---
@@ -169,6 +275,17 @@ class RoundSession @Inject constructor(
         sensorJobs = emptyList()
     }
 
+    private fun startTrackingService() {
+        if (trackingStarted) return
+        // Android refuses to start the service while the app is in the background. ensureTracking() tries again.
+        trackingStarted = runCatching { RoundTrackingService.start(context) }.isSuccess
+    }
+
+    private fun stopTrackingService() {
+        trackingStarted = false
+        RoundTrackingService.stop(context)
+    }
+
     /** Starts the next hole when the player walks up to its tee. */
     private fun maybeStartNextHole(position: LatLng) {
         val current = stateFlow.value.round ?: return
@@ -180,12 +297,16 @@ class RoundSession @Inject constructor(
 
     // --- State plumbing ---
 
+    /** Applies [transform] to the round. A change to the round is saved, sent to the phone, and marked as a new revision. */
     private fun change(transform: (RoundState) -> RoundState) {
         stateFlow.update { current ->
             val round = current.round ?: return@update current
-            current.copy(round = transform(round))
+            val next = RoundMerge.revisedIfChanged(round, transform(round), Device.Watch, System.currentTimeMillis(), seenRevision)
+            current.copy(round = next)
         }
         persist()
+        publishCopy()
+        finishIfComplete()
     }
 
     private fun persist() {
@@ -197,7 +318,17 @@ class RoundSession @Inject constructor(
         scope.launch { inProgressStore.save(snapshot) }
     }
 
-    private var lastSavedSnapshot: com.justneel.golfrangefinder.shared.round.RoundSnapshot? = null
+    /** Sends this watch's copy to the phone, unless the phone already has this state. */
+    private fun publishCopy() {
+        val round = stateFlow.value.round ?: return
+        val snapshot = RoundEngine.snapshot(round)
+        if (snapshot == lastPublished) return
+        lastPublished = snapshot
+        outgoingCopy.value = snapshot
+    }
+
+    private var lastSavedSnapshot: RoundSnapshot? = null
+    private var lastPublished: RoundSnapshot? = null
 
     private companion object {
         const val ARRIVE_AT_TEE_METERS = 20.0

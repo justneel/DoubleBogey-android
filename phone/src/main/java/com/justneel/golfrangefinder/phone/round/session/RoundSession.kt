@@ -1,0 +1,236 @@
+package com.justneel.golfrangefinder.phone.round.session
+
+import com.justneel.golfrangefinder.phone.data.bag.ClubBagRepository
+import com.justneel.golfrangefinder.phone.data.course.CourseRepository
+import com.justneel.golfrangefinder.phone.data.round.InProgressRoundStore
+import com.justneel.golfrangefinder.phone.data.round.RoundRepository
+import com.justneel.golfrangefinder.phone.di.ApplicationScope
+import com.justneel.golfrangefinder.phone.sync.WatchSync
+import com.justneel.golfrangefinder.shared.round.Device
+import com.justneel.golfrangefinder.shared.round.HolePhase
+import com.justneel.golfrangefinder.shared.round.RoundEngine
+import com.justneel.golfrangefinder.shared.round.RoundMerge
+import com.justneel.golfrangefinder.shared.round.RoundSnapshot
+import com.justneel.golfrangefinder.shared.round.RoundState
+import com.justneel.golfrangefinder.shared.round.ShotRating
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import java.util.UUID
+import java.util.concurrent.atomic.AtomicBoolean
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/** Thrown when a round is started while another is still under way. */
+class RoundInProgressException : IllegalStateException("A round is already in progress")
+
+/** What the session knows, for screens to show. */
+data class SessionState(
+    val round: RoundState? = null,
+    /** Set when the round has been saved to the round history. */
+    val finishedRoundId: String? = null,
+    /** True when the last attempt to send something to the watch failed. The watch catches up when it connects. */
+    val watchSyncFailed: Boolean = false,
+)
+
+/**
+ * The round in progress, as the phone sees it. The phone starts every round and is the source of truth. It sends
+ * the course and its first copy of the round to the watch, then keeps its own copy and takes in the watch's.
+ * Every change made here goes to the watch as the phone's copy. [RoundMerge] decides which copy wins when the
+ * two differ. The finished round is saved to the round history here.
+ *
+ * The session lives as long as the app process. The round is saved after every change, so it survives the app
+ * being closed.
+ */
+@Singleton
+class RoundSession @Inject constructor(
+    @ApplicationScope private val scope: CoroutineScope,
+    private val courseRepository: CourseRepository,
+    private val roundRepository: RoundRepository,
+    private val inProgressStore: InProgressRoundStore,
+    private val clubBagRepository: ClubBagRepository,
+    private val watchSync: WatchSync,
+) {
+    private val stateFlow = MutableStateFlow(SessionState())
+    val state: StateFlow<SessionState> = stateFlow.asStateFlow()
+
+    /** The highest revision seen in a copy from the watch, so the next change here counts as newer than it. */
+    @Volatile
+    private var seenRevision = 0L
+
+    private val lock = Mutex()
+    private val finishing = AtomicBoolean(false)
+    private val outgoingCopy = MutableStateFlow<RoundSnapshot?>(null)
+    private var lastSavedSnapshot: RoundSnapshot? = null
+    private var lastPublished: RoundSnapshot? = null
+
+    init {
+        // One collector sends copies in order. A copy that is replaced before it is sent is skipped.
+        scope.launch {
+            outgoingCopy.filterNotNull().collectLatest { copy ->
+                val sent = runCatching { watchSync.sendRoundCopy(copy) }.isSuccess
+                stateFlow.update { it.copy(watchSyncFailed = !sent) }
+            }
+        }
+    }
+
+    /**
+     * Starts a round on [courseId] at [startingHole], and sends the course, its imagery, the club bag, and the
+     * round to the watch. The round starts even when the watch can't be reached: [SessionState.watchSyncFailed]
+     * is set, and the watch catches up when it connects.
+     *
+     * @throws RoundInProgressException if a round is already under way.
+     */
+    suspend fun start(courseId: Long, startingHole: Int) = lock.withLock {
+        loadSavedRound()
+        if (stateFlow.value.round != null) throw RoundInProgressException()
+        val course = courseRepository.get(courseId) ?: error("Course not found")
+        check(course.holes.isNotEmpty()) { "Course has no holes" }
+
+        val now = System.currentTimeMillis()
+        val round = RoundMerge.revised(
+            RoundEngine.start(course, startingHole, UUID.randomUUID().toString(), now),
+            Device.Phone, now, seenRevision,
+        )
+        val synced = runCatching {
+            // Old round copies would otherwise sit on the Data Layer until the next round.
+            watchSync.deleteRoundCopies()
+            watchSync.sendCourse(course)
+            courseRepository.imagery(courseId)?.let { watchSync.sendImagery(courseId, it.jpeg, it.boundsJson) }
+            watchSync.sendBag(clubBagRepository.bag.first())
+        }.isSuccess
+
+        finishing.set(false)
+        stateFlow.value = SessionState(round = round, watchSyncFailed = !synced)
+        persist()
+        publishCopy()
+    }
+
+    /** Continues the round saved on the phone. Returns false if there isn't one. */
+    suspend fun resume(): Boolean = lock.withLock {
+        loadSavedRound()
+        stateFlow.value.round != null
+    }
+
+    /** Takes in the watch's copy of a round. See [RoundMerge] for which copy wins. */
+    suspend fun onWatchCopy(copy: RoundSnapshot) = lock.withLock {
+        seenRevision = maxOf(seenRevision, copy.revisionInfo.revision)
+        loadSavedRound()
+        val current = stateFlow.value.round
+        when {
+            // The watch has a round the phone doesn't know, such as one started on the watch in a debug build.
+            current == null -> adopt(copy)
+            current.roundId == copy.roundId -> merge(copy)
+            // The phone's own round wins over a copy of another round.
+        }
+    }
+
+    // --- Actions ---
+
+    fun confirmShot(clubId: String, rating: ShotRating) = change { RoundEngine.confirmShot(it, clubId, rating) }
+
+    fun discardPending() = change { RoundEngine.discardPending(it) }
+
+    fun addManualShot() = change { RoundEngine.addManualShot(it, System.currentTimeMillis()) }
+
+    fun markOnGreen() = change { RoundEngine.markOnGreen(it) }
+
+    fun finishHole(putts: Int) = change { RoundEngine.finishHole(it, putts) }
+
+    fun startNextHole() = change { RoundEngine.advanceToNextHole(it) }
+
+    /** Ends the round. Holes already scored are kept. */
+    fun endRound() = change { RoundEngine.endRound(it) }
+
+    /** Clears the finished round, once the summary has been shown. */
+    fun acknowledgeFinished() {
+        if (stateFlow.value.finishedRoundId != null) stateFlow.update { it.copy(finishedRoundId = null) }
+    }
+
+    // --- State plumbing ---
+
+    /** Loads the round saved on the phone, if the session doesn't have one. Call it while holding [lock]. */
+    private suspend fun loadSavedRound() {
+        if (stateFlow.value.round != null) return
+        val snapshot = inProgressStore.load() ?: return
+        val course = courseRepository.get(snapshot.courseId) ?: return
+        val round = RoundEngine.restore(course, snapshot) ?: return
+        finishing.set(false)
+        stateFlow.update { it.copy(round = round) }
+        lastSavedSnapshot = snapshot
+        publishCopy()
+    }
+
+    private suspend fun adopt(copy: RoundSnapshot) {
+        if (copy.phase == HolePhase.RoundComplete || roundRepository.get(copy.roundId) != null) return
+        val course = courseRepository.get(copy.courseId) ?: return
+        val round = RoundEngine.restore(course, copy) ?: return
+        finishing.set(false)
+        stateFlow.value = SessionState(round = round)
+        // The watch already has this state.
+        lastPublished = copy
+        persist()
+    }
+
+    private fun merge(copy: RoundSnapshot) {
+        val before = stateFlow.value.round ?: return
+        stateFlow.update { s -> s.round?.let { s.copy(round = RoundMerge.applyRemote(it, copy)) } ?: s }
+        val merged = stateFlow.value.round ?: return
+        if (merged !== before) {
+            // The watch's copy won, so the watch already has this state.
+            lastPublished = RoundEngine.snapshot(merged)
+            persist()
+            finishIfComplete()
+        }
+    }
+
+    /** Applies [transform] to the round. A change to the round is saved, sent to the watch, and marked as a new revision. */
+    private fun change(transform: (RoundState) -> RoundState) {
+        stateFlow.update { current ->
+            val round = current.round ?: return@update current
+            val next = RoundMerge.revisedIfChanged(round, transform(round), Device.Phone, System.currentTimeMillis(), seenRevision)
+            current.copy(round = next)
+        }
+        persist()
+        publishCopy()
+        finishIfComplete()
+    }
+
+    /** Saves the round to the round history and stops tracking it once it's complete, whichever device completed it. */
+    private fun finishIfComplete() {
+        val current = stateFlow.value.round ?: return
+        if (current.phase != HolePhase.RoundComplete || !finishing.compareAndSet(false, true)) return
+        scope.launch {
+            val saved = RoundEngine.toRound(current, finishedAtMs = System.currentTimeMillis())
+            roundRepository.save(saved)
+            inProgressStore.clear()
+            lastSavedSnapshot = null
+            stateFlow.update { it.copy(round = null, finishedRoundId = saved.id) }
+        }
+    }
+
+    private fun persist() {
+        val round = stateFlow.value.round ?: return
+        val snapshot = RoundEngine.snapshot(round)
+        if (snapshot == lastSavedSnapshot) return
+        lastSavedSnapshot = snapshot
+        scope.launch { inProgressStore.save(snapshot) }
+    }
+
+    /** Sends the phone's copy to the watch, unless the watch already has this state. */
+    private fun publishCopy() {
+        val round = stateFlow.value.round ?: return
+        val snapshot = RoundEngine.snapshot(round)
+        if (snapshot == lastPublished) return
+        lastPublished = snapshot
+        outgoingCopy.value = snapshot
+    }
+}

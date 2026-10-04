@@ -1,0 +1,35 @@
+package com.justneel.golfrangefinder.wear
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.justneel.golfrangefinder.wear.round.session.RoundSession
+import com.justneel.golfrangefinder.wear.sync.WatchDataIngester
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+/**
+ * Holds what the whole app needs. It picks up what the phone sent while the app wasn't running, and it says whether
+ * a round is under way, so the app can open the round screen when the phone starts one.
+ */
+@HiltViewModel
+class AppViewModel @Inject constructor(
+    private val session: RoundSession,
+    ingester: WatchDataIngester,
+) : ViewModel() {
+
+    val hasRound: StateFlow<Boolean> = session.state
+        .map { it.round != null }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    init {
+        viewModelScope.launch { ingester.ingestExisting() }
+    }
+
+    /** Called when the app is on screen. */
+    fun onAppVisible() = session.ensureTracking()
+}

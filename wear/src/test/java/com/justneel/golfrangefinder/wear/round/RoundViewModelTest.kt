@@ -63,7 +63,7 @@ class RoundViewModelTest {
     private val locations = MutableSharedFlow<PlayerLocation>(extraBufferCapacity = 8)
     private val swings = MutableSharedFlow<SwingEvent>(extraBufferCapacity = 8)
     private val savedRounds = mutableListOf<Round>()
-    private val sentToPhone = mutableListOf<Round>()
+    private val sentToPhone = mutableListOf<RoundSnapshot>()
 
     private val dispatcher = UnconfinedTestDispatcher()
 
@@ -105,7 +105,7 @@ class RoundViewModelTest {
         locationSource = object : LocationSource { override fun locations() = locations },
         swingSource = object : SwingSource { override fun swings() = swings },
         haptics = mockk(relaxed = true),
-        phoneSync = object : PhoneSync { override suspend fun sendRound(round: Round) { sentToPhone += round } },
+        phoneSync = object : PhoneSync { override suspend fun sendRoundCopy(copy: RoundSnapshot) { sentToPhone += copy } },
     )
 
     private fun createViewModel(
@@ -222,8 +222,9 @@ class RoundViewModelTest {
         val roundId = viewModel.uiState.value.finishedRoundId
         assertThat(roundId).isNotNull()
         assertThat(savedRounds.single().totalStrokes).isEqualTo(5)
-        // The finished round also goes to the phone.
-        assertThat(sentToPhone.single().id).isEqualTo(roundId)
+        // The watch's last copy tells the phone that the round is complete.
+        assertThat(sentToPhone.last().roundId).isEqualTo(roundId)
+        assertThat(sentToPhone.last().phase).isEqualTo(HolePhase.RoundComplete)
     }
 
     @Test
