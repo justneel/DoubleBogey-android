@@ -36,7 +36,6 @@ class WatchDataListenerService : WearableListenerService() {
         if (!BuildConfig.SIMULATE_SENSORS) return
         when (event.path) {
             SyncPaths.DEBUG_POSITION -> SyncPaths.decodePosition(event.data)?.let(simulation::teleport)
-            SyncPaths.DEBUG_SWING -> simulation.swing()
         }
     }
 

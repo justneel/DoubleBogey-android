@@ -22,27 +22,40 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.Place
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -83,18 +96,13 @@ internal fun HoleChip(holeRef: Int, par: Int, lengthYards: Int, modifier: Modifi
     }
 }
 
-/** Whether the watch is connected, and how good the phone's GPS fix is. */
+/** Whether the watch is connected. */
 @Composable
-internal fun StatusChip(watchConnected: Boolean, accuracyMeters: Float?, modifier: Modifier = Modifier) {
+internal fun StatusChip(watchConnected: Boolean, modifier: Modifier = Modifier) {
     Row(modifier.glass(RoundedCornerShape(18.dp)).padding(horizontal = 12.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(8.dp).background(if (watchConnected) BrightGreen else GolfColors.Accent, CircleShape))
         Spacer(Modifier.width(7.dp))
         Text(stringResource(R.string.watch), color = OnDark, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-        Spacer(Modifier.width(10.dp))
-        Text(
-            accuracyMeters?.let { stringResource(R.string.gps_accuracy, it.toInt()) } ?: stringResource(R.string.waiting_for_gps),
-            color = OnDarkMuted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
-        )
     }
 }
 
@@ -119,9 +127,13 @@ internal fun ScorecardButton(onClick: () -> Unit, modifier: Modifier = Modifier)
     GlassIconButton(onClick, stringResource(R.string.scorecard), modifier) { Icon(Icons.AutoMirrored.Filled.List, stringResource(R.string.scorecard), tint = OnDark) }
 }
 
+/** After the panel that saves the hole is hidden: the way back to it. */
 @Composable
-internal fun MoreButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
-    GlassIconButton(onClick, stringResource(R.string.more), modifier) { Icon(Icons.Default.MoreVert, stringResource(R.string.more), tint = OnDark) }
+internal fun SaveScoreButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Box(
+        modifier.fillMaxWidth().height(54.dp).clip(RoundedCornerShape(27.dp)).background(BrightGreen).clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { Text(stringResource(R.string.on_the_green), color = OnBrightGreen, fontSize = 16.sp, fontWeight = FontWeight.Bold) }
 }
 
 /** The two things to do while playing a hole: add a shot the watch missed, or say you're on the green. */
@@ -178,37 +190,62 @@ internal fun scoreName(strokes: Int, par: Int): String = when (val over = stroke
     else -> stringResource(R.string.score_over_par, over)
 }
 
-/** On the green: the putts stepper and the button that scores the hole. */
+/**
+ * On the green: the shots it took to get there and the putts, each with a stepper, and the button that scores the
+ * hole. The shots start at what the watch recorded, so a shot it missed can be added.
+ */
 @Composable
-internal fun PuttsPanel(state: RoundViewState, onPuttsChanged: (Int) -> Unit, onSave: () -> Unit, modifier: Modifier = Modifier) {
+internal fun PuttsPanel(state: RoundViewState, onShotsChanged: (Int) -> Unit, onPuttsChanged: (Int) -> Unit, onSave: () -> Unit, modifier: Modifier = Modifier) {
     Column(
         modifier.fillMaxWidth().glass(RoundedCornerShape(28.dp), solid = true).padding(horizontal = 18.dp, vertical = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(stringResource(R.string.hole_on_the_green, state.holeRef), color = OnDark, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
-        Text(pluralStringResource(R.plurals.strokes_so_far, state.shotsOnHole, state.shotsOnHole), color = OnDarkMuted, fontSize = 13.sp)
-        Spacer(Modifier.height(10.dp))
-        Text(stringResource(R.string.putts).uppercase(), color = OnDarkMuted, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-            StepperButton("−", stringResource(R.string.fewer_putts)) { onPuttsChanged(-1) }
-            Text("${state.putts}", color = OnDark, fontSize = 72.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center, modifier = Modifier.width(100.dp))
-            StepperButton("+", stringResource(R.string.more_putts)) { onPuttsChanged(1) }
-        }
+        Text(
+            buildAnnotatedString {
+                append(stringResource(R.string.hole_title, state.holeRef))
+                withStyle(SpanStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = OnDarkMuted)) {
+                    append(" · ")
+                    append(stringResource(R.string.par_label, state.par))
+                }
+            },
+            color = OnDark, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold,
+        )
         Spacer(Modifier.height(8.dp))
-        Row(
+        Counter(stringResource(R.string.shots), state.shotsToGreen, stringResource(R.string.fewer_shots), stringResource(R.string.more_shots), onShotsChanged)
+        Spacer(Modifier.height(4.dp))
+        Counter(stringResource(R.string.putts), state.putts, stringResource(R.string.fewer_putts), stringResource(R.string.more_putts), onPuttsChanged)
+        Spacer(Modifier.height(8.dp))
+        Box(
             Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(28.dp)).background(BrightGreen).clickable(onClick = onSave),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
+            contentAlignment = Alignment.Center,
         ) {
-            Text(stringResource(R.string.save_hole, state.holeStrokes), color = OnBrightGreen, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.width(8.dp))
-            Text(scoreName(state.holeStrokes, state.par), color = OnBrightGreen.copy(alpha = 0.75f), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Text(
+                pluralStringResource(R.plurals.save_hole_strokes, state.holeStrokes, state.holeStrokes),
+                color = OnBrightGreen, fontSize = 17.sp, fontWeight = FontWeight.Bold,
+            )
+        }
+    }
+}
+
+/** A label over a number with a minus and a plus beside it. */
+@Composable
+private fun Counter(label: String, value: Int, lessDescription: String, moreDescription: String, onChange: (Int) -> Unit) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(label.uppercase(), color = OnDarkMuted, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+            StepperButton("−", lessDescription) { onChange(-1) }
+            Text("$value", color = OnDark, fontSize = 60.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center, modifier = Modifier.width(100.dp))
+            StepperButton("+", moreDescription) { onChange(1) }
         }
     }
 }
 
 @Composable
 private fun StepperButton(label: String, description: String, onClick: () -> Unit) {
-    Box(Modifier.size(60.dp).clip(CircleShape).background(ControlTint).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+    Box(
+        Modifier.size(56.dp).clip(CircleShape).background(ControlTint).clickable(onClick = onClick).semantics { contentDescription = description },
+        contentAlignment = Alignment.Center,
+    ) {
         Text(label, color = OnDark, fontSize = 28.sp, fontWeight = FontWeight.Bold)
     }
 }
@@ -219,6 +256,7 @@ internal fun HoleSavedPanel(state: RoundViewState, onStartNextHole: () -> Unit, 
     val next = state.nextHoleRef ?: return
     Column(modifier.fillMaxWidth().glass(RoundedCornerShape(28.dp), solid = true).padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(stringResource(R.string.hole_saved, state.currentHoleRef), color = OnDark, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+        if (state.walkingToNextTee) Text(stringResource(R.string.walk_to_tee_hint), color = OnDarkMuted, fontSize = 13.sp)
         Spacer(Modifier.height(12.dp))
         Box(
             Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(28.dp)).background(BrightGreen).clickable(onClick = onStartNextHole),
@@ -313,47 +351,61 @@ internal fun ThumbIcon(thumbsUp: Boolean, color: Color, modifier: Modifier = Mod
 /** A thumb outline, roughly 28 by 36 units, centered on the origin. */
 private const val THUMB_PATH = "M-9 4 v-12 h6 l6 -11 q4 -1 4 4 l-1.5 7 h9 q4 0 3 4.5 l-2.5 11 q-1 3.5 -4.5 3.5 h-14z"
 
-/**
- * Debug controls for testing away from the course: a slider that walks a virtual player from the tee to the green,
- * and a button that swings for them. The watch follows the same player.
- */
+/** The round button that opens the simulation arrows. Debug builds only. */
 @Composable
-internal fun SimulationPanel(
-    state: SimulationState,
-    onMove: (Float) -> Unit,
-    onSwing: () -> Unit,
-    onUseGps: () -> Unit,
-    onClose: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Column(modifier.fillMaxWidth().glass(RoundedCornerShape(24.dp), solid = true).padding(horizontal = 16.dp, vertical = 12.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.simulated_location_title), color = OnDark, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
-                Text(stringResource(R.string.simulated_location_hint), color = OnDarkMuted, fontSize = 12.sp)
-            }
-            Text(stringResource(R.string.close), Modifier.clickable(onClick = onClose).padding(8.dp), color = BrightGreen, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-        }
-        Slider(
-            value = state.fraction,
-            onValueChange = onMove,
-            colors = SliderDefaults.colors(thumbColor = BrightGreen, activeTrackColor = BrightGreen, inactiveTrackColor = ControlTint),
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SimulationButton(stringResource(R.string.simulate_tee), Modifier.weight(1f)) { onMove(0f) }
-            SimulationButton(stringResource(R.string.simulate_green), Modifier.weight(1f)) { onMove(1f) }
-            SimulationButton(stringResource(R.string.simulate_swing), Modifier.weight(1f), onClick = onSwing)
-            SimulationButton(stringResource(R.string.simulate_use_gps), Modifier.weight(1f), enabled = state.active, onClick = onUseGps)
-        }
+internal fun SimulateButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    GlassIconButton(onClick, stringResource(R.string.simulate_location), modifier) {
+        Icon(Icons.Default.Place, stringResource(R.string.simulate_location), tint = OnDark)
     }
 }
 
+/**
+ * Debug controls for testing away from the course: four arrows that move a virtual player across the screen while
+ * they're held. The longer an arrow is held, the faster the player moves ([SimulationSpeed]). The watch follows the
+ * same player. [onInteract] is called while the player uses the pad, so the screen can hide it after a few quiet seconds.
+ */
 @Composable
-private fun SimulationButton(label: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
-    Box(
-        modifier.height(42.dp).clip(RoundedCornerShape(21.dp)).background(ControlTint).then(if (enabled) Modifier.clickable(onClick = onClick) else Modifier),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(label, color = if (enabled) OnDark else OnDarkMuted.copy(alpha = 0.5f), fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+internal fun SimulationPad(
+    onStep: (SimulationDirection, meters: Double) -> Unit,
+    onInteract: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier.glass(RoundedCornerShape(36.dp), solid = true).padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        ArrowButton(Icons.Default.KeyboardArrowUp, SimulationDirection.Up, onStep, onInteract)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            ArrowButton(Icons.AutoMirrored.Filled.KeyboardArrowLeft, SimulationDirection.Left, onStep, onInteract)
+            Spacer(Modifier.size(56.dp))
+            ArrowButton(Icons.AutoMirrored.Filled.KeyboardArrowRight, SimulationDirection.Right, onStep, onInteract)
+        }
+        ArrowButton(Icons.Default.KeyboardArrowDown, SimulationDirection.Down, onStep, onInteract)
     }
 }
+
+/** An arrow that steps once a press, then every [SimulationSpeed.STEP_INTERVAL_MS] while it's held, with longer steps the longer it's held. */
+@Composable
+private fun ArrowButton(icon: ImageVector, direction: SimulationDirection, onStep: (SimulationDirection, Double) -> Unit, onInteract: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    val currentStep by rememberUpdatedState(onStep)
+    val currentInteract by rememberUpdatedState(onInteract)
+    Box(
+        Modifier.size(56.dp).padding(4.dp).clip(CircleShape).background(ControlTint).pointerInput(direction) {
+            detectTapGestures(onPress = {
+                val repeat = scope.launch {
+                    var heldMs = 0L
+                    while (true) {
+                        currentStep(direction, SimulationSpeed.metersPerStep(heldMs))
+                        currentInteract()
+                        delay(SimulationSpeed.STEP_INTERVAL_MS)
+                        heldMs += SimulationSpeed.STEP_INTERVAL_MS
+                    }
+                }
+                tryAwaitRelease()
+                repeat.cancel()
+            })
+        },
+        contentAlignment = Alignment.Center,
+    ) { Icon(icon, direction.name, tint = OnDark, modifier = Modifier.size(30.dp)) }
+}
+
+/** How long the arrows stay on screen after the last touch. */
+internal const val PAD_HIDE_DELAY_MS = 4_000L

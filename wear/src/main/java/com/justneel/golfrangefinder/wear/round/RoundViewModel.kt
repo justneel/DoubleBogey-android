@@ -20,6 +20,7 @@ import com.justneel.golfrangefinder.wear.Routes
 import com.justneel.golfrangefinder.wear.data.bag.ClubBagRepository
 import com.justneel.golfrangefinder.wear.data.heading.HeadingSource
 import com.justneel.golfrangefinder.wear.data.imagery.ImageryRepository
+import com.justneel.golfrangefinder.wear.data.settings.WatchSettingsRepository
 import com.justneel.golfrangefinder.wear.data.round.RoundRepository
 import com.justneel.golfrangefinder.wear.data.sim.SimulationController
 import com.justneel.golfrangefinder.wear.round.session.RoundSession
@@ -49,6 +50,7 @@ class RoundViewModel @Inject constructor(
     private val headingSource: HeadingSource,
     private val simulation: SimulationController,
     private val imageryRepository: ImageryRepository,
+    private val settingsRepository: WatchSettingsRepository,
 ) : ViewModel() {
 
     private val courseId: Long = checkNotNull(savedStateHandle[Routes.ARG_COURSE_ID])
@@ -62,6 +64,7 @@ class RoundViewModel @Inject constructor(
     private var confirmStep = ConfirmStep.Club
     private var selectedClubId: String? = null
     private var lastHoleRef: Int? = null
+    private var rateHits = true
 
     /** The compass heading, in degrees clockwise from magnetic north. Null until the compass reports one. */
     private var magneticHeading: Float? = null
@@ -74,6 +77,7 @@ class RoundViewModel @Inject constructor(
             stats = ClubStats.compute(roundRepository.all().flatMap { it.allShots })
             beginOrResume()
             session.state.onEach { publish() }.launchIn(this)
+            settingsRepository.settings.onEach { rateHits = it.rateHits }.launchIn(this)
             // The images arrive after the round starts. When the one on screen, or the next, arrives, draw it.
             imageryRepository.saved.onEach { (courseId, holeRef) ->
                 val shown = imageryFor
@@ -102,7 +106,13 @@ class RoundViewModel @Inject constructor(
 
     // --- Confirming a shot ---
 
+    /** Moves on to rating the hit, or, when the phone's Settings turn rating off, confirms the shot as a good hit. */
     fun onClubSelected(clubId: String) {
+        if (!rateHits) {
+            session.confirmShot(clubId, ShotRating.Good)
+            resetConfirmation()
+            return
+        }
         selectedClubId = clubId
         confirmStep = ConfirmStep.Rating
         publish()

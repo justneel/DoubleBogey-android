@@ -13,6 +13,7 @@ import com.justneel.golfrangefinder.shared.round.RoundSnapshot
 import com.justneel.golfrangefinder.shared.round.RoundState
 import com.justneel.golfrangefinder.shared.round.ShotRating
 import com.justneel.golfrangefinder.wear.data.course.CourseRepository
+import com.justneel.golfrangefinder.wear.data.imagery.ImageryRepository
 import com.justneel.golfrangefinder.wear.data.course.CourseSummary
 import com.justneel.golfrangefinder.wear.data.location.LocationSource
 import com.justneel.golfrangefinder.wear.data.location.PlayerLocation
@@ -63,6 +64,8 @@ class RoundSessionSyncTest {
         override suspend fun clear() { snapshot = null }
     }
 
+    private val imageryDeletedFor = mutableListOf<Long>()
+
     private fun createSession(scope: CoroutineScope) = RoundSession(
         context = mockk(relaxed = true),
         scope = scope,
@@ -70,6 +73,14 @@ class RoundSessionSyncTest {
             override suspend fun courses() = listOfNotNull(courseOnWatch).map { CourseSummary(it.osmId, it.name ?: "", it.holes.size) }
             override suspend fun course(osmId: Long) = courseOnWatch?.takeIf { it.osmId == osmId }
             override suspend fun save(course: Course) { courseOnWatch = course }
+            override suspend fun delete(osmId: Long) { if (courseOnWatch?.osmId == osmId) courseOnWatch = null }
+        },
+        imageryRepository = object : ImageryRepository {
+            override suspend fun forHole(courseId: Long, holeRef: Int) = null
+            override suspend fun has(courseId: Long, holeRef: Int) = false
+            override suspend fun save(courseId: Long, holeRef: Int, jpeg: ByteArray, boundsJson: String) = Unit
+            override suspend fun deleteCourse(courseId: Long) { imageryDeletedFor += courseId }
+            override val saved = MutableSharedFlow<Pair<Long, Int>>()
         },
         roundRepository = object : RoundRepository {
             override suspend fun save(round: Round) { savedRounds += round }
@@ -257,5 +268,27 @@ class RoundSessionSyncTest {
         assertThat(second.resume()).isTrue()
 
         assertThat(second.state.value.round?.revisionInfo).isEqualTo(started.revisionInfo)
+    }
+
+    @Test
+    fun theWatchForgetsTheCourseWhenTheRoundEnds() = runTest(dispatcher) {
+        val session = createSession(backgroundScope)
+        val started = phoneRound()
+        session.onPhoneCopy(copyOf(started))
+        assertThat(courseOnWatch).isNotNull()
+
+        session.onPhoneCopy(copyOf(phoneChange(started) { RoundEngine.endRound(it) }))
+
+        assertThat(courseOnWatch).isNull()
+        assertThat(imageryDeletedFor).containsExactly(course.osmId)
+    }
+
+    @Test
+    fun theWatchKeepsTheCourseWhileTheRoundIsInProgress() = runTest(dispatcher) {
+        val session = createSession(backgroundScope)
+        session.onPhoneCopy(copyOf(phoneRound()))
+
+        assertThat(courseOnWatch).isNotNull()
+        assertThat(imageryDeletedFor).isEmpty()
     }
 }

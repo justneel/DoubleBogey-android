@@ -6,7 +6,4 @@ import com.justneel.golfrangefinder.shared.geo.LatLng
 interface WatchDebugLink {
     /** Moves the watch's virtual player. */
     suspend fun sendPosition(position: LatLng)
-
-    /** Makes the watch's virtual player swing a club. */
-    suspend fun sendSwing()
 }

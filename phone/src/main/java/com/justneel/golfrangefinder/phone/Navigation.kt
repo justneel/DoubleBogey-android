@@ -4,13 +4,16 @@ import kotlinx.serialization.Serializable
 
 /** Type-safe navigation routes. */
 @Serializable
+object HomeRoute
+
+@Serializable
 object CoursesRoute
 
 @Serializable
 object BagRoute
 
 @Serializable
-object RoundsRoute
+object StatsRoute
 
 @Serializable
 object NearbyRoute

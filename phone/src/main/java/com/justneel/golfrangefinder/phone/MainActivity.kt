@@ -5,24 +5,16 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Build
-import androidx.compose.material.icons.filled.List
-import androidx.compose.material.icons.filled.Place
-import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ScaffoldDefaults
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.res.stringResource
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
@@ -32,10 +24,11 @@ import androidx.navigation.compose.rememberNavController
 import com.justneel.golfrangefinder.holemap.GolfColors
 import com.justneel.golfrangefinder.phone.bag.BagUI
 import com.justneel.golfrangefinder.phone.bag.BagViewModel
-import com.justneel.golfrangefinder.phone.courses.CoursesUI
-import com.justneel.golfrangefinder.phone.courses.CoursesViewModel
-import com.justneel.golfrangefinder.phone.coursedetail.CourseDetailUI
-import com.justneel.golfrangefinder.phone.coursedetail.CourseDetailViewModel
+import com.justneel.golfrangefinder.phone.home.HomeUI
+import com.justneel.golfrangefinder.phone.home.HomeViewModel
+import com.justneel.golfrangefinder.phone.ui.BottomTab
+import com.justneel.golfrangefinder.phone.ui.GolfBottomBar
+import com.justneel.golfrangefinder.phone.ui.StatusBarIcons
 import com.justneel.golfrangefinder.phone.nearby.NearbyUI
 import com.justneel.golfrangefinder.phone.nearby.NearbyViewModel
 import com.justneel.golfrangefinder.phone.round.RoundUI
@@ -62,69 +55,71 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private data class TopLevelDestination(val route: Any, val label: Int, val icon: ImageVector)
-
-private val topLevelDestinations = listOf(
-    TopLevelDestination(CoursesRoute, R.string.courses, Icons.Default.Place),
-    TopLevelDestination(BagRoute, R.string.bag, Icons.Default.Build),
-    TopLevelDestination(RoundsRoute, R.string.rounds, Icons.Default.List),
-)
+/** The route each bottom bar tab goes to. */
+private fun BottomTab.route(): Any = when (this) {
+    BottomTab.Home -> HomeRoute
+    BottomTab.Stats -> StatsRoute
+    BottomTab.Bag -> BagRoute
+    BottomTab.Settings -> SettingsRoute
+}
 
 @Composable
 private fun PhoneApp() {
     GolfRangefinderTheme {
         val navController = rememberNavController()
         // Picks up the watch's copy of a round that arrived while the app wasn't running.
-        hiltViewModel<AppViewModel>()
+        val appViewModel: AppViewModel = hiltViewModel()
+        val roundInProgress by appViewModel.roundInProgress.collectAsStateWithLifecycle()
         val backStackEntry by navController.currentBackStackEntryAsState()
         val destination = backStackEntry?.destination
-        val showBottomBar = topLevelDestinations.any { top -> destination?.hasRoute(top.route::class) == true }
+        val selectedTab = BottomTab.entries.firstOrNull { destination?.hasRoute(it.route()::class) == true }
+        val showBottomBar = selectedTab != null
 
         // The round screen draws the map edge to edge, and the summary starts with a dark header behind the status bar.
         // Both handle the system bars' insets themselves.
         val showingRound = destination?.hasRoute(RoundRoute::class) == true
         val handlesOwnInsets = showingRound || destination?.hasRoute(RoundSummaryRoute::class) == true
+        // Those two screens have a dark background behind the status bar, so its icons are light there and dark everywhere else.
+        StatusBarIcons(dark = !handlesOwnInsets)
 
         Scaffold(
             containerColor = if (showingRound) GolfColors.Rough else MaterialTheme.colorScheme.background,
             contentWindowInsets = if (handlesOwnInsets) WindowInsets(0, 0, 0, 0) else ScaffoldDefaults.contentWindowInsets,
             bottomBar = {
                 if (showBottomBar) {
-                    NavigationBar {
-                        topLevelDestinations.forEach { top ->
-                            NavigationBarItem(
-                                selected = destination?.hasRoute(top.route::class) == true,
-                                onClick = {
-                                    navController.navigate(top.route) {
-                                        popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                                        launchSingleTop = true
-                                        restoreState = true
-                                    }
-                                },
-                                icon = { Icon(top.icon, contentDescription = null) },
-                                label = { Text(stringResource(top.label)) },
-                            )
-                        }
-                    }
+                    GolfBottomBar(
+                        selected = selectedTab,
+                        roundInProgress = roundInProgress,
+                        onTab = { tab ->
+                            navController.navigate(tab.route()) {
+                                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        },
+                        // Play resumes the round under way, or finds a course to start one.
+                        onPlay = { navController.navigate(if (roundInProgress) RoundRoute else NearbyRoute) },
+                    )
                 }
             },
         ) { padding ->
-            NavHost(navController, startDestination = CoursesRoute, modifier = Modifier.padding(padding)) {
-                composable<CoursesRoute> {
-                    val viewModel: CoursesViewModel = hiltViewModel()
-                    CoursesUI(
+            // The scaffold's padding already covers the status bar and the bottom bar. Consuming it keeps the screens inside from adding it again.
+            NavHost(navController, startDestination = HomeRoute, modifier = Modifier.padding(padding).consumeWindowInsets(padding)) {
+                composable<HomeRoute> {
+                    val viewModel: HomeViewModel = hiltViewModel()
+                    HomeUI(
                         viewModel,
-                        onCourseClick = { navController.navigate(CourseDetailRoute(it)) },
                         onResumeRound = { navController.navigate(RoundRoute) },
-                        onFindNearby = { navController.navigate(NearbyRoute) },
-                        onOpenSettings = { navController.navigate(SettingsRoute) },
+                        onRoundFinished = { roundId -> navController.navigate(RoundSummaryRoute(roundId)) },
+                        onOpenRound = { navController.navigate(RoundDetailRoute(it)) },
+                        onSeeAllRounds = { navController.navigate(StatsRoute) },
                     ).Content()
                 }
                 composable<BagRoute> {
                     val viewModel: BagViewModel = hiltViewModel()
                     BagUI(viewModel).Content()
                 }
-                composable<RoundsRoute> {
+                composable<StatsRoute> {
                     val viewModel: RoundsViewModel = hiltViewModel()
                     RoundsUI(viewModel, onRoundClick = { navController.navigate(RoundDetailRoute(it)) }).Content()
                 }
@@ -134,18 +129,15 @@ private fun PhoneApp() {
                 }
                 composable<SettingsRoute> {
                     val viewModel: SettingsViewModel = hiltViewModel()
-                    SettingsUI(viewModel, onBack = { navController.popBackStack() }).Content()
+                    SettingsUI(viewModel).Content()
                 }
                 composable<NearbyRoute> {
                     val viewModel: NearbyViewModel = hiltViewModel()
-                    NearbyUI(viewModel, onBack = { navController.popBackStack() }).Content()
-                }
-                composable<CourseDetailRoute> {
-                    val viewModel: CourseDetailViewModel = hiltViewModel()
-                    CourseDetailUI(
+                    NearbyUI(
                         viewModel,
                         onBack = { navController.popBackStack() },
-                        onRoundStarted = { navController.navigate(RoundRoute) },
+                        // The round opens from Home, so Back from it doesn't return to the course search.
+                        onRoundStarted = { navController.navigate(RoundRoute) { popUpTo<NearbyRoute> { inclusive = true } } },
                     ).Content()
                 }
                 composable<RoundRoute> {
@@ -164,11 +156,13 @@ private fun PhoneApp() {
                         onBack = { navController.popBackStack() },
                         // Ending the round from here leaves both this screen and the round screen below it.
                         onFinished = { roundId -> navController.navigate(RoundSummaryRoute(roundId)) { popUpTo<RoundRoute> { inclusive = true } } },
+                        // A discarded round has no summary, so the app goes back to Home.
+                        onDiscarded = { navController.popBackStack(HomeRoute, inclusive = false) },
                     ).Content()
                 }
                 composable<RoundSummaryRoute> {
                     val viewModel: RoundSummaryViewModel = hiltViewModel()
-                    RoundSummaryUI(viewModel, onDone = { navController.popBackStack(CoursesRoute, inclusive = false) }).Content()
+                    RoundSummaryUI(viewModel, onDone = { navController.popBackStack(HomeRoute, inclusive = false) }).Content()
                 }
             }
         }

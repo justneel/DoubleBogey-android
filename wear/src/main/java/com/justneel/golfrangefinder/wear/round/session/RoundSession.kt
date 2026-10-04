@@ -12,6 +12,7 @@ import com.justneel.golfrangefinder.shared.round.RoundSnapshot
 import com.justneel.golfrangefinder.shared.round.RoundState
 import com.justneel.golfrangefinder.shared.round.ShotRating
 import com.justneel.golfrangefinder.wear.data.course.CourseRepository
+import com.justneel.golfrangefinder.wear.data.imagery.ImageryRepository
 import com.justneel.golfrangefinder.wear.data.location.LocationSource
 import com.justneel.golfrangefinder.wear.data.round.InProgressRoundStore
 import com.justneel.golfrangefinder.wear.data.round.RoundRepository
@@ -66,6 +67,7 @@ class RoundSession @Inject constructor(
     @ApplicationContext private val context: Context,
     @ApplicationScope private val scope: CoroutineScope,
     private val courseRepository: CourseRepository,
+    private val imageryRepository: ImageryRepository,
     private val roundRepository: RoundRepository,
     private val inProgressStore: InProgressRoundStore,
     private val locationSource: LocationSource,
@@ -170,6 +172,8 @@ class RoundSession @Inject constructor(
             copy.startedAtMs > current.startedAtMs && copy.phase != HolePhase.RoundComplete -> {
                 stopSensors()
                 inProgressStore.clear()
+                // The new round may use the same course, which the watch still needs.
+                if (copy.courseId != current.course.osmId) forgetCourse(current.course.osmId)
                 stateFlow.value = SessionState()
                 follow(copy)
             }
@@ -239,7 +243,19 @@ class RoundSession @Inject constructor(
             inProgressStore.clear()
             stopSensors()
             stopTrackingService()
+            forgetCourse(current.course.osmId)
             stateFlow.value = SessionState(finishedRoundId = saved.id)
+        }
+    }
+
+    /**
+     * The watch keeps a course only while its round is in progress. The phone keeps the courses, and sends the next
+     * one when a round starts.
+     */
+    private suspend fun forgetCourse(courseId: Long) {
+        runCatching {
+            courseRepository.delete(courseId)
+            imageryRepository.deleteCourse(courseId)
         }
     }
 

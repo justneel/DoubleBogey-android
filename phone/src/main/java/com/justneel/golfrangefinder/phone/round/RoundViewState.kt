@@ -25,13 +25,11 @@ data class ConfirmState(
     val dismissed: Boolean = false,
 )
 
-/** The debug controls that move a virtual player along the hole. Only debug builds have them. */
-data class SimulationState(
-    /** True while the map uses the virtual player in place of the GPS. */
-    val active: Boolean = false,
-    /** How far along the hole's line of play the virtual player stands: 0 is the tee and 1 is the green. */
-    val fraction: Float = 0f,
-)
+/** A shot already taken, to show on the map where it was hit. */
+data class ShotOnMap(val position: LatLng, val club: String)
+
+/** A direction on the phone's screen. The map turns so the target is up, so Up walks toward it. */
+enum class SimulationDirection { Up, Down, Left, Right }
 
 data class RoundViewState(
     val loading: Boolean = true,
@@ -57,19 +55,37 @@ data class RoundViewState(
     val accuracyMeters: Float? = null,
     val imagery: HoleImagery? = null,
     val watchConnected: Boolean = false,
+    /** False when the player turned off the watch in Settings. */
+    val watchEnabled: Boolean = true,
     /** The putts the stepper shows on the green. */
     val putts: Int = 2,
+    /** True when the player swiped back from the panel that saves the hole. The map shows a Save score button to bring it back. */
+    val greenPanelHidden: Boolean = false,
+    /** Strokes the player added to, or took off, the shots to the green with the stepper. */
+    val strokeAdjustment: Int = 0,
     val confirm: ConfirmState? = null,
     /** The hole after the one being played, or null on the last hole. */
     val nextHoleRef: Int? = null,
-    /** Null in release builds. */
-    val simulation: SimulationState? = null,
+    /** The hole after the one being played, to draw the walk to its tee. */
+    val nextHole: Hole? = null,
+    /** The shots taken on the hole on the map, with the club of each. */
+    val shots: List<ShotOnMap> = emptyList(),
+    /** A spot the player tapped on the map, to measure to. */
+    val measureTarget: LatLng? = null,
+    /** True while the "Simulate location" setting is on, in debug builds. The map then offers the arrows that move the virtual player. */
+    val simulating: Boolean = false,
     /** Set when the round is saved, so the screen can move on. */
     val finishedRoundId: String? = null,
 ) {
     /** The stroke the player is about to hit. */
     val strokeNumber: Int get() = shotsOnHole + 1
 
+    /** True after the hole is saved, while the player walks to the next tee. The map then shows the way to it. */
+    val walkingToNextTee: Boolean get() = isCurrentHole && phase == HolePhase.HoleComplete && nextHole != null
+
+    /** The shots to the green the stepper shows: the shots the watch recorded, plus the player's changes. */
+    val shotsToGreen: Int get() = (shotsOnHole + strokeAdjustment).coerceAtLeast(0)
+
     /** The score if the hole were saved now. */
-    val holeStrokes: Int get() = shotsOnHole + putts
+    val holeStrokes: Int get() = shotsToGreen + putts
 }

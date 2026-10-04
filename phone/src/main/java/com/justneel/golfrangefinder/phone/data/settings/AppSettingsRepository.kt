@@ -1,0 +1,22 @@
+package com.justneel.golfrangefinder.phone.data.settings
+
+import com.justneel.golfrangefinder.shared.settings.WatchSettings
+import kotlinx.coroutines.flow.Flow
+
+/** The choices on the Settings screen. */
+data class AppSettings(
+    /** Send rounds to the watch and open its app when a round starts. */
+    val watchEnabled: Boolean = true,
+    /** Ask for a thumbs up or down after each shot. */
+    val rateHits: Boolean = true,
+    /** Debug builds only: use a virtual player instead of the GPS, moved with the arrows on the round screen. */
+    val simulateLocation: Boolean = false,
+) {
+    /** What the watch follows. */
+    val forWatch: WatchSettings get() = WatchSettings(rateHits = rateHits)
+}
+
+interface AppSettingsRepository {
+    val settings: Flow<AppSettings>
+    suspend fun save(settings: AppSettings)
+}

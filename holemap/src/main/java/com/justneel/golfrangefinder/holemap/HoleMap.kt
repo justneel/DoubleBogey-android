@@ -1,8 +1,12 @@
 package com.justneel.golfrangefinder.holemap
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -10,6 +14,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.FilterQuality
@@ -30,23 +35,84 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.sp
+import com.justneel.golfrangefinder.shared.scene.MapView
 import com.justneel.golfrangefinder.shared.scene.ScreenPoint
 import com.justneel.golfrangefinder.shared.scene.HoleScene
 import kotlin.math.roundToInt
 
-/** Draws a [HoleScene]: the hole from the player's position, with distance labels. */
+/** A tapped spot on the map, with the distances to it. [target] and [aim] are points of the scene. */
+class MapMeasure(
+    val target: ScreenPoint,
+    /** The pin, or the center of the green when the pin isn't known. Null when the hole has no green. */
+    val aim: ScreenPoint?,
+    val yardsFromPlayer: Int,
+    val yardsToAim: Int?,
+)
+
+/** A shot already taken, drawn where it was hit. [at] is a point of the scene. */
+class ShotMarker(val at: ScreenPoint, val label: String)
+
+/**
+ * Draws a [HoleScene]: the hole from the player's position, with distance labels.
+ *
+ * The phone lets the player move around the map. [view] is how far it's zoomed and moved, and [onViewChange] is called
+ * as the player pinches and drags. [onTap] gets the tapped point of the scene. [measure] draws a line from the player
+ * to a tapped spot and on to the green, fading with [measureAlpha], and [shots] marks where the shots were hit, joined
+ * by a faint trail that runs on to the player when [trailToPlayer] is true. Labels and lines keep their size as the map
+ * zooms, and the map zooms around the player. The watch passes none of these.
+ */
 @Composable
-fun HoleMap(scene: HoleScene, imagery: HoleImagery? = null, modifier: Modifier = Modifier.fillMaxSize()) {
+fun HoleMap(
+    scene: HoleScene,
+    imagery: HoleImagery? = null,
+    modifier: Modifier = Modifier.fillMaxSize(),
+    view: MapView = MapView(),
+    onViewChange: ((MapView) -> Unit)? = null,
+    onTap: ((ScreenPoint) -> Unit)? = null,
+    measure: MapMeasure? = null,
+    measureAlpha: Float = 1f,
+    shots: List<ShotMarker> = emptyList(),
+    trailToPlayer: Boolean = true,
+) {
     val textMeasurer = rememberTextMeasurer()
-    Canvas(modifier) {
+    val currentView by rememberUpdatedState(view)
+    val currentScene by rememberUpdatedState(scene)
+    val currentOnViewChange by rememberUpdatedState(onViewChange)
+    val currentOnTap by rememberUpdatedState(onTap)
+    val gestures = modifier
+        .then(
+            if (onViewChange == null) Modifier else Modifier.pointerInput(scene) {
+                detectTransformGestures { centroid, pan, zoomChange, _ ->
+                    val anchor = MapFrame(Size(size.width.toFloat(), size.height.toFloat()), currentScene, currentView).anchor
+                    currentOnViewChange?.invoke(
+                        currentView.transformed(
+                            centroid.x.toDouble(), centroid.y.toDouble(), pan.x.toDouble(), pan.y.toDouble(),
+                            zoomChange.toDouble(), anchor.x.toDouble(), anchor.y.toDouble(), size.width.toDouble(), size.height.toDouble(),
+                        ),
+                    )
+                }
+            },
+        )
+        .then(
+            if (onTap == null) Modifier else Modifier.pointerInput(scene) {
+                detectTapGestures { tap ->
+                    val frame = MapFrame(Size(size.width.toFloat(), size.height.toFloat()), currentScene, currentView)
+                    currentOnTap?.invoke(frame.scenePoint(tap))
+                }
+            },
+        )
+    Canvas(gestures) {
         // The scene is laid out in a rectangle of scene.width by scene.height units. Scale it to fit the canvas and center it.
-        val scale = minOf(size.width / scene.width.toFloat(), size.height / scene.height.toFloat())
-        val offset = Offset((size.width - scene.width.toFloat() * scale) / 2f, (size.height - scene.height.toFloat() * scale) / 2f)
-        fun ScreenPoint.px() = Offset(offset.x + x.toFloat() * scale, offset.y + y.toFloat() * scale)
+        // Sizes (labels, line widths) use [scale]. Positions and the imagery use the zoomed scale and offset.
+        val frame = MapFrame(size, scene, view)
+        val scale = frame.scale
+        val zScale = frame.zoomedScale
+        val zOffset = frame.zoomedOffset
+        fun ScreenPoint.px() = Offset(zOffset.x + x.toFloat() * zScale, zOffset.y + y.toFloat() * zScale)
         fun List<ScreenPoint>.path() = map { it.px() }.smoothClosedPath()
 
         if (imagery != null) {
-            drawAerialMap(scene, imagery, scale, offset)
+            drawAerialMap(scene, imagery, zScale, zOffset)
         } else {
             scene.fairways.forEach {
                 drawPolygon(it.path(), GolfColors.Fairway, GolfColors.FairwayEdge, 1.2f * scale)
@@ -119,12 +185,92 @@ fun HoleMap(scene: HoleScene, imagery: HoleImagery? = null, modifier: Modifier =
         }
         labels.forEach { drawPill(textMeasurer, it, scale, density) }
 
+        // A faint trail from each shot to the next, and on to where the player stands.
+        val trail = shots.map { it.at.px() } + if (trailToPlayer) listOf(scene.player.px()) else emptyList()
+        trail.zipWithNext().forEach { (a, b) ->
+            drawLine(Color.White.copy(alpha = 0.4f), a, b, strokeWidth = 1.3f * scale, cap = StrokeCap.Round)
+        }
+
+        // Shots already taken, where they were hit, with the club.
+        shots.forEach { shot ->
+            val p = shot.at.px()
+            drawCircle(Color.Black.copy(alpha = 0.6f), radius = 6f * scale, center = p)
+            drawCircle(Color.White, radius = 6f * scale, center = p, style = Stroke(1.6f * scale))
+            drawCircle(GolfColors.Accent, radius = 2.4f * scale, center = p)
+            val pill = measurePill(textMeasurer, shot.label, scale, density, textUnits = 10f)
+            val center = Offset(p.x + 9f * scale + pill.width / 2, p.y)
+            drawPill(textMeasurer, PlacedLabel(shot.label, Color.White, Rect(Offset(center.x - pill.width / 2, center.y - pill.height / 2), pill)), scale, density)
+        }
+
+        // A spot the player tapped: a line from the player to it and on to the green, with the distance of each part.
+        measure?.let { m ->
+            // Everything of the measurement fades together, so it's drawn into a layer with the fade as its opacity.
+            val fade = measureAlpha.coerceIn(0f, 1f)
+            if (fade < 1f) drawIntoCanvas { it.saveLayer(Rect(Offset.Zero, size), Paint().apply { alpha = fade }) }
+            val from = scene.player.px()
+            val target = m.target.px()
+            val aim = m.aim?.px()
+            val line = Color.White.copy(alpha = 0.92f)
+            drawLine(line, from, target, strokeWidth = 1.2f * scale, cap = StrokeCap.Round)
+            if (aim != null) {
+                drawLine(
+                    line, target, aim, strokeWidth = 1.2f * scale, cap = StrokeCap.Round,
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(3f * scale, 3f * scale)),
+                )
+            }
+            fun pill(text: String, a: Offset, b: Offset) {
+                val size = measurePill(textMeasurer, text, scale, density, textUnits = 12f)
+                val middle = Offset((a.x + b.x) / 2, (a.y + b.y) / 2)
+                // Beside the line, on whichever side has room, and clear of the labels already placed.
+                val gap = size.width / 2 + 6f * scale
+                val step = size.height + 2f * scale
+                val candidates = listOf(
+                    Offset(middle.x - gap, middle.y), Offset(middle.x + gap, middle.y),
+                    Offset(middle.x - gap, middle.y - step), Offset(middle.x + gap, middle.y - step),
+                    Offset(middle.x - gap, middle.y + step), Offset(middle.x + gap, middle.y + step),
+                )
+                fun rect(c: Offset) = Rect(Offset(c.x - size.width / 2, c.y - size.height / 2), size)
+                val center = candidates.firstOrNull { c ->
+                    val r = rect(c)
+                    r.left >= 0f && r.right <= this.size.width && labels.none { it.rect.overlaps(r) }
+                } ?: candidates.first()
+                drawPill(textMeasurer, PlacedLabel(text, Color.White, rect(center)), scale, density, textUnits = 12f)
+            }
+            pill("${m.yardsFromPlayer}", from, target)
+            if (aim != null && m.yardsToAim != null) pill("${m.yardsToAim}", target, aim)
+            drawCircle(Color.Black.copy(alpha = 0.4f), radius = 8f * scale, center = target)
+            drawCircle(Color.White, radius = 8f * scale, center = target, style = Stroke(1.8f * scale))
+            drawCircle(Color.White, radius = 1.8f * scale, center = target)
+            if (fade < 1f) drawIntoCanvas { it.restore() }
+        }
+
         // The player: a halo for GPS uncertainty, then the position dot.
         val player = scene.player.px()
-        drawCircle(GolfColors.Player.copy(alpha = 0.28f), radius = scene.accuracyRadius.toFloat() * scale, center = player)
+        drawCircle(GolfColors.Player.copy(alpha = 0.28f), radius = scene.accuracyRadius.toFloat() * zScale, center = player)
         drawCircle(Color.White, radius = 4.5f * scale, center = player)
         drawCircle(Color(0xFF2F7BD6), radius = 4.5f * scale, center = player, style = Stroke(2f * scale))
     }
+}
+
+/**
+ * How a scene is placed on a canvas of [size]: laid out to fit and centered, then zoomed and moved by [view]. Zooming
+ * turns around the player's spot.
+ */
+private class MapFrame(val size: Size, scene: HoleScene, view: MapView) {
+    val scale = minOf(size.width / scene.width.toFloat(), size.height / scene.height.toFloat())
+    private val offset = Offset((size.width - scene.width.toFloat() * scale) / 2f, (size.height - scene.height.toFloat() * scale) / 2f)
+    private val zoom = view.zoom.toFloat()
+
+    /** The player's spot before zooming. The map zooms around it, so a zoomed-in map keeps the player in the same place as they walk. */
+    val anchor = Offset(offset.x + scene.player.x.toFloat() * scale, offset.y + scene.player.y.toFloat() * scale)
+    val zoomedScale = scale * zoom
+    val zoomedOffset = Offset(
+        anchor.x + (offset.x - anchor.x) * zoom + view.panX.toFloat(),
+        anchor.y + (offset.y - anchor.y) * zoom + view.panY.toFloat(),
+    )
+
+    /** The point of the scene under [pixel] of the canvas. */
+    fun scenePoint(pixel: Offset) = ScreenPoint(((pixel.x - zoomedOffset.x) / zoomedScale).toDouble(), ((pixel.y - zoomedOffset.y) / zoomedScale).toDouble())
 }
 
 /**

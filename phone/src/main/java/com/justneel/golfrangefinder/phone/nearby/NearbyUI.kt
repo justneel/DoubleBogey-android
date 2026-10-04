@@ -3,52 +3,62 @@ package com.justneel.golfrangefinder.phone.nearby
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Search
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.material3.Button
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.justneel.golfrangefinder.phone.Fail
 import com.justneel.golfrangefinder.phone.R
 import com.justneel.golfrangefinder.phone.Success
+import com.justneel.golfrangefinder.phone.data.server.ServerNotConfiguredException
+import com.justneel.golfrangefinder.phone.ui.SectionTitle
+import com.justneel.golfrangefinder.phone.ui.WhiteCard
 import com.justneel.golfrangefinder.shared.api.ApiException
 import com.justneel.golfrangefinder.shared.api.CourseSummaryDto
-import com.justneel.golfrangefinder.phone.data.server.ServerNotConfiguredException
 
-/** Finds golf courses near the phone in OpenStreetMap and downloads them. */
-@OptIn(ExperimentalMaterial3Api::class)
+/** Finds golf courses near the phone, or by name. Tapping one downloads it, if needed, and starts a round. */
 class NearbyUI(
     private val viewModel: NearbyViewModel,
     private val onBack: () -> Unit,
+    private val onRoundStarted: () -> Unit = {},
 ) {
     @Composable
     fun Content() {
@@ -61,67 +71,134 @@ class NearbyUI(
                 permissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
             }
         }
-        Content(state, onDownload = viewModel::download, onRetry = viewModel::search, onQueryChanged = viewModel::onQueryChanged, onSearch = viewModel::searchByName)
+        LaunchedEffect(state.roundStarted) {
+            if (state.roundStarted) {
+                onRoundStarted()
+                viewModel.onRoundStartHandled()
+            }
+        }
+        Content(state, onCourseSelected = viewModel::onCourseSelected, onRetry = viewModel::search, onQueryChanged = viewModel::onQueryChanged, onSearch = viewModel::searchByName)
     }
 
     @Composable
     fun Content(
         state: NearbyViewState,
-        onDownload: (CourseSummaryDto) -> Unit,
+        onCourseSelected: (CourseSummaryDto) -> Unit,
         onRetry: () -> Unit,
         onQueryChanged: (String) -> Unit = {},
         onSearch: () -> Unit = {},
     ) {
-        Scaffold(
-            topBar = {
-                TopAppBar(
-                    title = { Text(stringResource(R.string.nearby_courses)) },
-                    navigationIcon = {
-                        IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) }
-                    },
-                )
-            },
-        ) { padding ->
-            Column(Modifier.fillMaxSize().padding(padding)) {
-            OutlinedTextField(
-                value = state.query,
-                onValueChange = onQueryChanged,
-                placeholder = { Text(stringResource(R.string.search_by_name)) },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { onSearch() }),
-                trailingIcon = { IconButton(onClick = onSearch) { Icon(Icons.Default.Search, stringResource(R.string.search)) } },
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-            )
+        Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding()) {
+            Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 16.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onBack) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back), tint = MaterialTheme.colorScheme.onBackground)
+                }
+                Text(stringResource(R.string.find_a_course), fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onBackground)
+            }
+            SearchField(state.query, onQueryChanged, onSearch, Modifier.padding(horizontal = 16.dp, vertical = 12.dp))
             Box(Modifier.fillMaxWidth().weight(1f)) {
                 when (val search = state.search) {
                     is Success -> if (search().isEmpty()) {
-                        Text(stringResource(R.string.no_nearby_courses), Modifier.align(Alignment.Center).padding(24.dp))
+                        Message(stringResource(R.string.no_nearby_courses), Modifier.align(Alignment.Center))
                     } else {
-                        Column {
-                            state.downloadError?.let { Text(it, Modifier.padding(16.dp), color = MaterialTheme.colorScheme.error) }
-                            if (state.courseNotMapped) {
-                                Text(stringResource(R.string.course_not_mapped_error), Modifier.padding(16.dp), color = MaterialTheme.colorScheme.error)
-                            }
-                            LazyColumn {
-                                items(search(), key = { it.id }) { course ->
-                                    CourseRow(course, state, onDownload)
-                                }
-                            }
-                        }
+                        Results(search(), state, onCourseSelected)
                     }
-                    is Fail -> Column(
-                        Modifier.align(Alignment.Center).padding(24.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Text(stringResource(errorMessage(search.error)))
-                        Button(onClick = onRetry) { Text(stringResource(R.string.try_again)) }
+                    is Fail -> Column(Modifier.align(Alignment.Center).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        Message(stringResource(errorMessage(search.error)))
+                        PillButton(stringResource(R.string.try_again), onRetry)
                     }
-                    else -> CircularProgressIndicator(Modifier.align(Alignment.Center))
+                    else -> CircularProgressIndicator(Modifier.align(Alignment.Center), color = MaterialTheme.colorScheme.primary)
                 }
             }
+        }
+    }
+
+    @Composable
+    private fun SearchField(query: String, onQueryChanged: (String) -> Unit, onSearch: () -> Unit, modifier: Modifier = Modifier) {
+        TextField(
+            value = query,
+            onValueChange = onQueryChanged,
+            placeholder = { Text(stringResource(R.string.search_by_name)) },
+            leadingIcon = { Icon(Icons.Default.Search, stringResource(R.string.search), tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+            singleLine = true,
+            shape = RoundedCornerShape(26.dp),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onSearch = { onSearch() }),
+            colors = TextFieldDefaults.colors(
+                focusedContainerColor = MaterialTheme.colorScheme.surface,
+                unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                focusedIndicatorColor = Color.Transparent,
+                unfocusedIndicatorColor = Color.Transparent,
+            ),
+            modifier = modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(26.dp)),
+        )
+    }
+
+    @Composable
+    private fun Results(courses: List<CourseSummaryDto>, state: NearbyViewState, onSelected: (CourseSummaryDto) -> Unit) {
+        LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            item {
+                SectionTitle(stringResource(if (state.query.isBlank()) R.string.near_you else R.string.search_results))
+            }
+            if (state.roundInProgress) item { Message(stringResource(R.string.round_already_in_progress), error = true) }
+            if (state.courseNotMapped) item { Message(stringResource(R.string.course_not_mapped_error), error = true) }
+            state.downloadError?.let { error -> item { Message(error, error = true) } }
+            item {
+                WhiteCard {
+                    courses.forEachIndexed { index, course ->
+                        if (index > 0) HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                        CourseRow(course, state, onSelected)
+                    }
+                }
             }
         }
+    }
+
+    @Composable
+    private fun CourseRow(course: CourseSummaryDto, state: NearbyViewState, onSelected: (CourseSummaryDto) -> Unit) {
+        val busy = state.starting != null
+        Row(
+            Modifier.fillMaxWidth().clickable(enabled = !busy) { onSelected(course) }.padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                Text(course.name ?: stringResource(R.string.unnamed_course), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                val detail = listOfNotNull(
+                    when {
+                        !course.mapped -> stringResource(R.string.not_mapped_yet)
+                        course.hasScorecard -> stringResource(R.string.holes_with_scorecard, course.holeCount)
+                        else -> stringResource(R.string.holes_only, course.holeCount)
+                    },
+                    course.distanceMeters?.let { stringResource(R.string.miles_away, it / METERS_PER_MILE) },
+                ).joinToString(" · ")
+                Text(detail, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            when {
+                course.id == state.starting -> CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 3.dp, color = MaterialTheme.colorScheme.primary)
+                course.mapped -> Text(
+                    stringResource(R.string.play),
+                    Modifier.clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.primaryContainer)
+                        .padding(horizontal = 18.dp, vertical = 8.dp),
+                    color = MaterialTheme.colorScheme.onPrimaryContainer, fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                )
+            }
+        }
+    }
+
+    @Composable
+    private fun Message(text: String, modifier: Modifier = Modifier, error: Boolean = false) {
+        Text(
+            text, modifier, fontSize = 14.sp,
+            color = if (error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+
+    @Composable
+    private fun PillButton(label: String, onClick: () -> Unit) {
+        Box(
+            Modifier.height(48.dp).clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.primary).clickable(onClick = onClick).padding(horizontal = 28.dp),
+            contentAlignment = Alignment.Center,
+        ) { Text(label, color = MaterialTheme.colorScheme.onPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold) }
     }
 
     private fun errorMessage(error: Throwable): Int = when {
@@ -131,26 +208,7 @@ class NearbyUI(
         else -> R.string.server_unreachable
     }
 
-    @Composable
-    private fun CourseRow(course: CourseSummaryDto, state: NearbyViewState, onDownload: (CourseSummaryDto) -> Unit) {
-        ListItem(
-            headlineContent = { Text(course.name ?: stringResource(R.string.unnamed_course)) },
-            supportingContent = {
-                Text(
-                    when {
-                        !course.mapped -> stringResource(R.string.not_mapped_yet)
-                        course.hasScorecard -> stringResource(R.string.holes_with_scorecard, course.holeCount)
-                        else -> stringResource(R.string.holes_only, course.holeCount)
-                    },
-                )
-            },
-            trailingContent = {
-                when {
-                    course.id in state.downloaded -> Icon(Icons.Default.Check, stringResource(R.string.saved))
-                    course.id in state.downloading -> CircularProgressIndicator(Modifier.padding(4.dp))
-                    else -> OutlinedButton(onClick = { onDownload(course) }) { Text(stringResource(R.string.download)) }
-                }
-            },
-        )
+    private companion object {
+        const val METERS_PER_MILE = 1_609.344
     }
 }

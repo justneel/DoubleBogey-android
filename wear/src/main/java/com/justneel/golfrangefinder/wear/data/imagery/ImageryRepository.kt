@@ -17,6 +17,9 @@ interface ImageryRepository {
      */
     suspend fun save(courseId: Long, holeRef: Int, jpeg: ByteArray, boundsJson: String)
 
+    /** Forgets every image the phone sent for a course. Images that ship inside the app stay. */
+    suspend fun deleteCourse(courseId: Long)
+
     /** The course and hole of each image as it's saved. */
     val saved: SharedFlow<Pair<Long, Int>>
 }

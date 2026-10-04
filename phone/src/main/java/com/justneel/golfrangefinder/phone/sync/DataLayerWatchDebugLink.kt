@@ -14,8 +14,4 @@ class DataLayerWatchDebugLink @Inject constructor(
     override suspend fun sendPosition(position: LatLng) {
         runCatching { sendMessage(context, SyncPaths.DEBUG_POSITION, SyncPaths.encodePosition(position)) }
     }
-
-    override suspend fun sendSwing() {
-        runCatching { sendMessage(context, SyncPaths.DEBUG_SWING) }
-    }
 }

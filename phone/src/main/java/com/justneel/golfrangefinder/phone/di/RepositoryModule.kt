@@ -10,17 +10,19 @@ import com.justneel.golfrangefinder.phone.data.location.SimulatableLocationSourc
 import com.justneel.golfrangefinder.phone.data.location.PlayerLocationSource
 import com.justneel.golfrangefinder.phone.data.course.DecodingHoleImageryLoader
 import com.justneel.golfrangefinder.phone.data.course.HoleImageryLoader
-import com.justneel.golfrangefinder.phone.sync.DataLayerWatchConnection
-import com.justneel.golfrangefinder.phone.sync.DataLayerWatchDebugLink
 import com.justneel.golfrangefinder.phone.sync.WatchDebugLink
-import com.justneel.golfrangefinder.phone.sync.RemoteActivityWatchLauncher
 import com.justneel.golfrangefinder.phone.sync.WatchLauncher
+import com.justneel.golfrangefinder.phone.data.settings.AppSettingsRepository
+import com.justneel.golfrangefinder.phone.data.settings.DataStoreAppSettingsRepository
+import com.justneel.golfrangefinder.phone.sync.SettingsAwareWatchConnection
+import com.justneel.golfrangefinder.phone.sync.SettingsAwareWatchDebugLink
+import com.justneel.golfrangefinder.phone.sync.SettingsAwareWatchLauncher
+import com.justneel.golfrangefinder.phone.sync.SettingsAwareWatchSync
 import com.justneel.golfrangefinder.phone.sync.WatchConnection
 import com.justneel.golfrangefinder.phone.data.round.FileInProgressRoundStore
 import com.justneel.golfrangefinder.phone.data.round.FileRoundRepository
 import com.justneel.golfrangefinder.phone.data.round.InProgressRoundStore
 import com.justneel.golfrangefinder.phone.data.round.RoundRepository
-import com.justneel.golfrangefinder.phone.sync.DataLayerWatchSync
 import com.justneel.golfrangefinder.phone.sync.WatchSync
 import com.justneel.golfrangefinder.phone.data.server.ApiProvider
 import com.justneel.golfrangefinder.phone.data.server.DataStoreServerSettingsRepository
@@ -47,7 +49,10 @@ internal interface RepositoryModule {
     fun inProgressRoundStore(impl: FileInProgressRoundStore): InProgressRoundStore
 
     @Binds
-    fun watchSync(impl: DataLayerWatchSync): WatchSync
+    fun watchSync(impl: SettingsAwareWatchSync): WatchSync
+
+    @Binds
+    fun appSettingsRepository(impl: DataStoreAppSettingsRepository): AppSettingsRepository
 
     @Binds
     fun serverSettingsRepository(impl: DataStoreServerSettingsRepository): ServerSettingsRepository
@@ -62,13 +67,13 @@ internal interface RepositoryModule {
     fun playerLocationSource(impl: SimulatableLocationSource): PlayerLocationSource
 
     @Binds
-    fun watchConnection(impl: DataLayerWatchConnection): WatchConnection
+    fun watchConnection(impl: SettingsAwareWatchConnection): WatchConnection
 
     @Binds
-    fun watchDebugLink(impl: DataLayerWatchDebugLink): WatchDebugLink
+    fun watchDebugLink(impl: SettingsAwareWatchDebugLink): WatchDebugLink
 
     @Binds
-    fun watchLauncher(impl: RemoteActivityWatchLauncher): WatchLauncher
+    fun watchLauncher(impl: SettingsAwareWatchLauncher): WatchLauncher
 
     @Binds
     fun holeImageryLoader(impl: DecodingHoleImageryLoader): HoleImageryLoader

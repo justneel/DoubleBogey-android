@@ -9,6 +9,8 @@ import com.justneel.golfrangefinder.phone.Success
 import com.justneel.golfrangefinder.phone.Uninitialized
 import com.justneel.golfrangefinder.phone.data.course.CourseRepository
 import com.justneel.golfrangefinder.phone.data.location.CurrentLocationProvider
+import com.justneel.golfrangefinder.phone.round.session.CourseRoundStarter
+import com.justneel.golfrangefinder.phone.round.session.RoundInProgressException
 import com.justneel.golfrangefinder.shared.api.CourseSummaryDto
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
@@ -26,9 +28,11 @@ class LocationUnavailableException : Exception("No location available")
 
 data class NearbyViewState(
     val search: Async<List<CourseSummaryDto>> = Uninitialized,
-    /** IDs of courses being downloaded, or already downloaded in this session. */
-    val downloading: Set<Long> = emptySet(),
-    val downloaded: Set<Long> = emptySet(),
+    /** The course being set up for a round, or null. */
+    val starting: Long? = null,
+    /** True once the round has started, so the screen can move on to it. */
+    val roundStarted: Boolean = false,
+    val roundInProgress: Boolean = false,
     val downloadError: String? = null,
     /** The player tried to download a course the server has no map data for yet. */
     val courseNotMapped: Boolean = false,
@@ -40,6 +44,7 @@ data class NearbyViewState(
 class NearbyViewModel @Inject constructor(
     private val courseRepository: CourseRepository,
     private val locationProvider: CurrentLocationProvider,
+    private val roundStarter: CourseRoundStarter,
 ) : ViewModel() {
 
     private val uiStateFlow = MutableStateFlow(NearbyViewState())
@@ -108,28 +113,34 @@ class NearbyViewModel @Inject constructor(
         }
     }
 
-    fun download(course: CourseSummaryDto) {
+    /** Downloads the course if the phone doesn't have it, then starts a round on it. */
+    fun onCourseSelected(course: CourseSummaryDto) {
+        if (uiStateFlow.value.starting != null) return
         if (!course.mapped) {
             // Nothing to download. Say so instead of asking the server.
-            uiStateFlow.update { it.copy(courseNotMapped = true, downloadError = null) }
+            uiStateFlow.update { it.copy(courseNotMapped = true, downloadError = null, roundInProgress = false) }
             return
         }
-        uiStateFlow.update { it.copy(downloading = it.downloading + course.id, downloadError = null, courseNotMapped = false) }
+        uiStateFlow.update { it.copy(starting = course.id, downloadError = null, courseNotMapped = false, roundInProgress = false) }
         viewModelScope.launch {
-            val result = runCatching { courseRepository.download(course.id) }
+            val result = runCatching { roundStarter.start(course.id) }
             val error = result.exceptionOrNull()
+            val notMapped = (error as? com.justneel.golfrangefinder.shared.api.ApiException)?.isCourseNotMapped == true
             uiStateFlow.update {
                 it.copy(
-                    downloading = it.downloading - course.id,
-                    downloaded = if (result.isSuccess) it.downloaded + course.id else it.downloaded,
+                    starting = null,
+                    roundStarted = result.isSuccess,
+                    roundInProgress = error is RoundInProgressException,
                     // The server can still say a course has no data, if the list was out of date.
-                    courseNotMapped = (error as? com.justneel.golfrangefinder.shared.api.ApiException)?.isCourseNotMapped == true,
-                    downloadError = error?.takeUnless { e -> (e as? com.justneel.golfrangefinder.shared.api.ApiException)?.isCourseNotMapped == true }
-                        ?.let { e -> e.message ?: "Download failed" },
+                    courseNotMapped = notMapped,
+                    downloadError = error?.takeUnless { e -> notMapped || e is RoundInProgressException }?.let { e -> e.message ?: "Couldn't start the round" },
                 )
             }
         }
     }
+
+    /** Called once the screen has moved on to the round. */
+    fun onRoundStartHandled() = uiStateFlow.update { it.copy(roundStarted = false) }
 
     private companion object {
         /** Fewer letters match too many courses to be worth a request. */

@@ -2,7 +2,6 @@ package com.justneel.golfrangefinder.phone
 
 import com.google.common.truth.Truth.assertThat
 import com.justneel.golfrangefinder.phone.bag.BagViewModel
-import com.justneel.golfrangefinder.phone.courses.CoursesViewModel
 import com.justneel.golfrangefinder.phone.coursedetail.CourseDetailViewModel
 import com.justneel.golfrangefinder.phone.data.bag.ClubBagRepository
 import com.justneel.golfrangefinder.phone.data.course.CourseRepository
@@ -17,6 +16,7 @@ import com.justneel.golfrangefinder.shared.api.CourseSummaryDto
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
+import com.justneel.golfrangefinder.phone.round.session.CourseRoundStarter
 import com.justneel.golfrangefinder.phone.round.session.RoundInProgressException
 import com.justneel.golfrangefinder.phone.round.session.RoundSession
 import com.justneel.golfrangefinder.phone.round.session.SessionState
@@ -45,36 +45,16 @@ class ViewModelTests {
     @After
     fun tearDown() = Dispatchers.resetMain()
 
+    private val starter = mockk<CourseRoundStarter>(relaxed = true)
     private val here = LatLng(37.98, -122.06)
     private val hole = Hole(1, listOf(here, LatLng(37.981, -122.06)), green = listOf(here, here, here))
     private val course = Course(5L, "Test Course", listOf(hole))
 
     @Test
-    fun coursesListShowsSavedCourses() = runTest(dispatcher) {
-        val repo = mockk<CourseRepository>()
-        coEvery { repo.savedCourses() } returns listOf(course)
-
-        val state = CoursesViewModel(repo, roundSession()).uiState.value
-
-        assertThat(state.courses).isInstanceOf(Success::class.java)
-        val item = state.courses()!!.single()
-        assertThat(item.name).isEqualTo("Test Course")
-        assertThat(item.isPlayable).isTrue()
-    }
-
-    @Test
-    fun coursesListReportsAFailure() = runTest(dispatcher) {
-        val repo = mockk<CourseRepository>()
-        coEvery { repo.savedCourses() } throws IllegalStateException("disk error")
-
-        assertThat(CoursesViewModel(repo, roundSession()).uiState.value.courses).isInstanceOf(Fail::class.java)
-    }
-
-    @Test
     fun nearbySearchFailsWithoutALocation() = runTest(dispatcher) {
         val locationProvider = mockk<CurrentLocationProvider>()
         coEvery { locationProvider.currentPosition() } returns null
-        val viewModel = NearbyViewModel(mockk(), locationProvider)
+        val viewModel = NearbyViewModel(mockk(), locationProvider, starter)
 
         viewModel.search()
 
@@ -88,7 +68,7 @@ class ViewModelTests {
         val repo = mockk<CourseRepository>()
         val buchanan = CourseSummaryDto(5L, "Buchanan Fields", here, holeCount = 9, hasScorecard = true)
         coEvery { repo.search("buc") } returns listOf(buchanan)
-        val viewModel = NearbyViewModel(repo, mockk<CurrentLocationProvider>())
+        val viewModel = NearbyViewModel(repo, mockk<CurrentLocationProvider>(), starter)
 
         viewModel.onQueryChanged("bu")
         advanceTimeBy(1_000)
@@ -105,7 +85,7 @@ class ViewModelTests {
     fun keepingOnTypingOnlySearchesForTheLastText() = runTest(dispatcher) {
         val repo = mockk<CourseRepository>()
         coEvery { repo.search(any()) } returns emptyList()
-        val viewModel = NearbyViewModel(repo, mockk<CurrentLocationProvider>())
+        val viewModel = NearbyViewModel(repo, mockk<CurrentLocationProvider>(), starter)
 
         viewModel.onQueryChanged("buc")
         advanceTimeBy(100)
@@ -123,7 +103,7 @@ class ViewModelTests {
         coEvery { repo.findNearby(here) } returns listOf(nearby)
         val locationProvider = mockk<CurrentLocationProvider>()
         coEvery { locationProvider.currentPosition() } returns here
-        val viewModel = NearbyViewModel(repo, locationProvider)
+        val viewModel = NearbyViewModel(repo, locationProvider, starter)
 
         viewModel.onQueryChanged("")
 
@@ -131,62 +111,269 @@ class ViewModelTests {
     }
 
     @Test
-    fun nearbyDownloadMarksTheCourseSaved() = runTest(dispatcher) {
-        val repo = mockk<CourseRepository>()
-        val summary = CourseSummaryDto(5L, "Test Course", here, holeCount = 9, hasScorecard = true)
-        coEvery { repo.findNearby(here) } returns listOf(summary)
-        coEvery { repo.download(5L) } returns course
-        val locationProvider = mockk<CurrentLocationProvider>()
-        coEvery { locationProvider.currentPosition() } returns here
-        val viewModel = NearbyViewModel(repo, locationProvider)
+    fun selectingANearbyCourseStartsARound() = runTest(dispatcher) {
+        val viewModel = NearbyViewModel(mockk(), mockk<CurrentLocationProvider>(), starter)
 
-        viewModel.search()
-        viewModel.download(summary)
+        viewModel.onCourseSelected(CourseSummaryDto(5L, "Test Course", here, holeCount = 9, hasScorecard = true))
 
-        assertThat(viewModel.uiState.value.search()).containsExactly(summary)
-        assertThat(viewModel.uiState.value.downloaded).containsExactly(5L)
-        assertThat(viewModel.uiState.value.downloading).isEmpty()
+        coVerify { starter.start(5L) }
+        assertThat(viewModel.uiState.value.roundStarted).isTrue()
+        assertThat(viewModel.uiState.value.starting).isNull()
     }
 
     @Test
-    fun nearbyDownloadOfACourseWithNoMapDataSaysSoWithoutAskingTheServer() = runTest(dispatcher) {
-        val repo = mockk<CourseRepository>()
-        val unmapped = CourseSummaryDto(7L, "Half Moon Bay Ocean", here, holeCount = 0, hasScorecard = true, mapped = false)
-        val viewModel = NearbyViewModel(repo, mockk<CurrentLocationProvider>())
+    fun theScreenForgetsTheStartOnceItMovedOn() = runTest(dispatcher) {
+        val viewModel = NearbyViewModel(mockk(), mockk<CurrentLocationProvider>(), starter)
+        viewModel.onCourseSelected(CourseSummaryDto(5L, "Test Course", here, holeCount = 9, hasScorecard = true))
 
-        viewModel.download(unmapped)
+        viewModel.onRoundStartHandled()
+
+        assertThat(viewModel.uiState.value.roundStarted).isFalse()
+    }
+
+    @Test
+    fun selectingACourseWithNoMapDataSaysSoWithoutStartingAnything() = runTest(dispatcher) {
+        val viewModel = NearbyViewModel(mockk(), mockk<CurrentLocationProvider>(), starter)
+
+        viewModel.onCourseSelected(CourseSummaryDto(7L, "Half Moon Bay Ocean", here, holeCount = 0, hasScorecard = true, mapped = false))
 
         assertThat(viewModel.uiState.value.courseNotMapped).isTrue()
-        assertThat(viewModel.uiState.value.downloading).isEmpty()
-        assertThat(viewModel.uiState.value.downloaded).isEmpty()
-        io.mockk.coVerify(exactly = 0) { repo.download(any()) }
+        assertThat(viewModel.uiState.value.starting).isNull()
+        coVerify(exactly = 0) { starter.start(any()) }
     }
 
     @Test
-    fun nearbyDownloadReportsACourseTheServerSaysHasNoData() = runTest(dispatcher) {
-        val repo = mockk<CourseRepository>()
-        val summary = CourseSummaryDto(7L, "Out of date", here, holeCount = 9, hasScorecard = false)
-        coEvery { repo.download(7L) } throws com.justneel.golfrangefinder.shared.api.ApiException(
+    fun selectingACourseTheServerSaysHasNoDataSaysSo() = runTest(dispatcher) {
+        coEvery { starter.start(7L) } throws com.justneel.golfrangefinder.shared.api.ApiException(
             404, "We don't have this course's data yet.", com.justneel.golfrangefinder.shared.api.ERROR_COURSE_NOT_MAPPED,
         )
-        val viewModel = NearbyViewModel(repo, mockk<CurrentLocationProvider>())
+        val viewModel = NearbyViewModel(mockk(), mockk<CurrentLocationProvider>(), starter)
 
-        viewModel.download(summary)
+        viewModel.onCourseSelected(CourseSummaryDto(7L, "Out of date", here, holeCount = 9, hasScorecard = false))
 
         assertThat(viewModel.uiState.value.courseNotMapped).isTrue()
+        assertThat(viewModel.uiState.value.downloadError).isNull()
+        assertThat(viewModel.uiState.value.roundStarted).isFalse()
+    }
+
+    @Test
+    fun aFailureStartingTheRoundIsShown() = runTest(dispatcher) {
+        coEvery { starter.start(5L) } throws RuntimeException("All Overpass endpoints failed")
+        val viewModel = NearbyViewModel(mockk(), mockk<CurrentLocationProvider>(), starter)
+
+        viewModel.onCourseSelected(CourseSummaryDto(5L, "Test Course", here, holeCount = 9, hasScorecard = true))
+
+        assertThat(viewModel.uiState.value.downloadError).contains("Overpass")
+        assertThat(viewModel.uiState.value.roundStarted).isFalse()
+    }
+
+    @Test
+    fun startingWhileARoundIsUnderwayIsReportedAsThat() = runTest(dispatcher) {
+        coEvery { starter.start(5L) } throws RoundInProgressException()
+        val viewModel = NearbyViewModel(mockk(), mockk<CurrentLocationProvider>(), starter)
+
+        viewModel.onCourseSelected(CourseSummaryDto(5L, "Test Course", here, holeCount = 9, hasScorecard = true))
+
+        assertThat(viewModel.uiState.value.roundInProgress).isTrue()
         assertThat(viewModel.uiState.value.downloadError).isNull()
     }
 
     @Test
-    fun nearbyDownloadShowsAnErrorWhenEveryServerFails() = runTest(dispatcher) {
-        val repo = mockk<CourseRepository>()
-        coEvery { repo.download(5L) } throws RuntimeException("All Overpass endpoints failed")
-        val viewModel = NearbyViewModel(repo, mockk())
+    fun theStarterDownloadsACourseThePhoneDoesntHaveThenStartsFromTheFirstHole() = runTest(dispatcher) {
+        val repo = mockk<CourseRepository>(relaxed = true)
+        coEvery { repo.get(5L) } returns null
+        coEvery { repo.download(5L) } returns course
+        val session = mockk<RoundSession>(relaxed = true)
 
-        viewModel.download(CourseSummaryDto(5L, "Test Course", here, holeCount = 9, hasScorecard = true))
+        CourseRoundStarter(repo, session, roundHistory()).start(5L)
 
-        assertThat(viewModel.uiState.value.downloadError).contains("Overpass")
-        assertThat(viewModel.uiState.value.downloaded).isEmpty()
+        coVerify { repo.download(5L) }
+        coVerify { session.start(5L, 1, null) }
+    }
+
+    @Test
+    fun theStarterSkipsTheDownloadForASavedCourse() = runTest(dispatcher) {
+        val repo = mockk<CourseRepository>(relaxed = true)
+        coEvery { repo.get(5L) } returns course
+        val session = mockk<RoundSession>(relaxed = true)
+
+        CourseRoundStarter(repo, session, roundHistory()).start(5L)
+
+        coVerify(exactly = 0) { repo.download(any()) }
+        coVerify { session.start(5L, 1, null) }
+    }
+
+    private fun roundHistory(vararg playedCourseIds: Long): com.justneel.golfrangefinder.phone.data.round.RoundRepository {
+        // The first id was played most recently.
+        val rounds = playedCourseIds.mapIndexed { index, id ->
+            com.justneel.golfrangefinder.shared.round.Round("r$index", id, "Course $id", startedAtMs = 10_000L - index, holes = emptyList())
+        }
+        val repo = mockk<com.justneel.golfrangefinder.phone.data.round.RoundRepository>()
+        coEvery { repo.all() } returns rounds.reversed()
+        return repo
+    }
+
+    private fun savedCourses(vararg ids: Long) = ids.map { Course(it, "Course $it", listOf(hole)) }
+
+    @Test
+    fun thePhoneKeepsTheThreeCoursesPlayedMostRecently() = runTest(dispatcher) {
+        val repo = mockk<CourseRepository>(relaxed = true)
+        coEvery { repo.get(5L) } returns course
+        coEvery { repo.savedCourses() } returns savedCourses(5L, 1L, 2L, 3L, 4L)
+
+        // Played most recently first: 5 (now), then 1, 2, 3, 4.
+        CourseRoundStarter(repo, mockk(relaxed = true), roundHistory(1L, 2L, 3L, 4L)).start(5L)
+
+        coVerify(exactly = 0) { repo.delete(5L) }
+        coVerify(exactly = 0) { repo.delete(1L) }
+        coVerify(exactly = 0) { repo.delete(2L) }
+        coVerify { repo.delete(3L) }
+        coVerify { repo.delete(4L) }
+    }
+
+    @Test
+    fun aCourseThatWasPlayedBeforeAndIsPlayedAgainDoesNotTakeTwoSlots() = runTest(dispatcher) {
+        val repo = mockk<CourseRepository>(relaxed = true)
+        coEvery { repo.get(5L) } returns course
+        coEvery { repo.savedCourses() } returns savedCourses(5L, 1L, 2L, 3L)
+
+        CourseRoundStarter(repo, mockk(relaxed = true), roundHistory(5L, 1L, 5L, 2L, 3L)).start(5L)
+
+        // 5, then 1, then 2 are kept. 3 goes.
+        coVerify { repo.delete(3L) }
+        coVerify(exactly = 0) { repo.delete(2L) }
+        coVerify(exactly = 0) { repo.delete(1L) }
+    }
+
+    @Test
+    fun aFailureCleaningUpDoesNotFailTheRound() = runTest(dispatcher) {
+        val repo = mockk<CourseRepository>(relaxed = true)
+        coEvery { repo.get(5L) } returns course
+        coEvery { repo.savedCourses() } throws RuntimeException("disk error")
+        val session = mockk<RoundSession>(relaxed = true)
+
+        CourseRoundStarter(repo, session, roundHistory()).start(5L)
+
+        coVerify { session.start(5L, 1, null) }
+    }
+
+    @Test
+    fun turningOffTheWatchIsSavedAndSentToTheWatchSettings() = runTest(dispatcher) {
+        val settings = FakeAppSettings()
+        val sync = mockk<WatchSync>(relaxed = true)
+        val viewModel = settingsViewModel(settings, sync)
+
+        viewModel.onWatchEnabledChanged(false)
+
+        assertThat(settings.value.watchEnabled).isFalse()
+        assertThat(viewModel.uiState.value.watchEnabled).isFalse()
+        coVerify { sync.sendSettings(settings.value.forWatch) }
+    }
+
+    @Test
+    fun turningOffHitRatingIsSavedAndSentToTheWatch() = runTest(dispatcher) {
+        val settings = FakeAppSettings()
+        val sync = mockk<WatchSync>(relaxed = true)
+        val viewModel = settingsViewModel(settings, sync)
+
+        viewModel.onRateHitsChanged(false)
+
+        assertThat(viewModel.uiState.value.rateHits).isFalse()
+        coVerify { sync.sendSettings(com.justneel.golfrangefinder.shared.settings.WatchSettings(rateHits = false)) }
+    }
+
+    private class FakeAppSettings : com.justneel.golfrangefinder.phone.data.settings.AppSettingsRepository {
+        val flow = MutableStateFlow(com.justneel.golfrangefinder.phone.data.settings.AppSettings())
+        val value get() = flow.value
+        override val settings = flow
+        override suspend fun save(settings: com.justneel.golfrangefinder.phone.data.settings.AppSettings) { flow.value = settings }
+    }
+
+    private fun settingsViewModel(settings: FakeAppSettings, sync: WatchSync): com.justneel.golfrangefinder.phone.settings.SettingsViewModel {
+        val server = object : com.justneel.golfrangefinder.phone.data.server.ServerSettingsRepository {
+            override val settings = MutableStateFlow(com.justneel.golfrangefinder.phone.data.server.ServerSettings())
+            override suspend fun save(settings: com.justneel.golfrangefinder.phone.data.server.ServerSettings) = Unit
+        }
+        return com.justneel.golfrangefinder.phone.settings.SettingsViewModel(server, settings, sync, mockk())
+    }
+
+    @Test
+    fun homeEndsTheRoundAndShowsItsSummary() = runTest(dispatcher) {
+        val rounds = mockk<com.justneel.golfrangefinder.phone.data.round.RoundRepository>()
+        coEvery { rounds.all() } returns emptyList()
+        val connection = object : com.justneel.golfrangefinder.phone.sync.WatchConnection {
+            override fun connected() = MutableStateFlow(false)
+        }
+        val sessionState = MutableStateFlow(SessionState())
+        val session = mockk<RoundSession>(relaxed = true)
+        every { session.state } returns sessionState
+        val viewModel = com.justneel.golfrangefinder.phone.home.HomeViewModel(session, rounds, connection, FakeAppSettings())
+
+        viewModel.endRound()
+        io.mockk.verify { session.endRound() }
+
+        sessionState.value = SessionState(finishedRoundId = "r1")
+        assertThat(viewModel.uiState.value.finishedRoundId).isEqualTo("r1")
+        viewModel.onFinishedHandled()
+        io.mockk.verify { session.acknowledgeFinished() }
+    }
+
+    @Test
+    fun homeDiscardsTheRoundAndForgetsItWasDiscarded() = runTest(dispatcher) {
+        val rounds = mockk<com.justneel.golfrangefinder.phone.data.round.RoundRepository>()
+        coEvery { rounds.all() } returns emptyList()
+        val connection = object : com.justneel.golfrangefinder.phone.sync.WatchConnection {
+            override fun connected() = MutableStateFlow(false)
+        }
+        val sessionState = MutableStateFlow(SessionState())
+        val session = mockk<RoundSession>(relaxed = true)
+        every { session.state } returns sessionState
+        val viewModel = com.justneel.golfrangefinder.phone.home.HomeViewModel(session, rounds, connection, FakeAppSettings())
+
+        viewModel.discardRound()
+        io.mockk.verify { session.discardRound() }
+
+        sessionState.value = SessionState(roundDiscarded = true)
+        assertThat(viewModel.uiState.value.roundDiscarded).isTrue()
+    }
+
+    @Test
+    fun homeLeavesOutRoundsWithNoHolesFromTheStats() = runTest(dispatcher) {
+        val empty = com.justneel.golfrangefinder.shared.round.Round("e", 5L, "Test Course", 2_000L, holes = emptyList())
+        val rounds = mockk<com.justneel.golfrangefinder.phone.data.round.RoundRepository>()
+        coEvery { rounds.all() } returns listOf(empty)
+        val connection = object : com.justneel.golfrangefinder.phone.sync.WatchConnection {
+            override fun connected() = MutableStateFlow(false)
+        }
+        val viewModel = com.justneel.golfrangefinder.phone.home.HomeViewModel(roundSession(), rounds, connection, FakeAppSettings())
+
+        assertThat(viewModel.uiState.value.recentRounds).isEmpty()
+        assertThat(viewModel.uiState.value.stats).isNull()
+    }
+
+    @Test
+    fun theScorecardDiscardsTheRound() = runTest(dispatcher) {
+        val session = mockk<RoundSession>(relaxed = true)
+        every { session.state } returns MutableStateFlow(SessionState())
+        val viewModel = com.justneel.golfrangefinder.phone.scorecard.ScorecardViewModel(session)
+
+        viewModel.onDiscardRound()
+
+        io.mockk.verify { session.discardRound() }
+    }
+
+    @Test
+    fun homeShowsTheRoundInProgress() = runTest(dispatcher) {
+        val round = com.justneel.golfrangefinder.shared.round.RoundEngine.start(course, 1, "r1", 0L)
+        val rounds = mockk<com.justneel.golfrangefinder.phone.data.round.RoundRepository>()
+        coEvery { rounds.all() } returns emptyList()
+        val connection = object : com.justneel.golfrangefinder.phone.sync.WatchConnection {
+            override fun connected() = MutableStateFlow(false)
+        }
+        val viewModel = com.justneel.golfrangefinder.phone.home.HomeViewModel(roundSession(SessionState(round = round)), rounds, connection, FakeAppSettings())
+
+        assertThat(viewModel.uiState.value.liveRound?.holeRef).isEqualTo(1)
+        assertThat(viewModel.uiState.value.liveRound?.holesDone).isEqualTo(0)
     }
 
     @Test
@@ -306,17 +493,6 @@ class ViewModelTests {
         viewModel.onRoundStartHandled()
 
         assertThat(viewModel.uiState.value.startRound).isEqualTo(Uninitialized)
-    }
-
-    @Test
-    fun coursesListOffersTheWayBackIntoARoundInProgress() = runTest(dispatcher) {
-        val repo = mockk<CourseRepository>()
-        coEvery { repo.savedCourses() } returns listOf(course)
-        val round = com.justneel.golfrangefinder.shared.round.RoundEngine.start(course, 1, "r1", 0L)
-
-        val state = CoursesViewModel(repo, roundSession(SessionState(round = round))).uiState.value
-
-        assertThat(state.activeRound).isEqualTo(com.justneel.golfrangefinder.phone.courses.ActiveRound("Test Course", 1))
     }
 
     @Test

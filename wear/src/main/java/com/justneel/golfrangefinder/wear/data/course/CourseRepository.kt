@@ -11,4 +11,7 @@ interface CourseRepository {
 
     /** Keeps a course the phone sent, so it's available for play. */
     suspend fun save(course: Course)
+
+    /** Forgets a course the phone sent. A course that ships inside the app stays. */
+    suspend fun delete(osmId: Long)
 }

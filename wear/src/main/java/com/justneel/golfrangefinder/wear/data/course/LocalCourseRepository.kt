@@ -37,6 +37,12 @@ class LocalCourseRepository @Inject constructor(
         }
     }
 
+    override suspend fun delete(osmId: Long) {
+        withContext(ioDispatcher) {
+            lock.withLock { File(directory, "$osmId.json").delete() }
+        }
+    }
+
     /** Courses from the phone first, newest first, then the bundled ones. */
     private suspend fun load(): List<Course> = withContext(ioDispatcher) {
         lock.withLock {

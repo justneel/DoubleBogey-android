@@ -8,22 +8,20 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * A virtual player for testing away from the course. While [position] is set, the phone's map uses it in place of
- * the GPS. Only the debug controls on the round screen set it, so release builds always read the real GPS.
+ * A virtual player for testing away from the course. While the "Simulate location" setting is on, the phone's map
+ * uses [position] in place of the GPS. The setting is only in debug builds, so release builds always read the real GPS.
  */
 @Singleton
 class LocationSimulator @Inject constructor() {
     private val positionFlow = MutableStateFlow<LatLng?>(null)
 
-    /** Where the virtual player stands, or null while the real GPS is in use. */
+    /** Where the virtual player stands, or null until something places it. */
     val position: StateFlow<LatLng?> = positionFlow.asStateFlow()
+
+    /** The round the virtual player was last placed on the tee for, so a round is only placed once. */
+    var placedForRound: String? = null
 
     fun moveTo(p: LatLng) {
         positionFlow.value = p
-    }
-
-    /** Goes back to the real GPS. */
-    fun stop() {
-        positionFlow.value = null
     }
 }

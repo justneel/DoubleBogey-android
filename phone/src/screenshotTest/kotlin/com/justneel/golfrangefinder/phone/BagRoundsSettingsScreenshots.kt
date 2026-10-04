@@ -90,23 +90,30 @@ fun RoundDetailScreen() {
 }
 
 @PreviewTest
-@Preview(name = "Server settings", device = PHONE)
+@Preview(name = "Settings, debug build", device = PHONE)
 @Composable
-fun ServerSettings() {
+fun SettingsWithServer() {
     PhonePreview {
-        SettingsUI(unused(), onBack = {}).Content(
-            SettingsViewState(baseUrl = "http://192.168.1.20:8099", token = "devtoken", loaded = true, connection = Success(Unit)),
+        SettingsUI(unused()).Content(
+            SettingsViewState(showDebug = true, simulateLocation = true, baseUrl = "http://192.168.1.20:8099", token = "devtoken", loaded = true, connection = Success(Unit)),
         )
     }
 }
 
 @PreviewTest
-@Preview(name = "Server settings, connection failed", device = PHONE)
+@Preview(name = "Settings, debug build, connection failed", device = PHONE)
 @Composable
-fun ServerSettingsFailed() {
+fun SettingsWithServerFailed() {
     PhonePreview {
-        SettingsUI(unused(), onBack = {}).Content(
-            SettingsViewState(baseUrl = "http://192.168.1.20:8099", token = "wrong", loaded = true, connection = Fail(RuntimeException("401"))),
+        SettingsUI(unused()).Content(
+            SettingsViewState(showDebug = true, simulateLocation = true, baseUrl = "http://192.168.1.20:8099", token = "wrong", loaded = true, connection = Fail(RuntimeException("401"))),
         )
     }
+}
+
+@PreviewTest
+@Preview(name = "Settings, release build", device = PHONE)
+@Composable
+fun SettingsRelease() {
+    PhonePreview { SettingsUI(unused()).Content(SettingsViewState(watchEnabled = true, rateHits = false)) }
 }

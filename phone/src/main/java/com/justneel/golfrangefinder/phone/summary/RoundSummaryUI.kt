@@ -40,7 +40,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.justneel.golfrangefinder.phone.R
-import com.justneel.golfrangefinder.phone.ui.LightStatusBarIcons
 import com.justneel.golfrangefinder.phone.ui.ScoreMark
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -62,7 +61,6 @@ class RoundSummaryUI(
 
     @Composable
     fun Content(state: RoundSummaryViewState) {
-        LightStatusBarIcons()
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
             when {
                 state.loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))

@@ -16,7 +16,9 @@ import com.justneel.golfrangefinder.wear.Routes
 import com.justneel.golfrangefinder.wear.data.bag.ClubBagRepository
 import com.justneel.golfrangefinder.wear.data.course.CourseRepository
 import com.justneel.golfrangefinder.wear.data.course.CourseSummary
+import com.justneel.golfrangefinder.shared.settings.WatchSettings
 import com.justneel.golfrangefinder.wear.data.heading.HeadingSource
+import com.justneel.golfrangefinder.wear.data.settings.WatchSettingsRepository
 import com.justneel.golfrangefinder.wear.data.imagery.ImageryRepository
 import com.justneel.golfrangefinder.wear.data.location.LocationSource
 import com.justneel.golfrangefinder.wear.data.location.PlayerLocation
@@ -90,6 +92,7 @@ class RoundViewModelTest {
         override suspend fun courses() = listOf(CourseSummary(7L, "Test Course", 2))
         override suspend fun course(osmId: Long) = course.takeIf { osmId == 7L }
         override suspend fun save(course: Course) = Unit
+        override suspend fun delete(osmId: Long) = Unit
     }
 
     private val roundRepository = object : RoundRepository {
@@ -102,6 +105,7 @@ class RoundViewModelTest {
         context = mockk(relaxed = true),
         scope = scope,
         courseRepository = courseRepository,
+        imageryRepository = imageryRepository,
         roundRepository = roundRepository,
         inProgressStore = inProgress,
         locationSource = object : LocationSource { override fun locations() = locations },
@@ -118,10 +122,13 @@ class RoundViewModelTest {
         override suspend fun forHole(courseId: Long, holeRef: Int) = holeImages[courseId to holeRef]
         override suspend fun has(courseId: Long, holeRef: Int) = (courseId to holeRef) in holeImages
         override suspend fun save(courseId: Long, holeRef: Int, jpeg: ByteArray, boundsJson: String) = Unit
+        override suspend fun deleteCourse(courseId: Long) = Unit
         override val saved = imageSaved
     }
 
     private fun imagery() = HoleImagery(mockk(relaxed = true), ImageBounds(0.0, 0.0, 1.0, 1.0, 1, 1))
+
+    private val watchSettings = MutableStateFlow(WatchSettings())
 
     private fun createViewModel(
         scope: CoroutineScope,
@@ -138,6 +145,10 @@ class RoundViewModelTest {
         headingSource = object : HeadingSource { override fun headingDegrees() = flowOf(0f) },
         simulation = SimulationController(),
         imageryRepository = imageryRepository,
+        settingsRepository = object : WatchSettingsRepository {
+            override val settings = watchSettings
+            override suspend fun save(settings: WatchSettings) { watchSettings.value = settings }
+        },
     )
 
     private fun fix(position: LatLng) = PlayerLocation(position, accuracyMeters = 4f, timestampMs = System.currentTimeMillis())
@@ -326,5 +337,19 @@ class RoundViewModelTest {
         viewModel.onPuttsConfirmed(2)
 
         assertThat(inProgress.snapshot).isNull()
+    }
+
+    @Test
+    fun withRatingOffPickingAClubConfirmsAGoodHit() = runTest(dispatcher) {
+        watchSettings.value = WatchSettings(rateHits = false)
+        val session = createSession(backgroundScope)
+        val viewModel = createViewModel(backgroundScope, session)
+        locations.emit(fix(tee))
+        session.addManualShot()
+
+        viewModel.onClubSelected("7i")
+
+        assertThat(session.state.value.round?.shots?.single()?.rating).isEqualTo(com.justneel.golfrangefinder.shared.round.ShotRating.Good)
+        assertThat(viewModel.uiState.value.confirm).isNull()
     }
 }

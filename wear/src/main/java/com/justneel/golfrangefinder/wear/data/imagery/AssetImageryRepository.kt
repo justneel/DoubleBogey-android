@@ -61,6 +61,13 @@ class AssetImageryRepository @Inject constructor(
         savedFlow.emit(courseId to holeRef)
     }
 
+    override suspend fun deleteCourse(courseId: Long) {
+        withContext(ioDispatcher) {
+            File(File(context.filesDir, "imagery"), "$courseId").deleteRecursively()
+            synchronized(cache) { cache.keys.removeAll { it.startsWith("$courseId/") } }
+        }
+    }
+
     private fun storedFiles(courseId: Long, holeRef: Int): Pair<File, File> {
         val folder = File(File(context.filesDir, "imagery"), "$courseId")
         return File(folder, "$holeRef.jpg") to File(folder, "$holeRef.json")

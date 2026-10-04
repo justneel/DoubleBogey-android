@@ -39,6 +39,8 @@ data class SessionState(
     val round: RoundState? = null,
     /** Set when the round has been saved to the round history. */
     val finishedRoundId: String? = null,
+    /** Set when the player ended the round without saving it. */
+    val roundDiscarded: Boolean = false,
     /** True when the last attempt to send something to the watch failed. The watch catches up when it connects. */
     val watchSyncFailed: Boolean = false,
 )
@@ -107,8 +109,10 @@ class RoundSession @Inject constructor(
         // rest follow, in the order they're played, once everything else is sent.
         val holesInPlayOrder = round.holes.map { it.ref }
         val synced = runCatching {
-            // Old round copies would otherwise sit on the Data Layer until the next round.
+            // Old round copies would otherwise sit on the Data Layer until the next round. The watch forgets a course
+            // when its round ends, so the course is cleared and sent again, even if it hasn't changed.
             watchSync.deleteRoundCopies()
+            watchSync.deleteCourseData()
             watchSync.sendCourse(course)
             holesInPlayOrder.take(FIRST_HOLE_IMAGES).forEach { sendHoleImage(courseId, it) }
             watchSync.sendBag(clubBagRepository.bag.first())
@@ -169,16 +173,21 @@ class RoundSession @Inject constructor(
 
     fun markOnGreen() = change { RoundEngine.markOnGreen(it) }
 
-    fun finishHole(putts: Int) = change { RoundEngine.finishHole(it, putts) }
+    fun finishHole(putts: Int, strokeAdjustment: Int = 0) = change { RoundEngine.finishHole(it, putts, strokeAdjustment) }
 
     fun startNextHole() = change { RoundEngine.advanceToNextHole(it) }
 
-    /** Ends the round. Holes already scored are kept. */
+    /** Ends the round and saves it to the round history. Holes already scored are kept. */
     fun endRound() = change { RoundEngine.endRound(it) }
 
-    /** Clears the finished round, once the summary has been shown. */
+    /** Ends the round and drops it: it isn't saved to the history, and the watch drops it too. */
+    fun discardRound() = change { RoundEngine.discardRound(it) }
+
+    /** Clears the finished or discarded round, once the screen has shown what happened. */
     fun acknowledgeFinished() {
-        if (stateFlow.value.finishedRoundId != null) stateFlow.update { it.copy(finishedRoundId = null) }
+        if (stateFlow.value.finishedRoundId != null || stateFlow.value.roundDiscarded) {
+            stateFlow.update { it.copy(finishedRoundId = null, roundDiscarded = false) }
+        }
     }
 
     // --- State plumbing ---
@@ -235,6 +244,15 @@ class RoundSession @Inject constructor(
         val current = stateFlow.value.round ?: return
         if (current.phase != HolePhase.RoundComplete || !finishing.compareAndSet(false, true)) return
         scope.launch {
+            // A round with no saved holes has nothing to keep, so it's dropped as if it were discarded.
+            // The watch has dropped the course by now, so what's left on the Data Layer would only bring it back.
+            runCatching { watchSync.deleteCourseData() }
+            if (current.discarded || current.completedHoles.isEmpty()) {
+                inProgressStore.clear()
+                lastSavedSnapshot = null
+                stateFlow.update { it.copy(round = null, roundDiscarded = true) }
+                return@launch
+            }
             val saved = RoundEngine.toRound(current, finishedAtMs = System.currentTimeMillis())
             roundRepository.save(saved)
             inProgressStore.clear()

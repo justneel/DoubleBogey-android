@@ -1,4 +1,4 @@
-package com.justneel.golfrangefinder.wear.round
+package com.justneel.golfrangefinder.holemap
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,13 +16,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.rememberTextMeasurer
 import com.justneel.golfrangefinder.shared.scene.ScreenPoint
 import com.justneel.golfrangefinder.shared.scene.WalkScene
-import com.justneel.golfrangefinder.holemap.HoleImagery
-import com.justneel.golfrangefinder.holemap.PlacedLabel
-import com.justneel.golfrangefinder.holemap.drawImageryBackdrop
-import com.justneel.golfrangefinder.holemap.drawPill
-import com.justneel.golfrangefinder.holemap.measurePill
-import com.justneel.golfrangefinder.holemap.smoothClosedPath
-import com.justneel.golfrangefinder.holemap.GolfColors
 
 /**
  * The map for walking to the next tee: the player, the tee (highlighted, with its tee boxes if the course maps
@@ -32,8 +25,9 @@ import com.justneel.golfrangefinder.holemap.GolfColors
 fun WalkMap(scene: WalkScene, imagery: HoleImagery?, modifier: Modifier = Modifier.fillMaxSize()) {
     val textMeasurer = rememberTextMeasurer()
     Canvas(modifier) {
-        val scale = size.minDimension / scene.size.toFloat()
-        val offset = Offset((size.width - size.minDimension) / 2f, (size.height - size.minDimension) / 2f)
+        // The scene is laid out in a rectangle of scene.width by scene.height units. Scale it to fit the canvas and center it.
+        val scale = minOf(size.width / scene.width.toFloat(), size.height / scene.height.toFloat())
+        val offset = Offset((size.width - scene.width.toFloat() * scale) / 2f, (size.height - scene.height.toFloat() * scale) / 2f)
         fun ScreenPoint.px() = Offset(offset.x + x.toFloat() * scale, offset.y + y.toFloat() * scale)
         fun List<ScreenPoint>.polyline() = Path().apply {
             forEachIndexed { i, p -> if (i == 0) moveTo(p.px().x, p.px().y) else lineTo(p.px().x, p.px().y) }

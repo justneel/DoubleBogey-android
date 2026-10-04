@@ -3,39 +3,14 @@ package com.justneel.golfrangefinder.phone
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
 import com.android.tools.screenshot.PreviewTest
-import com.justneel.golfrangefinder.phone.courses.CourseListItem
-import com.justneel.golfrangefinder.phone.courses.CoursesUI
 import com.justneel.golfrangefinder.phone.coursedetail.CourseDetailUI
 import com.justneel.golfrangefinder.phone.coursedetail.CourseDetailViewState
 import com.justneel.golfrangefinder.phone.nearby.LocationUnavailableException
 import com.justneel.golfrangefinder.phone.nearby.NearbyUI
 import com.justneel.golfrangefinder.phone.nearby.NearbyViewState
 import com.justneel.golfrangefinder.phone.round.session.RoundInProgressException
-import com.justneel.golfrangefinder.phone.courses.CoursesViewState
 import com.justneel.golfrangefinder.shared.api.CourseSummaryDto
 import com.justneel.golfrangefinder.shared.geo.LatLng
-
-private val courses = listOf(
-    CourseListItem(1L, "Buchanan Fields Golf Course", holeCount = 9, holesWithGreen = 9, isPlayable = true),
-    CourseListItem(2L, "Diablo Creek Golf Course", holeCount = 18, holesWithGreen = 18, isPlayable = true),
-    CourseListItem(3L, "Pine Meadow Executive Course", holeCount = 9, holesWithGreen = 6, isPlayable = false),
-)
-
-@PreviewTest
-@Preview(name = "Courses", device = PHONE)
-@Composable
-fun CoursesList() {
-    PhonePreview {
-        CoursesUI(unused(), onCourseClick = {}, onFindNearby = {}).Content(CoursesViewState(courses = Success(courses)))
-    }
-}
-
-@PreviewTest
-@Preview(name = "Courses, none saved", device = PHONE)
-@Composable
-fun CoursesEmpty() {
-    PhonePreview { CoursesUI(unused(), onCourseClick = {}, onFindNearby = {}).Content(CoursesViewState(courses = Success(emptyList()))) }
-}
 
 @PreviewTest
 @Preview(name = "Course detail", device = PHONE)
@@ -90,8 +65,8 @@ private val nearby = listOf(
 fun NearbyCourses() {
     PhonePreview {
         NearbyUI(unused(), onBack = {}).Content(
-            NearbyViewState(search = Success(nearby), downloading = setOf(2L), downloaded = setOf(1L)),
-            onDownload = {}, onRetry = {},
+            NearbyViewState(search = Success(nearby), starting = 2L),
+            onCourseSelected = {}, onRetry = {},
         )
     }
 }
@@ -103,7 +78,7 @@ fun NearbyCoursesNotMapped() {
     PhonePreview {
         NearbyUI(unused(), onBack = {}).Content(
             NearbyViewState(search = Success(nearby), courseNotMapped = true),
-            onDownload = {}, onRetry = {},
+            onCourseSelected = {}, onRetry = {},
         )
     }
 }
@@ -113,6 +88,6 @@ fun NearbyCoursesNotMapped() {
 @Composable
 fun NearbyNoLocation() {
     PhonePreview {
-        NearbyUI(unused(), onBack = {}).Content(NearbyViewState(search = Fail(LocationUnavailableException())), onDownload = {}, onRetry = {})
+        NearbyUI(unused(), onBack = {}).Content(NearbyViewState(search = Fail(LocationUnavailableException())), onCourseSelected = {}, onRetry = {})
     }
 }

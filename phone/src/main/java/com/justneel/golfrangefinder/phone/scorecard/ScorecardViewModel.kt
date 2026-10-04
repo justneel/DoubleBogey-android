@@ -41,6 +41,8 @@ data class ScorecardViewState(
     val holesPlayed: Int = 0,
     /** Set when the round is saved, so the screen can move on. */
     val finishedRoundId: String? = null,
+    /** Set when the player ended the round without saving it, so the screen can leave. */
+    val roundDiscarded: Boolean = false,
 )
 
 /** Turns the round in [RoundSession] into the live scorecard. */
@@ -56,16 +58,20 @@ class ScorecardViewModel @Inject constructor(
         session.state.onEach { publish() }.launchIn(viewModelScope)
     }
 
+    /** Ends the round and saves it to the round history. */
     fun onEndRound() = session.endRound()
 
-    /** Called once the screen has moved on from a finished round. */
+    /** Ends the round and drops it. */
+    fun onDiscardRound() = session.discardRound()
+
+    /** Called once the screen has moved on from a finished or discarded round. */
     fun onFinishedHandled() = session.acknowledgeFinished()
 
     private fun publish() {
         val sessionState = session.state.value
         val round = sessionState.round
         if (round == null) {
-            uiStateFlow.value = ScorecardViewState(loading = false, hasRound = false, finishedRoundId = sessionState.finishedRoundId)
+            uiStateFlow.value = ScorecardViewState(loading = false, hasRound = false, finishedRoundId = sessionState.finishedRoundId, roundDiscarded = sessionState.roundDiscarded)
             return
         }
         val saved = round.completedHoles.associateBy { it.holeRef }

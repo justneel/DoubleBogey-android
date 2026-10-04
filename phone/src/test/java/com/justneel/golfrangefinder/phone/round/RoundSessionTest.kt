@@ -69,8 +69,10 @@ class RoundSessionTest {
         override suspend fun sendCourse(course: Course) { check(); events += "course:${course.osmId}" }
         override suspend fun sendImagery(courseId: Long, holeRef: Int, jpeg: ByteArray, boundsJson: String) { check(); events += "imagery:$holeRef" }
         override suspend fun sendBag(bag: ClubBag) { check(); events += "bag" }
+        override suspend fun sendSettings(settings: com.justneel.golfrangefinder.shared.settings.WatchSettings) { check(); events += "settings" }
         override suspend fun sendRoundCopy(copy: RoundSnapshot) { check(); events += "copy"; sentCopies += copy }
         override suspend fun deleteRoundCopies() { check(); events += "delete" }
+        override suspend fun deleteCourseData() { check(); events += "deleteCourse" }
     }
 
     /** Holes that have a saved image. Others have none. */
@@ -124,7 +126,7 @@ class RoundSessionTest {
 
         session.start(5L, startingHole = 2)
 
-        assertThat(events).containsExactly("delete", "course:5", "bag", "copy", "open").inOrder()
+        assertThat(events).containsExactly("delete", "deleteCourse", "course:5", "bag", "copy", "open").inOrder()
         val round = session.state.value.round!!
         assertThat(round.currentHole.ref).isEqualTo(2)
         assertThat(sentCopies.single().roundId).isEqualTo(round.roundId)
@@ -143,7 +145,7 @@ class RoundSessionTest {
         session.start(5L, startingHole = 3)
 
         assertThat(events).containsExactly(
-            "delete", "course:5", "imagery:3", "imagery:4", "bag", "copy", "open", "imagery:1", "imagery:2",
+            "delete", "deleteCourse", "course:5", "imagery:3", "imagery:4", "bag", "copy", "open", "imagery:1", "imagery:2",
         ).inOrder()
     }
 
@@ -355,5 +357,47 @@ class RoundSessionTest {
 
         assertThat(savedRounds.single().holes).hasSize(1)
         assertThat(sentCopies.last().phase).isEqualTo(HolePhase.RoundComplete)
+    }
+
+    @Test
+    fun discardingTheRoundDropsItWithoutSavingIt() = runTest(dispatcher) {
+        val session = createSession(backgroundScope)
+        session.start(5L, 1)
+        session.markOnGreen()
+        session.finishHole(putts = 2)
+
+        session.discardRound()
+
+        assertThat(savedRounds).isEmpty()
+        assertThat(inProgress.snapshot).isNull()
+        assertThat(session.state.value.round).isNull()
+        assertThat(session.state.value.roundDiscarded).isTrue()
+        assertThat(session.state.value.finishedRoundId).isNull()
+        // The watch is told the round is over.
+        assertThat(sentCopies.last().phase).isEqualTo(HolePhase.RoundComplete)
+        assertThat(sentCopies.last().discarded).isTrue()
+    }
+
+    @Test
+    fun theScreenCanClearADiscardedRound() = runTest(dispatcher) {
+        val session = createSession(backgroundScope)
+        session.start(5L, 1)
+        session.discardRound()
+
+        session.acknowledgeFinished()
+
+        assertThat(session.state.value.roundDiscarded).isFalse()
+    }
+
+    @Test
+    fun endingARoundWithNoScoredHolesSavesNothing() = runTest(dispatcher) {
+        val session = createSession(backgroundScope)
+        session.start(5L, 1)
+
+        session.endRound()
+
+        assertThat(savedRounds).isEmpty()
+        assertThat(session.state.value.round).isNull()
+        assertThat(inProgress.snapshot).isNull()
     }
 }

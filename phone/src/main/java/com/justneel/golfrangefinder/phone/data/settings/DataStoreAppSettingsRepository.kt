@@ -1,0 +1,38 @@
+package com.justneel.golfrangefinder.phone.data.settings
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.preferencesDataStore
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import javax.inject.Inject
+
+private val Context.appSettingsDataStore: DataStore<Preferences> by preferencesDataStore(name = "app_settings")
+
+class DataStoreAppSettingsRepository @Inject constructor(
+    @ApplicationContext private val context: Context,
+) : AppSettingsRepository {
+    private val watchEnabledKey = booleanPreferencesKey("watch_enabled")
+    private val rateHitsKey = booleanPreferencesKey("rate_hits")
+    private val simulateLocationKey = booleanPreferencesKey("simulate_location")
+
+    override val settings: Flow<AppSettings> = context.appSettingsDataStore.data.map { prefs ->
+        AppSettings(
+            watchEnabled = prefs[watchEnabledKey] ?: true,
+            rateHits = prefs[rateHitsKey] ?: true,
+            simulateLocation = prefs[simulateLocationKey] ?: false,
+        )
+    }
+
+    override suspend fun save(settings: AppSettings) {
+        context.appSettingsDataStore.edit {
+            it[watchEnabledKey] = settings.watchEnabled
+            it[rateHitsKey] = settings.rateHits
+            it[simulateLocationKey] = settings.simulateLocation
+        }
+    }
+}

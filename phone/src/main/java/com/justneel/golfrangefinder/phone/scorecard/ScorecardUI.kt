@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.justneel.golfrangefinder.phone.R
+import com.justneel.golfrangefinder.phone.ui.EndRoundDialog
 import com.justneel.golfrangefinder.phone.ui.ScoreMark
 
 /** The score so far, hole by hole, for the round in progress. */
@@ -53,6 +54,7 @@ class ScorecardUI(
     private val viewModel: ScorecardViewModel,
     private val onBack: () -> Unit,
     private val onFinished: (roundId: String) -> Unit,
+    private val onDiscarded: () -> Unit = {},
 ) {
     @Composable
     fun Content() {
@@ -60,6 +62,12 @@ class ScorecardUI(
         LaunchedEffect(state.finishedRoundId) {
             state.finishedRoundId?.let {
                 onFinished(it)
+                viewModel.onFinishedHandled()
+            }
+        }
+        LaunchedEffect(state.roundDiscarded) {
+            if (state.roundDiscarded) {
+                onDiscarded()
                 viewModel.onFinishedHandled()
             }
         }
@@ -101,12 +109,10 @@ class ScorecardUI(
             }
         }
         if (confirmEnd) {
-            AlertDialog(
-                onDismissRequest = { confirmEnd = false },
-                title = { Text(stringResource(R.string.end_round_question)) },
-                text = { Text(stringResource(R.string.end_round_message)) },
-                confirmButton = { TextButton(onClick = { confirmEnd = false; viewModel.onEndRound() }) { Text(stringResource(R.string.end_round)) } },
-                dismissButton = { TextButton(onClick = { confirmEnd = false }) { Text(stringResource(R.string.cancel)) } },
+            EndRoundDialog(
+                onSave = { confirmEnd = false; viewModel.onEndRound() },
+                onDiscard = { confirmEnd = false; viewModel.onDiscardRound() },
+                onCancel = { confirmEnd = false },
             )
         }
     }

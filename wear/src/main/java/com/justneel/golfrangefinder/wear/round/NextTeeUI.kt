@@ -15,6 +15,7 @@ import androidx.wear.compose.foundation.CurvedDirection
 import androidx.wear.compose.foundation.CurvedLayout
 import androidx.wear.compose.foundation.CurvedTextStyle
 import androidx.wear.compose.foundation.basicCurvedText
+import com.justneel.golfrangefinder.holemap.WalkMap
 import com.justneel.golfrangefinder.wear.R
 import kotlin.math.abs
 import kotlin.math.roundToInt

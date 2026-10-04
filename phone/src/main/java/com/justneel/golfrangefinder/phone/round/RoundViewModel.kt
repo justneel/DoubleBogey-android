@@ -6,6 +6,7 @@ import com.justneel.golfrangefinder.phone.data.bag.ClubBagRepository
 import com.justneel.golfrangefinder.phone.data.course.HoleImageryLoader
 import com.justneel.golfrangefinder.phone.BuildConfig
 import com.justneel.golfrangefinder.phone.data.location.LocationSimulator
+import com.justneel.golfrangefinder.phone.data.settings.AppSettingsRepository
 import com.justneel.golfrangefinder.phone.data.location.PlayerLocationSource
 import com.justneel.golfrangefinder.phone.data.round.RoundRepository
 import com.justneel.golfrangefinder.phone.round.session.RoundSession
@@ -14,8 +15,11 @@ import com.justneel.golfrangefinder.phone.sync.WatchDebugLink
 import com.justneel.golfrangefinder.shared.club.ClubBag
 import com.justneel.golfrangefinder.shared.geo.Geo
 import com.justneel.golfrangefinder.shared.geo.LatLng
+import com.justneel.golfrangefinder.shared.scene.HoleLayout
+import com.justneel.golfrangefinder.shared.scene.WalkLayout
 import com.justneel.golfrangefinder.shared.round.ClubStats
 import com.justneel.golfrangefinder.shared.round.ClubSuggester
+import com.justneel.golfrangefinder.shared.round.HolePhase
 import com.justneel.golfrangefinder.shared.round.RoundState
 import com.justneel.golfrangefinder.shared.round.Shot
 import com.justneel.golfrangefinder.shared.round.ShotRating
@@ -46,6 +50,7 @@ class RoundViewModel @Inject constructor(
     private val watchConnection: WatchConnection,
     private val simulator: LocationSimulator,
     private val watchDebugLink: WatchDebugLink,
+    private val appSettings: AppSettingsRepository,
 ) : ViewModel() {
 
     private val uiStateFlow = MutableStateFlow(RoundViewState())
@@ -61,13 +66,20 @@ class RoundViewModel @Inject constructor(
     private var selectedClubId: String? = null
     private var confirmDismissed = false
     private var putts: Int? = null
+    private var strokeAdjustment = 0
+    private var greenPanelHidden = false
+    private var lastPhase: HolePhase? = null
     private var accuracyMeters: Float? = null
     private var watchConnected = false
+    private var watchEnabled = true
+    private var rateHits = true
+    private var simulating = false
+    private var target: LatLng? = null
+    private var targetHoleRef: Int? = null
 
     private var imageryFor: Pair<Long, Int>? = null
     private var imagery: com.justneel.golfrangefinder.holemap.HoleImagery? = null
     private var locationJob: Job? = null
-    private var simulatedFraction = 0f
 
     init {
         viewModelScope.launch {
@@ -77,6 +89,12 @@ class RoundViewModel @Inject constructor(
             publish()
             session.state.onEach { publish() }.launchIn(this)
             watchConnection.connected().onEach { watchConnected = it; publish() }.launchIn(this)
+            appSettings.settings.onEach {
+                watchEnabled = it.watchEnabled
+                rateHits = it.rateHits
+                simulating = BuildConfig.DEBUG && it.simulateLocation
+                publish()
+            }.launchIn(this)
         }
         startLocationUpdates()
     }
@@ -97,27 +115,38 @@ class RoundViewModel @Inject constructor(
 
     // --- Debug simulation ---
 
-    /** Puts the virtual player [fraction] of the way along the hole being played, on this phone and on the watch. */
-    fun onSimulateAt(fraction: Float) {
-        val hole = session.state.value.round?.currentHole ?: return
-        simulatedFraction = fraction.coerceIn(0f, 1f)
-        moveSimulatedPlayer(Geo.pointAlong(hole.line, simulatedFraction.toDouble()))
-    }
-
-    /** Makes the watch's virtual player swing. */
-    fun onSimulateSwing() {
-        viewModelScope.launch { watchDebugLink.sendSwing() }
-    }
-
-    /** Goes back to the phone's GPS. The watch keeps its last simulated position. */
-    fun onSimulationStopped() {
-        simulator.stop()
-        publish()
+    /** Moves the virtual player [meters] in [direction] on the screen. Call it repeatedly while the arrow is held. */
+    fun onSimulateStep(direction: SimulationDirection, meters: Double = SimulationSpeed.START_METERS) {
+        val round = session.state.value.round ?: return
+        val from = simulator.position.value ?: round.position ?: return
+        val up = Geo.bearingDegrees(from, upTarget(round, from))
+        val bearing = when (direction) {
+            SimulationDirection.Up -> up
+            SimulationDirection.Right -> up + 90.0
+            SimulationDirection.Down -> up + 180.0
+            SimulationDirection.Left -> up - 90.0
+        }
+        moveSimulatedPlayer(Geo.destination(from, bearing, meters))
     }
 
     private fun moveSimulatedPlayer(position: LatLng) {
         simulator.moveTo(position)
         viewModelScope.launch { watchDebugLink.sendPosition(position) }
+        publish()
+    }
+
+    /** The point that is straight up on the map: the next tee while walking to it, otherwise the target on the hole. */
+    private fun upTarget(round: RoundState, from: LatLng): LatLng {
+        val next = round.nextHole
+        return if (round.phase == HolePhase.HoleComplete && next != null) WalkLayout.teePoint(next, from) else HoleLayout.aimPoint(round.currentHole, from)
+    }
+
+    // --- Measuring on the map ---
+
+    /** Puts the measuring target at [position], on the hole on the map, or takes it away when [position] is null. */
+    fun onTargetChanged(position: LatLng?) {
+        target = position
+        targetHoleRef = uiStateFlow.value.holeRef
         publish()
     }
 
@@ -149,7 +178,13 @@ class RoundViewModel @Inject constructor(
         session.addManualShot()
     }
 
+    /** Moves on to rating the hit, or, when rating is off in Settings, confirms the shot as a good hit. */
     fun onClubSelected(clubId: String) {
+        if (!rateHits) {
+            session.confirmShot(clubId, ShotRating.Good)
+            resetConfirmation()
+            return
+        }
         selectedClubId = clubId
         confirmStep = ConfirmStep.Rating
         publish()
@@ -200,7 +235,26 @@ class RoundViewModel @Inject constructor(
         publish()
     }
 
-    fun onSaveHole() = session.finishHole(uiStateFlow.value.putts)
+    /** Hides the panel that saves the hole, so the player can look at the map. */
+    fun onGreenPanelHidden() {
+        greenPanelHidden = true
+        publish()
+    }
+
+    /** Brings the panel that saves the hole back. */
+    fun onGreenPanelShown() {
+        greenPanelHidden = false
+        publish()
+    }
+
+    /** Changes the shots to the green on the stepper, for a shot the watch missed or recorded by mistake. It can't go below zero. */
+    fun onShotsChanged(delta: Int) {
+        val recorded = uiStateFlow.value.shotsOnHole
+        strokeAdjustment = (strokeAdjustment + delta).coerceIn(-recorded, MAX_SHOT_ADJUSTMENT)
+        publish()
+    }
+
+    fun onSaveHole() = session.finishHole(uiStateFlow.value.putts, strokeAdjustment)
 
     fun onStartNextHole() = session.startNextHole()
 
@@ -219,24 +273,31 @@ class RoundViewModel @Inject constructor(
             return
         }
         val playing = round.currentHole
+        // A new round starts with the virtual player on the tee. Moving publishes again, so the round is marked as placed first.
+        if (simulating && simulator.placedForRound != round.roundId) {
+            simulator.placedForRound = round.roundId
+            moveSimulatedPlayer(playing.tee)
+        }
         // A new hole starts with a clean slate: the map follows the player, and nothing is half-confirmed.
         if (lastPlayedHoleRef != playing.ref) {
-            val newRound = lastPlayedHoleRef == null
             lastPlayedHoleRef = playing.ref
-            // A virtual player moves to the new tee with the round. Moving publishes again, so this runs after the ref is set.
-            if (!newRound && simulator.position.value != null) {
-                simulatedFraction = 0f
-                moveSimulatedPlayer(playing.tee)
-            }
             viewedHoleRef = null
             putts = null
+            strokeAdjustment = 0
             confirmStep = ConfirmStep.Club
             selectedClubId = null
             confirmDismissed = false
         }
+        // The panel is shown again each time the player gets to the green.
+        if (round.phase != lastPhase) {
+            lastPhase = round.phase
+            greenPanelHidden = false
+        }
         val viewed = round.holes.firstOrNull { it.ref == viewedHoleRef } ?: playing
         val viewedIndex = round.holes.indexOfFirst { it.ref == viewed.ref }
-        loadImagery(round.course.osmId, viewed.ref)
+        // While walking to the next tee, the map shows the next hole.
+        val walkingTo = round.nextHole.takeIf { viewed.ref == playing.ref && round.phase == HolePhase.HoleComplete }
+        loadImagery(round.course.osmId, (walkingTo ?: viewed).ref)
 
         uiStateFlow.value = uiStateFlow.value.copy(
             loading = false,
@@ -254,12 +315,18 @@ class RoundViewModel @Inject constructor(
             lastShotYards = lastShotYards(round),
             position = round.position,
             accuracyMeters = accuracyMeters,
-            imagery = imagery.takeIf { imageryFor == round.course.osmId to viewed.ref },
+            imagery = imagery.takeIf { imageryFor == round.course.osmId to (walkingTo ?: viewed).ref },
             watchConnected = watchConnected,
+            watchEnabled = watchEnabled,
             putts = putts ?: round.puttSuggestion,
+            strokeAdjustment = strokeAdjustment,
+            greenPanelHidden = greenPanelHidden,
             confirm = buildConfirmState(round),
             nextHoleRef = round.nextHole?.ref,
-            simulation = if (BuildConfig.DEBUG) SimulationState(active = simulator.position.value != null, fraction = simulatedFraction) else null,
+            nextHole = round.nextHole,
+            shots = shotsOnMap(round, viewed.ref),
+            measureTarget = target.takeIf { targetHoleRef == viewed.ref },
+            simulating = simulating,
             finishedRoundId = sessionState.finishedRoundId,
         )
     }
@@ -283,6 +350,12 @@ class RoundViewModel @Inject constructor(
      * How far the last shot went. It's final once the next shot starts. Until then it's the distance from where the
      * player hit to where they stand now, which grows as they walk to the ball.
      */
+    /** The shots taken on [holeRef], where each was hit. */
+    private fun shotsOnMap(round: RoundState, holeRef: Int): List<ShotOnMap> {
+        val shots = if (holeRef == round.currentHole.ref) round.shots else round.completedHoles.firstOrNull { it.holeRef == holeRef }?.shots.orEmpty()
+        return shots.map { ShotOnMap(it.from, bag.find(it.clubId)?.shortName ?: it.clubId) }
+    }
+
     private fun lastShotYards(round: RoundState): Int? {
         val last = round.shots.lastOrNull() ?: return null
         // A shot that went almost nowhere, such as one added by hand where the player stood, has nothing to report.
@@ -310,5 +383,9 @@ class RoundViewModel @Inject constructor(
 
     private companion object {
         const val MAX_PUTTS = 9
+
+        /** How many strokes the shots stepper can add to the ones recorded. */
+        const val MAX_SHOT_ADJUSTMENT = 20
+
     }
 }

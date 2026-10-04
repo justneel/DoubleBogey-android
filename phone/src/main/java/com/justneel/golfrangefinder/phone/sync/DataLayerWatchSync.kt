@@ -5,6 +5,7 @@ import com.justneel.golfrangefinder.datalayer.deleteItems
 import com.justneel.golfrangefinder.datalayer.sendImageryItem
 import com.justneel.golfrangefinder.datalayer.sendJson
 import com.justneel.golfrangefinder.shared.club.ClubBag
+import com.justneel.golfrangefinder.shared.settings.WatchSettings
 import com.justneel.golfrangefinder.shared.model.Course
 import com.justneel.golfrangefinder.shared.model.CourseJson
 import com.justneel.golfrangefinder.shared.round.Device
@@ -30,8 +31,17 @@ class DataLayerWatchSync @Inject constructor(
         sendJson(context, SyncPaths.BAG, Json.encodeToString(ClubBag.serializer(), bag))
     }
 
+    override suspend fun sendSettings(settings: WatchSettings) {
+        sendJson(context, SyncPaths.SETTINGS, settings.toJson())
+    }
+
     override suspend fun sendRoundCopy(copy: RoundSnapshot) {
         sendJson(context, SyncPaths.roundCopy(copy.roundId, Device.Phone), RoundSnapshotJson.encode(copy))
+    }
+
+    override suspend fun deleteCourseData() {
+        deleteItems(context, SyncPaths.COURSES_PREFIX)
+        deleteItems(context, SyncPaths.IMAGERY_PREFIX)
     }
 
     override suspend fun deleteRoundCopies() {

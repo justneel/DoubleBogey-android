@@ -16,19 +16,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.android.tools.screenshot.PreviewTest
-import com.justneel.golfrangefinder.phone.courses.ActiveRound
-import com.justneel.golfrangefinder.phone.courses.CourseListItem
-import com.justneel.golfrangefinder.phone.courses.CoursesUI
-import com.justneel.golfrangefinder.phone.courses.CoursesViewState
 import com.justneel.golfrangefinder.phone.round.ClubOption
 import com.justneel.golfrangefinder.phone.round.ConfirmState
 import com.justneel.golfrangefinder.phone.round.ConfirmStep
 import com.justneel.golfrangefinder.phone.round.ConfirmSheetContent
 import com.justneel.golfrangefinder.phone.round.RoundUI
+import com.justneel.golfrangefinder.phone.round.ShotOnMap
 import com.justneel.golfrangefinder.phone.round.RoundViewState
 import com.justneel.golfrangefinder.phone.round.SheetColor
-import com.justneel.golfrangefinder.phone.round.SimulationPanel
-import com.justneel.golfrangefinder.phone.round.SimulationState
+import com.justneel.golfrangefinder.phone.round.SimulationPad
 import com.justneel.golfrangefinder.shared.club.ClubBag
 import com.justneel.golfrangefinder.shared.geo.Geo
 import com.justneel.golfrangefinder.shared.round.HolePhase
@@ -86,6 +82,11 @@ fun RoundSwingSetAside() = Round(
 fun RoundOnTheGreen() = Round(playing(3, fraction = 0.97, shots = 2).copy(phase = HolePhase.OnGreen, putts = 2))
 
 @PreviewTest
+@Preview(name = "Round, save panel hidden", device = PHONE)
+@Composable
+fun RoundSavePanelHidden() = Round(playing(3, fraction = 0.97, shots = 2).copy(phase = HolePhase.OnGreen, greenPanelHidden = true))
+
+@PreviewTest
 @Preview(name = "Round, hole saved", device = PHONE)
 @Composable
 fun RoundHoleSaved() = Round(playing(3, fraction = 0.97, shots = 2).copy(phase = HolePhase.HoleComplete, nextHoleRef = 4))
@@ -129,26 +130,47 @@ fun ShotSheetRateTheHit() = SheetOverMap {
 }
 
 @PreviewTest
-@Preview(name = "Courses with a round in progress", device = PHONE)
+@Preview(name = "Round, simulation arrows", device = PHONE)
 @Composable
-fun CoursesWithARoundInProgress() {
-    val courses = listOf(CourseListItem(1L, "Buchanan Fields Golf Course", holeCount = 9, holesWithGreen = 9, isPlayable = true))
-    PhonePreview {
-        CoursesUI(unused(), onCourseClick = {}, onFindNearby = {}).Content(
-            CoursesViewState(courses = Success(courses), activeRound = ActiveRound("Buchanan Fields Golf Course", 3)),
+fun RoundSimulationArrows() = PhonePreview {
+    Box(Modifier.fillMaxSize()) {
+        RoundUI(unused(), onLeave = {}, onFinished = {}).Content(playing(3, fraction = 0.4).copy(simulating = true))
+        SimulationPad(
+            onStep = { _, _ -> }, onInteract = {},
+            Modifier.align(Alignment.CenterEnd).padding(end = 14.dp),
         )
     }
 }
 
 @PreviewTest
-@Preview(name = "Round, simulating location", device = PHONE)
+@Preview(name = "Round, measuring and shots taken", device = PHONE)
 @Composable
-fun RoundSimulatingLocation() = PhonePreview {
-    Box(Modifier.fillMaxSize()) {
-        RoundUI(unused(), onLeave = {}, onFinished = {}).Content(playing(3, fraction = 0.4))
-        SimulationPanel(
-            SimulationState(active = true, fraction = 0.4f), onMove = {}, onSwing = {}, onUseGps = {}, onClose = {},
-            Modifier.align(Alignment.BottomCenter).padding(start = 14.dp, end = 14.dp, bottom = 120.dp),
-        )
-    }
+fun RoundMeasuringAndShots() {
+    val hole = Fixtures.course.holes.first { it.ref == 1 }
+    val length = Geo.polylineLengthMeters(hole.line)
+    Round(
+        playing(1, fraction = 0.55, shots = 2).copy(
+            shots = listOf(ShotOnMap(hole.pointAlong(0.0), "Dr"), ShotOnMap(hole.pointAlong(length * 0.3), "5i")),
+            measureTarget = hole.pointAlong(length * 0.8),
+        ),
+    )
+}
+
+@PreviewTest
+@Preview(name = "Round, debug button", device = PHONE)
+@Composable
+fun RoundDebugButton() = Round(playing(1).copy(simulating = true))
+
+@PreviewTest
+@Preview(name = "Round, walking to the next tee", device = PHONE)
+@Composable
+fun RoundWalkingToTheNextTee() {
+    val next = Fixtures.course.holes.first { it.ref == 4 }
+    Round(
+        playing(3, fraction = 1.0).copy(
+            phase = HolePhase.HoleComplete, shotsOnHole = 3, nextHole = next,
+            imagery = sampleImagery(4),
+            position = Geo.destination(next.tee, 200.0, 70.0),
+        ),
+    )
 }

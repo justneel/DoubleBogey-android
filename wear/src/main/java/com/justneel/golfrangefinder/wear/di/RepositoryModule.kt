@@ -1,6 +1,8 @@
 package com.justneel.golfrangefinder.wear.di
 
 import com.justneel.golfrangefinder.wear.data.bag.ClubBagRepository
+import com.justneel.golfrangefinder.wear.data.settings.DataStoreWatchSettingsRepository
+import com.justneel.golfrangefinder.wear.data.settings.WatchSettingsRepository
 import com.justneel.golfrangefinder.wear.data.bag.DataStoreClubBagRepository
 import com.justneel.golfrangefinder.wear.data.course.LocalCourseRepository
 import com.justneel.golfrangefinder.wear.data.course.CourseRepository
@@ -37,4 +39,7 @@ internal interface RepositoryModule {
 
     @Binds
     fun inProgressRoundStore(impl: FileInProgressRoundStore): InProgressRoundStore
+
+    @Binds
+    fun watchSettingsRepository(impl: DataStoreWatchSettingsRepository): WatchSettingsRepository
 }

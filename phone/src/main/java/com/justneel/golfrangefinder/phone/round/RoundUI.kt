@@ -2,8 +2,11 @@ package com.justneel.golfrangefinder.phone.round
 
 import android.Manifest
 import android.content.pm.PackageManager
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,10 +20,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
@@ -29,6 +29,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -45,11 +46,19 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.justneel.golfrangefinder.holemap.GolfColors
 import com.justneel.golfrangefinder.holemap.HoleMap
+import com.justneel.golfrangefinder.holemap.MapMeasure
+import com.justneel.golfrangefinder.holemap.ShotMarker
+import com.justneel.golfrangefinder.holemap.WalkMap
 import com.justneel.golfrangefinder.phone.R
-import com.justneel.golfrangefinder.phone.ui.LightStatusBarIcons
 import com.justneel.golfrangefinder.shared.round.HolePhase
 import com.justneel.golfrangefinder.shared.scene.HoleLayout
+import com.justneel.golfrangefinder.shared.geo.Geo
+import com.justneel.golfrangefinder.shared.scene.MapView
 import com.justneel.golfrangefinder.shared.scene.SceneFrame
+import com.justneel.golfrangefinder.shared.scene.WalkLayout
+import kotlinx.coroutines.delay
+import kotlin.math.hypot
+import kotlin.math.roundToInt
 
 /**
  * The screen for a round in progress: the hole map, with the controls for the shots and putts over it. The map is
@@ -66,7 +75,6 @@ class RoundUI(
     fun Content() {
         val state by viewModel.uiState.collectAsStateWithLifecycle()
         LocationPermission(onGranted = viewModel::startLocationUpdates)
-        LightStatusBarIcons()
         LaunchedEffect(state.finishedRoundId) {
             state.finishedRoundId?.let {
                 onFinished(it)
@@ -98,9 +106,31 @@ class RoundUI(
     @Composable
     private fun HoleScreen(state: RoundViewState) {
         val hole = state.hole ?: return
-        var menuOpen by remember { mutableStateOf(false) }
-        var confirmEnd by remember { mutableStateOf(false) }
-        var simulationOpen by remember { mutableStateOf(false) }
+        // How far the player has zoomed and moved the map. Another hole starts from the full view.
+        var mapView by remember { mutableStateOf(MapView()) }
+        // A measurement stays for a few seconds, then fades out and goes.
+        val measureFade = remember { Animatable(1f) }
+        LaunchedEffect(state.measureTarget) {
+            measureFade.snapTo(1f)
+            if (state.measureTarget != null) {
+                delay(MEASURE_VISIBLE_MS)
+                measureFade.animateTo(0f, tween(MEASURE_FADE_MS))
+                viewModel.onTargetChanged(null)
+            }
+        }
+        LaunchedEffect(state.holeRef, state.walkingToNextTee) { mapView = MapView() }
+        // The simulation arrows (debug builds) show for a few seconds after the last touch.
+        var padVisible by remember { mutableStateOf(false) }
+        var padTouches by remember { mutableIntStateOf(0) }
+        LaunchedEffect(padVisible, padTouches) {
+            if (padVisible) {
+                delay(PAD_HIDE_DELAY_MS)
+                padVisible = false
+            }
+        }
+
+        // A back swipe from the panel that saves the hole hides it, instead of leaving the round.
+        BackHandler(enabled = state.phase == HolePhase.OnGreen && !state.greenPanelHidden && state.isCurrentHole, onBack = viewModel::onGreenPanelHidden)
 
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
@@ -121,10 +151,43 @@ class RoundUI(
             }
             // Looking at another hole, or before the first GPS fix, the map starts at the tee.
             val player = state.position.takeIf { state.isCurrentHole } ?: hole.tee
-            val scene = remember(hole, player, frame, state.accuracyMeters) {
-                HoleLayout.build(hole, player, frame = frame, accuracyMeters = state.accuracyMeters?.toDouble())
+            // The map makes room for the shots already taken, which are behind the player.
+            val scene = remember(hole, player, frame, state.accuracyMeters, state.shots) {
+                HoleLayout.build(hole, player, frame = frame, accuracyMeters = state.accuracyMeters?.toDouble(), alsoShow = state.shots.map { it.position })
             }
-            HoleMap(scene, state.imagery, Modifier.fillMaxSize())
+            val next = state.nextHole
+            if (state.walkingToNextTee && next != null) {
+                // The hole is saved, so the map shows the way to the next tee.
+                val walk = remember(next, player, frame, state.accuracyMeters) {
+                    WalkLayout.build(next, player, state.accuracyMeters?.toDouble(), frame = frame)
+                }
+                WalkMap(walk, state.imagery, Modifier.fillMaxSize())
+            } else {
+                val placement = scene.placement
+                val aimSpot = hole.pin ?: hole.green?.let(Geo::centroid) ?: hole.line.last()
+                val measure = state.measureTarget?.let { spot ->
+                    MapMeasure(
+                        target = placement.toScreen(spot),
+                        aim = placement.toScreen(aimSpot),
+                        yardsFromPlayer = Geo.distanceYards(player, spot).roundToInt(),
+                        yardsToAim = Geo.distanceYards(spot, aimSpot).roundToInt(),
+                    )
+                }
+                val shotMarkers = state.shots.map { ShotMarker(placement.toScreen(it.position), it.club) }
+                HoleMap(
+                    scene, state.imagery, Modifier.fillMaxSize(),
+                    view = mapView, onViewChange = { mapView = it },
+                    // Tapping the target again takes it away. Tapping anywhere else moves it there.
+                    onTap = { point ->
+                        val current = measure?.target
+                        val onTarget = current != null && hypot(point.x - current.x, point.y - current.y) <= TARGET_TAP_UNITS / mapView.zoom
+                        viewModel.onTargetChanged(if (onTarget) null else placement.toLatLng(point))
+                    },
+                    measure = measure, measureAlpha = measureFade.value, shots = shotMarkers,
+                    // On another hole the map starts at the tee, so the trail stops at the last shot.
+                    trailToPlayer = state.isCurrentHole,
+                )
+            }
 
             // Dim the top and bottom so the controls stay readable over bright imagery.
             Box(Modifier.fillMaxWidth().height(statusBar + 150.dp).background(Brush.verticalGradient(listOf(Color(0xD1050A06), Color.Transparent))))
@@ -136,25 +199,34 @@ class RoundUI(
             // Top: the hole, the watch and GPS, and the last shot.
             Column(Modifier.padding(top = statusBar + 8.dp, start = 14.dp, end = 14.dp)) {
                 androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    HoleChip(state.holeRef, state.par, state.lengthYards)
+                    if (state.walkingToNextTee && next != null) {
+                        HoleChip(next.ref, next.effectivePar, next.lengthYards.roundToInt())
+                    } else {
+                        HoleChip(state.holeRef, state.par, state.lengthYards)
+                    }
                     Column(horizontalAlignment = Alignment.End) {
-                        StatusChip(state.watchConnected, state.accuracyMeters.takeIf { state.position != null })
+                        if (state.watchEnabled) StatusChip(state.watchConnected)
                         ScorecardButton(onOpenScorecard, Modifier.padding(top = 10.dp))
-                        Box(Modifier.padding(top = 10.dp)) {
-                            MoreButton(onClick = { menuOpen = true })
-                            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                                if (state.simulation != null) {
-                                    DropdownMenuItem(text = { Text(stringResource(R.string.simulate_location)) }, onClick = { menuOpen = false; simulationOpen = true })
-                                }
-                                DropdownMenuItem(text = { Text(stringResource(R.string.end_round)) }, onClick = { menuOpen = false; confirmEnd = true })
-                            }
+                        if (state.simulating) {
+                            SimulateButton(
+                                onClick = { padVisible = true; padTouches++ },
+                                modifier = Modifier.padding(top = 10.dp),
+                            )
                         }
                     }
                 }
-                state.lastShotYards?.takeIf { state.isCurrentHole }?.let { InfoChip(stringResource(R.string.last_shot_yards, it), Modifier.padding(top = 8.dp)) }
+                state.lastShotYards?.takeIf { state.isCurrentHole && !state.walkingToNextTee }?.let { InfoChip(stringResource(R.string.last_shot_yards, it), Modifier.padding(top = 8.dp)) }
                 state.confirm?.takeIf { it.dismissed }?.let {
                     InfoChip(stringResource(R.string.confirm_shot), Modifier.padding(top = 8.dp), onClick = viewModel::onConfirmReopened)
                 }
+            }
+
+            if (padVisible) {
+                SimulationPad(
+                    onStep = viewModel::onSimulateStep,
+                    onInteract = { padTouches++ },
+                    modifier = Modifier.align(Alignment.CenterEnd).padding(end = 14.dp),
+                )
             }
 
             // Bottom: what you can do next depends on where you are in the hole.
@@ -162,21 +234,17 @@ class RoundUI(
                 Modifier.align(Alignment.BottomCenter).padding(start = 14.dp, end = 14.dp, bottom = navigationBar + 14.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                if (simulationOpen && state.simulation != null) {
-                    SimulationPanel(
-                        state.simulation,
-                        onMove = viewModel::onSimulateAt,
-                        onSwing = viewModel::onSimulateSwing,
-                        onUseGps = viewModel::onSimulationStopped,
-                        onClose = { simulationOpen = false },
-                    )
-                }
                 when {
                     !state.isCurrentHole -> {
                         InfoChip(stringResource(R.string.back_to_hole, state.currentHoleRef), onClick = viewModel::onBackToCurrentHole)
                         HoleBar(state, viewModel::onPreviousHole, viewModel::onNextHole)
                     }
-                    state.phase == HolePhase.OnGreen -> PuttsPanel(state, viewModel::onPuttsChanged, viewModel::onSaveHole)
+                    state.phase == HolePhase.OnGreen && !state.greenPanelHidden ->
+                        PuttsPanel(state, viewModel::onShotsChanged, viewModel::onPuttsChanged, viewModel::onSaveHole)
+                    state.phase == HolePhase.OnGreen -> {
+                        SaveScoreButton(viewModel::onGreenPanelShown)
+                        HoleBar(state, viewModel::onPreviousHole, viewModel::onNextHole)
+                    }
                     state.phase == HolePhase.HoleComplete -> {
                         HoleSavedPanel(state, viewModel::onStartNextHole)
                         HoleBar(state, viewModel::onPreviousHole, viewModel::onNextHole)
@@ -199,22 +267,19 @@ class RoundUI(
                 ConfirmSheetContent(confirm, viewModel::onClubSelected, viewModel::onShotRated, viewModel::onNotAShot)
             }
         }
-
-        if (confirmEnd) {
-            AlertDialog(
-                onDismissRequest = { confirmEnd = false },
-                title = { Text(stringResource(R.string.end_round_question)) },
-                text = { Text(stringResource(R.string.end_round_message)) },
-                confirmButton = { TextButton(onClick = { confirmEnd = false; viewModel.onEndRound() }) { Text(stringResource(R.string.end_round)) } },
-                dismissButton = { TextButton(onClick = { confirmEnd = false }) { Text(stringResource(R.string.cancel)) } },
-            )
-        }
     }
 
     private companion object {
         /** The map is laid out in a scene this many units wide, like the watch's. Labels and the GPS circle are sized to it. */
         const val SCENE_WIDTH = 200.0
         const val SIDE_MARGIN_UNITS = 22.0
+
+        /** How long a tapped measurement stays before it fades out, and how long the fade takes. */
+        const val MEASURE_VISIBLE_MS = 8_000L
+        const val MEASURE_FADE_MS = 600
+
+        /** A tap this close to the measuring target, in scene units at full zoom, is a tap on the target. */
+        const val TARGET_TAP_UNITS = 10.0
 
         /** Room for the chips under the status bar, and for the buttons and hole bar above the bottom edge. */
         const val TOP_CONTROLS_DP = 130f
