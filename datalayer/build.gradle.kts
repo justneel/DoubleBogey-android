@@ -25,4 +25,7 @@ dependencies {
     // DataItem is part of this module's public functions, so apps get it from here.
     api(libs.play.services.wearable)
     implementation(libs.kotlinx.coroutines.play.services)
+
+    testImplementation(libs.junit)
+    testImplementation(libs.truth)
 }
