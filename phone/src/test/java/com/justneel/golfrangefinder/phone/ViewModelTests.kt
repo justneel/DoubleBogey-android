@@ -26,6 +26,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -80,6 +81,53 @@ class ViewModelTests {
         val search = viewModel.uiState.value.search
         assertThat(search).isInstanceOf(Fail::class.java)
         assertThat((search as Fail).error).isInstanceOf(LocationUnavailableException::class.java)
+    }
+
+    @Test
+    fun typingThreeLettersSearchesByNameAfterAShortPause() = runTest(dispatcher) {
+        val repo = mockk<CourseRepository>()
+        val buchanan = CourseSummaryDto(5L, "Buchanan Fields", here, holeCount = 9, hasScorecard = true)
+        coEvery { repo.search("buc") } returns listOf(buchanan)
+        val viewModel = NearbyViewModel(repo, mockk<CurrentLocationProvider>())
+
+        viewModel.onQueryChanged("bu")
+        advanceTimeBy(1_000)
+        io.mockk.coVerify(exactly = 0) { repo.search(any()) }
+
+        viewModel.onQueryChanged("buc")
+        io.mockk.coVerify(exactly = 0) { repo.search(any()) }
+        advanceTimeBy(400)
+
+        assertThat(viewModel.uiState.value.search()).containsExactly(buchanan)
+    }
+
+    @Test
+    fun keepingOnTypingOnlySearchesForTheLastText() = runTest(dispatcher) {
+        val repo = mockk<CourseRepository>()
+        coEvery { repo.search(any()) } returns emptyList()
+        val viewModel = NearbyViewModel(repo, mockk<CurrentLocationProvider>())
+
+        viewModel.onQueryChanged("buc")
+        advanceTimeBy(100)
+        viewModel.onQueryChanged("buch")
+        advanceTimeBy(1_000)
+
+        io.mockk.coVerify(exactly = 1) { repo.search(any()) }
+        io.mockk.coVerify { repo.search("buch") }
+    }
+
+    @Test
+    fun clearingTheSearchBoxGoesBackToCoursesNearby() = runTest(dispatcher) {
+        val repo = mockk<CourseRepository>()
+        val nearby = CourseSummaryDto(5L, "Close By", here, holeCount = 9, hasScorecard = false)
+        coEvery { repo.findNearby(here) } returns listOf(nearby)
+        val locationProvider = mockk<CurrentLocationProvider>()
+        coEvery { locationProvider.currentPosition() } returns here
+        val viewModel = NearbyViewModel(repo, locationProvider)
+
+        viewModel.onQueryChanged("")
+
+        assertThat(viewModel.uiState.value.search()).containsExactly(nearby)
     }
 
     @Test

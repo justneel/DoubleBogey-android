@@ -11,6 +11,9 @@ import com.justneel.golfrangefinder.phone.data.course.CourseRepository
 import com.justneel.golfrangefinder.phone.data.location.CurrentLocationProvider
 import com.justneel.golfrangefinder.shared.api.CourseSummaryDto
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -42,26 +45,60 @@ class NearbyViewModel @Inject constructor(
     private val uiStateFlow = MutableStateFlow(NearbyViewState())
     val uiState: StateFlow<NearbyViewState> = uiStateFlow.asStateFlow()
 
-    fun onQueryChanged(text: String) = uiStateFlow.update { it.copy(query = text) }
+    /** The search in progress. Starting another one cancels it, so an old answer never replaces a newer one. */
+    private var searchJob: Job? = null
+
+    /**
+     * Keeps the search box. Once there are [MIN_LETTERS] letters, it searches by name after a short pause, so the
+     * player doesn't have to press the search button. Clearing the box goes back to courses near the phone.
+     */
+    fun onQueryChanged(text: String) {
+        uiStateFlow.update { it.copy(query = text) }
+        val trimmed = text.trim()
+        when {
+            trimmed.isEmpty() -> search()
+            trimmed.length >= MIN_LETTERS -> {
+                searchJob?.cancel()
+                searchJob = viewModelScope.launch {
+                    delay(TYPING_PAUSE_MS)
+                    runNameSearch(trimmed)
+                }
+            }
+        }
+    }
 
     /** Searches the server by name. An empty search goes back to courses near the phone. */
     fun searchByName() {
         val text = uiStateFlow.value.query.trim()
         if (text.isEmpty()) return search()
+        searchJob?.cancel()
+        searchJob = viewModelScope.launch { runNameSearch(text) }
+    }
+
+    private suspend fun runNameSearch(text: String) {
         uiStateFlow.update { it.copy(search = Loading(it.search())) }
-        viewModelScope.launch {
-            val result = runCatching { courseRepository.search(text) }
-            uiStateFlow.update {
-                it.copy(search = result.fold({ list -> Success(list) }, { error -> Fail(error, it.search()) }))
-            }
+        val result = catching { courseRepository.search(text) }
+        uiStateFlow.update {
+            it.copy(search = result.fold({ list -> Success(list) }, { error -> Fail(error, it.search()) }))
         }
     }
 
+    /** Like [runCatching], but a cancelled search stays cancelled instead of showing up as a failure. */
+    private suspend fun <T> catching(block: suspend () -> T): Result<T> =
+        try {
+            Result.success(block())
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+
     /** Searches around the phone's position. Call again after the user grants location permission. */
     fun search() {
+        searchJob?.cancel()
         uiStateFlow.update { it.copy(search = Loading(it.search())) }
-        viewModelScope.launch {
-            val result = runCatching {
+        searchJob = viewModelScope.launch {
+            val result = catching {
                 val position = locationProvider.currentPosition() ?: throw LocationUnavailableException()
                 courseRepository.findNearby(position)
             }
@@ -92,5 +129,13 @@ class NearbyViewModel @Inject constructor(
                 )
             }
         }
+    }
+
+    private companion object {
+        /** Fewer letters match too many courses to be worth a request. */
+        const val MIN_LETTERS = 3
+
+        /** How long the player has to stop typing before the search starts. */
+        const val TYPING_PAUSE_MS = 300L
     }
 }
