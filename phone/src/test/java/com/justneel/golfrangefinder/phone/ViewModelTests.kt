@@ -101,6 +101,35 @@ class ViewModelTests {
     }
 
     @Test
+    fun nearbyDownloadOfACourseWithNoMapDataSaysSoWithoutAskingTheServer() = runTest(dispatcher) {
+        val repo = mockk<CourseRepository>()
+        val unmapped = CourseSummaryDto(7L, "Half Moon Bay Ocean", here, holeCount = 0, hasScorecard = true, mapped = false)
+        val viewModel = NearbyViewModel(repo, mockk<CurrentLocationProvider>())
+
+        viewModel.download(unmapped)
+
+        assertThat(viewModel.uiState.value.courseNotMapped).isTrue()
+        assertThat(viewModel.uiState.value.downloading).isEmpty()
+        assertThat(viewModel.uiState.value.downloaded).isEmpty()
+        io.mockk.coVerify(exactly = 0) { repo.download(any()) }
+    }
+
+    @Test
+    fun nearbyDownloadReportsACourseTheServerSaysHasNoData() = runTest(dispatcher) {
+        val repo = mockk<CourseRepository>()
+        val summary = CourseSummaryDto(7L, "Out of date", here, holeCount = 9, hasScorecard = false)
+        coEvery { repo.download(7L) } throws com.justneel.golfrangefinder.shared.api.ApiException(
+            404, "We don't have this course's data yet.", com.justneel.golfrangefinder.shared.api.ERROR_COURSE_NOT_MAPPED,
+        )
+        val viewModel = NearbyViewModel(repo, mockk<CurrentLocationProvider>())
+
+        viewModel.download(summary)
+
+        assertThat(viewModel.uiState.value.courseNotMapped).isTrue()
+        assertThat(viewModel.uiState.value.downloadError).isNull()
+    }
+
+    @Test
     fun nearbyDownloadShowsAnErrorWhenEveryServerFails() = runTest(dispatcher) {
         val repo = mockk<CourseRepository>()
         coEvery { repo.download(5L) } throws RuntimeException("All Overpass endpoints failed")

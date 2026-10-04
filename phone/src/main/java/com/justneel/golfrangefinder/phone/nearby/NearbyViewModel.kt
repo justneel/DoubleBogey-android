@@ -27,6 +27,8 @@ data class NearbyViewState(
     val downloading: Set<Long> = emptySet(),
     val downloaded: Set<Long> = emptySet(),
     val downloadError: String? = null,
+    /** The player tried to download a course the server has no map data for yet. */
+    val courseNotMapped: Boolean = false,
     /** What the player typed in the search box. */
     val query: String = "",
 )
@@ -70,14 +72,23 @@ class NearbyViewModel @Inject constructor(
     }
 
     fun download(course: CourseSummaryDto) {
-        uiStateFlow.update { it.copy(downloading = it.downloading + course.id, downloadError = null) }
+        if (!course.mapped) {
+            // Nothing to download. Say so instead of asking the server.
+            uiStateFlow.update { it.copy(courseNotMapped = true, downloadError = null) }
+            return
+        }
+        uiStateFlow.update { it.copy(downloading = it.downloading + course.id, downloadError = null, courseNotMapped = false) }
         viewModelScope.launch {
             val result = runCatching { courseRepository.download(course.id) }
+            val error = result.exceptionOrNull()
             uiStateFlow.update {
                 it.copy(
                     downloading = it.downloading - course.id,
                     downloaded = if (result.isSuccess) it.downloaded + course.id else it.downloaded,
-                    downloadError = result.exceptionOrNull()?.let { e -> e.message ?: "Download failed" },
+                    // The server can still say a course has no data, if the list was out of date.
+                    courseNotMapped = (error as? com.justneel.golfrangefinder.shared.api.ApiException)?.isCourseNotMapped == true,
+                    downloadError = error?.takeUnless { e -> (e as? com.justneel.golfrangefinder.shared.api.ApiException)?.isCourseNotMapped == true }
+                        ?.let { e -> e.message ?: "Download failed" },
                 )
             }
         }

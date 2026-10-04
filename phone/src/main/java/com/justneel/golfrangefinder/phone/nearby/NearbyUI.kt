@@ -100,6 +100,9 @@ class NearbyUI(
                     } else {
                         Column {
                             state.downloadError?.let { Text(it, Modifier.padding(16.dp), color = MaterialTheme.colorScheme.error) }
+                            if (state.courseNotMapped) {
+                                Text(stringResource(R.string.course_not_mapped_error), Modifier.padding(16.dp), color = MaterialTheme.colorScheme.error)
+                            }
                             LazyColumn {
                                 items(search(), key = { it.id }) { course ->
                                     CourseRow(course, state, onDownload)
@@ -134,7 +137,11 @@ class NearbyUI(
             headlineContent = { Text(course.name ?: stringResource(R.string.unnamed_course)) },
             supportingContent = {
                 Text(
-                    stringResource(if (course.hasScorecard) R.string.holes_with_scorecard else R.string.holes_only, course.holeCount),
+                    when {
+                        !course.mapped -> stringResource(R.string.not_mapped_yet)
+                        course.hasScorecard -> stringResource(R.string.holes_with_scorecard, course.holeCount)
+                        else -> stringResource(R.string.holes_only, course.holeCount)
+                    },
                 )
             },
             trailingContent = {
