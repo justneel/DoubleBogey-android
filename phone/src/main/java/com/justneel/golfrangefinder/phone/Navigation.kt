@@ -22,4 +22,7 @@ data class CourseDetailRoute(val courseId: Long)
 data class RoundDetailRoute(val roundId: String)
 
 @Serializable
+object RoundRoute
+
+@Serializable
 object SettingsRoute

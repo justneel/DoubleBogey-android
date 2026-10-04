@@ -97,8 +97,9 @@ fun HoleMap(scene: HoleScene, imagery: HoleImagery? = null, modifier: Modifier =
             val top = outline.minBy { it.y }.px()
             val bottom = outline.maxBy { it.y }.px()
             val x = outline.map { it.px().x }.average().toFloat()
-            place("$near", color, Offset(x, bottom.y), below = true)
-            if (showFar && far != near) place("$far", color, Offset(x, top.y), below = false)
+            // Standing on or past the front edge, the near distance is zero or negative. It says nothing, so it's skipped.
+            if (near > 0) place("$near", color, Offset(x, bottom.y), below = true)
+            if (showFar && far != near && far > 0) place("$far", color, Offset(x, top.y), below = false)
         }
 
         scene.green?.let { green ->

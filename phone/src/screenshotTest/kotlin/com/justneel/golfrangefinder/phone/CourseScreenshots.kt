@@ -47,28 +47,6 @@ fun CourseDetail() {
 }
 
 @PreviewTest
-@Preview(name = "Course detail, round started", device = PHONE)
-@Composable
-fun CourseDetailRoundStarted() {
-    PhonePreview {
-        CourseDetailUI(unused(), onBack = {}).Content(
-            CourseDetailViewState(detail = Success(Fixtures.courseDetail), startingHole = 4, startRound = Success(Unit)),
-        )
-    }
-}
-
-@PreviewTest
-@Preview(name = "Course detail, watch not connected", device = PHONE)
-@Composable
-fun CourseDetailWatchNotConnected() {
-    PhonePreview {
-        CourseDetailUI(unused(), onBack = {}).Content(
-            CourseDetailViewState(detail = Success(Fixtures.courseDetail), startRound = Success(Unit), watchUnreachable = true),
-        )
-    }
-}
-
-@PreviewTest
 @Preview(name = "Course detail, round already in progress", device = PHONE)
 @Composable
 fun CourseDetailRoundInProgress() {

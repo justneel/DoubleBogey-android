@@ -8,6 +8,7 @@ import com.justneel.golfrangefinder.phone.Loading
 import com.justneel.golfrangefinder.phone.Success
 import com.justneel.golfrangefinder.phone.Uninitialized
 import com.justneel.golfrangefinder.phone.data.course.CourseRepository
+import com.justneel.golfrangefinder.phone.round.session.RoundSession
 import com.justneel.golfrangefinder.shared.model.Course
 import com.justneel.golfrangefinder.shared.model.CourseCoverage
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -26,8 +27,12 @@ data class CourseListItem(
     val isPlayable: Boolean,
 )
 
+/** The round under way, for the way back into it. */
+data class ActiveRound(val courseName: String?, val holeRef: Int)
+
 data class CoursesViewState(
     val courses: Async<List<CourseListItem>> = Uninitialized,
+    val activeRound: ActiveRound? = null,
 ) {
     val isLoading: Boolean get() = courses is Uninitialized || courses is Loading
 }
@@ -35,6 +40,7 @@ data class CoursesViewState(
 @HiltViewModel
 class CoursesViewModel @Inject constructor(
     private val courseRepository: CourseRepository,
+    private val roundSession: RoundSession,
 ) : ViewModel() {
 
     private val uiStateFlow = MutableStateFlow(CoursesViewState())
@@ -42,6 +48,14 @@ class CoursesViewModel @Inject constructor(
 
     init {
         refresh()
+        viewModelScope.launch {
+            // A round saved on the phone is picked up after the app was closed.
+            roundSession.resume()
+            roundSession.state.collect { session ->
+                val round = session.round
+                uiStateFlow.update { it.copy(activeRound = round?.let { r -> ActiveRound(r.course.name, r.currentHole.ref) }) }
+            }
+        }
     }
 
     fun refresh() {

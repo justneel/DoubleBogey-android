@@ -53,7 +53,7 @@ class ViewModelTests {
         val repo = mockk<CourseRepository>()
         coEvery { repo.savedCourses() } returns listOf(course)
 
-        val state = CoursesViewModel(repo).uiState.value
+        val state = CoursesViewModel(repo, roundSession()).uiState.value
 
         assertThat(state.courses).isInstanceOf(Success::class.java)
         val item = state.courses()!!.single()
@@ -66,7 +66,7 @@ class ViewModelTests {
         val repo = mockk<CourseRepository>()
         coEvery { repo.savedCourses() } throws IllegalStateException("disk error")
 
-        assertThat(CoursesViewModel(repo).uiState.value.courses).isInstanceOf(Fail::class.java)
+        assertThat(CoursesViewModel(repo, roundSession()).uiState.value.courses).isInstanceOf(Fail::class.java)
     }
 
     @Test
@@ -168,7 +168,6 @@ class ViewModelTests {
 
         coVerify { session.start(5L, 2) }
         assertThat(viewModel.uiState.value.startRound).isInstanceOf(Success::class.java)
-        assertThat(viewModel.uiState.value.watchUnreachable).isFalse()
     }
 
     @Test
@@ -196,13 +195,25 @@ class ViewModelTests {
     }
 
     @Test
-    fun courseDetailSaysWhenTheWatchCouldNotBeReached() = runTest(dispatcher) {
-        val viewModel = courseDetailViewModel(roundSession(SessionState(watchSyncFailed = true)))
-
+    fun courseDetailForgetsTheStartOnceTheScreenMovedOn() = runTest(dispatcher) {
+        val viewModel = courseDetailViewModel(roundSession())
         viewModel.startRound()
-
         assertThat(viewModel.uiState.value.startRound).isInstanceOf(Success::class.java)
-        assertThat(viewModel.uiState.value.watchUnreachable).isTrue()
+
+        viewModel.onRoundStartHandled()
+
+        assertThat(viewModel.uiState.value.startRound).isEqualTo(Uninitialized)
+    }
+
+    @Test
+    fun coursesListOffersTheWayBackIntoARoundInProgress() = runTest(dispatcher) {
+        val repo = mockk<CourseRepository>()
+        coEvery { repo.savedCourses() } returns listOf(course)
+        val round = com.justneel.golfrangefinder.shared.round.RoundEngine.start(course, 1, "r1", 0L)
+
+        val state = CoursesViewModel(repo, roundSession(SessionState(round = round))).uiState.value
+
+        assertThat(state.activeRound).isEqualTo(com.justneel.golfrangefinder.phone.courses.ActiveRound("Test Course", 1))
     }
 
     @Test

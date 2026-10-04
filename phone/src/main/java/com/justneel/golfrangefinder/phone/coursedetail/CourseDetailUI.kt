@@ -22,6 +22,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,10 +44,17 @@ import com.justneel.golfrangefinder.phone.Success
 class CourseDetailUI(
     private val viewModel: CourseDetailViewModel,
     private val onBack: () -> Unit,
+    private val onRoundStarted: () -> Unit = {},
 ) {
     @Composable
     fun Content() {
         val state by viewModel.uiState.collectAsStateWithLifecycle()
+        LaunchedEffect(state.startRound) {
+            if (state.startRound is Success) {
+                onRoundStarted()
+                viewModel.onRoundStartHandled()
+            }
+        }
         Content(state)
     }
 
@@ -132,10 +140,6 @@ class CourseDetailUI(
         }
         val error = (state.startRound as? Fail)?.error
         when {
-            state.startRound is Success && state.watchUnreachable ->
-                Text(stringResource(R.string.round_started_watch_unreachable), Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.error)
-            state.startRound is Success ->
-                Text(stringResource(R.string.round_started), Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.primary)
             error is RoundInProgressException ->
                 Text(stringResource(R.string.round_already_in_progress), Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.error)
             error != null ->

@@ -44,8 +44,6 @@ data class CourseDetailViewState(
     val startingHole: Int = 1,
     /** Progress of starting the round. [Uninitialized] until the player taps Start round. */
     val startRound: Async<Unit> = Uninitialized,
-    /** True when the round started but the watch couldn't be reached. The watch catches up when it connects. */
-    val watchUnreachable: Boolean = false,
 )
 
 @HiltViewModel
@@ -75,19 +73,20 @@ class CourseDetailViewModel @Inject constructor(
         }
     }
 
-    /** Starts a round. The round session sends the course, the bag, and the round to the watch. */
+    /**
+     * Starts a round. The round session sends the course, the bag, and the round to the watch. The round starts even
+     * if the watch can't be reached, and the round screen says whether it's connected.
+     */
     fun startRound() {
-        uiStateFlow.update { it.copy(startRound = Loading(), watchUnreachable = false) }
+        uiStateFlow.update { it.copy(startRound = Loading()) }
         viewModelScope.launch {
             val result = runCatching { roundSession.start(courseId, uiStateFlow.value.startingHole) }
-            uiStateFlow.update {
-                it.copy(
-                    startRound = result.fold({ Success(Unit) }, { e -> Fail(e) }),
-                    watchUnreachable = result.isSuccess && roundSession.state.value.watchSyncFailed,
-                )
-            }
+            uiStateFlow.update { it.copy(startRound = result.fold({ Success(Unit) }, { e -> Fail(e) })) }
         }
     }
+
+    /** Called once the screen has moved on to the round. */
+    fun onRoundStartHandled() = uiStateFlow.update { it.copy(startRound = Uninitialized) }
 
     fun load() {
         uiStateFlow.update { it.copy(detail = Loading(it.detail())) }

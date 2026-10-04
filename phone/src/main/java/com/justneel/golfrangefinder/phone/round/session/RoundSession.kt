@@ -6,6 +6,7 @@ import com.justneel.golfrangefinder.phone.data.round.InProgressRoundStore
 import com.justneel.golfrangefinder.phone.data.round.RoundRepository
 import com.justneel.golfrangefinder.phone.di.ApplicationScope
 import com.justneel.golfrangefinder.phone.sync.WatchSync
+import com.justneel.golfrangefinder.shared.geo.LatLng
 import com.justneel.golfrangefinder.shared.round.Device
 import com.justneel.golfrangefinder.shared.round.HolePhase
 import com.justneel.golfrangefinder.shared.round.RoundEngine
@@ -143,6 +144,14 @@ class RoundSession @Inject constructor(
             current.roundId == copy.roundId -> merge(copy)
             // The phone's own round wins over a copy of another round.
         }
+    }
+
+    /**
+     * Records where the player is, for the map and for a shot added by hand. A position isn't part of the saved
+     * round, so it isn't saved or sent, and the phone doesn't use it to move the round along. The watch does that.
+     */
+    fun onPosition(position: LatLng) {
+        stateFlow.update { s -> s.round?.let { s.copy(round = it.copy(position = position)) } ?: s }
     }
 
     // --- Actions ---

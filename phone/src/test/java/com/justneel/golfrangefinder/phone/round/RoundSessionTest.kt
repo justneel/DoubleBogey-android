@@ -219,6 +219,31 @@ class RoundSessionTest {
     }
 
     @Test
+    fun thePhonesPositionIsKeptButNeitherSavedNorSent() = runTest(dispatcher) {
+        val session = createSession(backgroundScope)
+        session.start(5L, 1)
+        val sentBefore = sentCopies.size
+        val savedBefore = inProgress.snapshot
+
+        session.onPosition(tee)
+
+        assertThat(session.state.value.round?.position).isEqualTo(tee)
+        assertThat(sentCopies).hasSize(sentBefore)
+        assertThat(inProgress.snapshot).isEqualTo(savedBefore)
+    }
+
+    @Test
+    fun aShotAddedByHandStartsWhereThePlayerStands() = runTest(dispatcher) {
+        val session = createSession(backgroundScope)
+        session.start(5L, 1)
+        session.onPosition(tee)
+
+        session.addManualShot()
+
+        assertThat(session.state.value.round?.pendingSwings?.single()?.position).isEqualTo(tee)
+    }
+
+    @Test
     fun adoptsARoundTheWatchStartedThatThePhoneDoesNotKnow() = runTest(dispatcher) {
         val session = createSession(backgroundScope)
         val onTheWatch = RoundMerge.revised(RoundEngine.start(course, 1, "watch-round", 1_000L), Device.Watch, nowMs = 1_000L)

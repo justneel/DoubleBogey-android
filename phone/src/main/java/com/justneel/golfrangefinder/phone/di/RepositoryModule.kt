@@ -6,6 +6,12 @@ import com.justneel.golfrangefinder.phone.data.course.CourseRepository
 import com.justneel.golfrangefinder.phone.data.course.FileCourseRepository
 import com.justneel.golfrangefinder.phone.data.location.CurrentLocationProvider
 import com.justneel.golfrangefinder.phone.data.location.FusedCurrentLocationProvider
+import com.justneel.golfrangefinder.phone.data.location.FusedPlayerLocationSource
+import com.justneel.golfrangefinder.phone.data.location.PlayerLocationSource
+import com.justneel.golfrangefinder.phone.data.course.DecodingHoleImageryLoader
+import com.justneel.golfrangefinder.phone.data.course.HoleImageryLoader
+import com.justneel.golfrangefinder.phone.sync.DataLayerWatchConnection
+import com.justneel.golfrangefinder.phone.sync.WatchConnection
 import com.justneel.golfrangefinder.phone.data.round.FileInProgressRoundStore
 import com.justneel.golfrangefinder.phone.data.round.FileRoundRepository
 import com.justneel.golfrangefinder.phone.data.round.InProgressRoundStore
@@ -47,4 +53,13 @@ internal interface RepositoryModule {
 
     @Binds
     fun currentLocationProvider(impl: FusedCurrentLocationProvider): CurrentLocationProvider
+
+    @Binds
+    fun playerLocationSource(impl: FusedPlayerLocationSource): PlayerLocationSource
+
+    @Binds
+    fun watchConnection(impl: DataLayerWatchConnection): WatchConnection
+
+    @Binds
+    fun holeImageryLoader(impl: DecodingHoleImageryLoader): HoleImageryLoader
 }

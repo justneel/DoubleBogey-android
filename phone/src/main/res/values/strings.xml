@@ -25,8 +25,6 @@
     <string name="starting_hole">Starting hole</string>
     <string name="previous_hole">Previous hole</string>
     <string name="next_hole">Next hole</string>
-    <string name="round_started">The round started. Open the app on your watch if it doesn\'t open by itself.</string>
-    <string name="round_started_watch_unreachable">The round started, but your watch isn\'t connected. It catches up when it connects.</string>
     <string name="round_already_in_progress">A round is already in progress. Finish it before you start another.</string>
     <string name="start_round_failed">Couldn\'t start the round.</string>
     <string name="ready_for_the_watch">Ready for the watch</string>
@@ -95,4 +93,53 @@
     <string name="holes_only">%1$d holes · no scorecard</string>
     <string name="search_by_name">Search by name</string>
     <string name="search">Search</string>
+
+    <!-- Round screen -->
+    <string name="no_round_in_progress">No round in progress</string>
+    <string name="back_to_courses">Back to courses</string>
+    <string name="hole_label">Hole</string>
+    <string name="par_and_yards">Par %1$d · %2$d yd</string>
+    <string name="last_shot_yards">Last shot %1$d yd</string>
+    <string name="watch">Watch</string>
+    <string name="gps_accuracy">GPS ±%1$d m</string>
+    <string name="waiting_for_gps">No GPS yet</string>
+    <string name="add_shot">Add shot</string>
+    <string name="on_the_green">On the green</string>
+    <string name="hole_title">Hole %1$d</string>
+    <string name="next_shot_and_strokes">Shot %1$d · %2$d so far</string>
+    <string name="viewing_hole">Looking at hole %1$d</string>
+    <string name="back_to_hole">Back to hole %1$d</string>
+    <string name="shot_number">Shot %1$d</string>
+    <string name="swings_waiting">%1$d swings waiting</string>
+    <string name="which_club">Which club?</string>
+    <string name="yards_to_pin">%1$d yd to the pin</string>
+    <string name="yards_to_pin_suggested">%1$d yd to the pin · %2$s suggested</string>
+    <string name="how_was_the_hit">How was the hit?</string>
+    <string name="not_a_shot">Not a shot</string>
+    <string name="confirm_shot">Confirm shot</string>
+    <string name="putts">Putts</string>
+    <string name="hole_on_the_green">Hole %1$d · On the green</string>
+    <plurals name="strokes_so_far">
+        <item quantity="one">%1$d stroke so far</item>
+        <item quantity="other">%1$d strokes so far</item>
+    </plurals>
+    <string name="save_hole">Save hole · %1$d</string>
+    <string name="fewer_putts">Fewer putts</string>
+    <string name="more_putts">More putts</string>
+    <string name="hole_saved">Hole %1$d saved</string>
+    <string name="start_hole">Start hole %1$d</string>
+    <string name="end_round">End round</string>
+    <string name="end_round_question">End the round?</string>
+    <string name="end_round_message">Holes you\'ve saved are kept. The hole in progress isn\'t scored.</string>
+    <string name="cancel">Cancel</string>
+    <string name="more">More</string>
+    <string name="score_eagle">Eagle or better</string>
+    <string name="score_birdie">Birdie</string>
+    <string name="score_par">Par</string>
+    <string name="score_bogey">Bogey</string>
+    <string name="score_double_bogey">Double bogey</string>
+    <string name="score_over_par">%1$d over par</string>
+    <string name="round_in_progress_title">Round in progress</string>
+    <string name="round_in_progress_detail">%1$s · Hole %2$d</string>
+    <string name="resume">Resume</string>
 </resources>

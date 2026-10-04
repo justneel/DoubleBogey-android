@@ -1,0 +1,139 @@
+package com.justneel.golfrangefinder.phone
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import com.android.tools.screenshot.PreviewTest
+import com.justneel.golfrangefinder.phone.courses.ActiveRound
+import com.justneel.golfrangefinder.phone.courses.CourseListItem
+import com.justneel.golfrangefinder.phone.courses.CoursesUI
+import com.justneel.golfrangefinder.phone.courses.CoursesViewState
+import com.justneel.golfrangefinder.phone.round.ClubOption
+import com.justneel.golfrangefinder.phone.round.ConfirmState
+import com.justneel.golfrangefinder.phone.round.ConfirmStep
+import com.justneel.golfrangefinder.phone.round.ConfirmSheetContent
+import com.justneel.golfrangefinder.phone.round.RoundUI
+import com.justneel.golfrangefinder.phone.round.RoundViewState
+import com.justneel.golfrangefinder.phone.round.SheetColor
+import com.justneel.golfrangefinder.shared.club.ClubBag
+import com.justneel.golfrangefinder.shared.geo.Geo
+import com.justneel.golfrangefinder.shared.round.HolePhase
+import kotlin.math.roundToInt
+
+private val clubs = ClubBag.Default.clubs.map { ClubOption(it.id, it.name, it.shortName) }
+
+/** The round screen for hole [holeRef], with the player [fraction] of the way along it. */
+private fun playing(holeRef: Int, fraction: Double = 0.0, shots: Int = 0, lastShotYards: Int? = null): RoundViewState {
+    val hole = Fixtures.course.holes.first { it.ref == holeRef }
+    return RoundViewState(
+        loading = false, hasRound = true, hole = hole, holeRef = holeRef, par = hole.effectivePar,
+        lengthYards = hole.lengthYards.roundToInt(), currentHoleRef = holeRef,
+        canGoToPreviousHole = holeRef > 1, canGoToNextHole = true,
+        shotsOnHole = shots, lastShotYards = lastShotYards,
+        position = hole.pointAlong(Geo.polylineLengthMeters(hole.line) * fraction), accuracyMeters = 4f,
+        imagery = sampleImagery(holeRef), watchConnected = true, nextHoleRef = holeRef + 1,
+    )
+}
+
+@Composable
+private fun Round(state: RoundViewState) = PhonePreview { RoundUI(unused(), onLeave = {}, onFinished = {}).Content(state) }
+
+@PreviewTest
+@Preview(name = "Round, on the tee", device = PHONE)
+@Composable
+fun RoundOnTheTee() = Round(playing(1))
+
+@PreviewTest
+@Preview(name = "Round, after a shot", device = PHONE)
+@Composable
+fun RoundAfterAShot() = Round(playing(3, fraction = 0.4, shots = 1, lastShotYards = 152))
+
+@PreviewTest
+@Preview(name = "Round, waiting for GPS", device = PHONE)
+@Composable
+fun RoundWaitingForGps() = Round(playing(8).copy(position = null, accuracyMeters = null, watchConnected = false))
+
+@PreviewTest
+@Preview(name = "Round, looking at another hole", device = PHONE)
+@Composable
+fun RoundLookingAtAnotherHole() = Round(playing(4).copy(currentHoleRef = 3, isCurrentHole = false, position = null))
+
+@PreviewTest
+@Preview(name = "Round, swing set aside", device = PHONE)
+@Composable
+fun RoundSwingSetAside() = Round(
+    playing(3, fraction = 0.4, shots = 1)
+        .copy(confirm = ConfirmState(ConfirmStep.Club, clubs, "7i", strokeNumber = 2, yardsToPin = 150, dismissed = true)),
+)
+
+@PreviewTest
+@Preview(name = "Round, on the green", device = PHONE)
+@Composable
+fun RoundOnTheGreen() = Round(playing(3, fraction = 0.97, shots = 2).copy(phase = HolePhase.OnGreen, putts = 2))
+
+@PreviewTest
+@Preview(name = "Round, hole saved", device = PHONE)
+@Composable
+fun RoundHoleSaved() = Round(playing(3, fraction = 0.97, shots = 2).copy(phase = HolePhase.HoleComplete, nextHoleRef = 4))
+
+@PreviewTest
+@Preview(name = "Round, no round", device = PHONE)
+@Composable
+fun RoundNone() = Round(RoundViewState(loading = false, hasRound = false))
+
+/** The map dimmed, with the sheet's contents on a sheet at the bottom. A bottom sheet is its own window, which a preview doesn't draw. */
+@Composable
+private fun SheetOverMap(content: @Composable () -> Unit) = PhonePreview {
+    Box(Modifier.fillMaxSize()) {
+        RoundUI(unused(), onLeave = {}, onFinished = {}).Content(playing(3, fraction = 0.4, shots = 1))
+        Box(Modifier.fillMaxSize().background(Color(0x8C040805)))
+        Column(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(SheetColor, RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp)).padding(top = 12.dp),
+        ) {
+            Box(Modifier.align(Alignment.CenterHorizontally).width(40.dp).height(5.dp).background(Color(0x40FFFFFF), RoundedCornerShape(3.dp)))
+            Box(Modifier.height(14.dp))
+            content()
+        }
+    }
+}
+
+@PreviewTest
+@Preview(name = "Shot sheet, choose a club", device = PHONE)
+@Composable
+fun ShotSheetChooseAClub() = SheetOverMap {
+    ConfirmSheetContent(ConfirmState(ConfirmStep.Club, clubs, "7i", strokeNumber = 2, yardsToPin = 152), {}, {}, {})
+}
+
+@PreviewTest
+@Preview(name = "Shot sheet, rate the hit", device = PHONE)
+@Composable
+fun ShotSheetRateTheHit() = SheetOverMap {
+    ConfirmSheetContent(
+        ConfirmState(ConfirmStep.Rating, clubs, "7i", selectedClub = clubs.first { it.id == "7i" }, strokeNumber = 2, yardsToPin = 152, pendingCount = 2),
+        {}, {}, {},
+    )
+}
+
+@PreviewTest
+@Preview(name = "Courses with a round in progress", device = PHONE)
+@Composable
+fun CoursesWithARoundInProgress() {
+    val courses = listOf(CourseListItem(1L, "Buchanan Fields Golf Course", holeCount = 9, holesWithGreen = 9, isPlayable = true))
+    PhonePreview {
+        CoursesUI(unused(), onCourseClick = {}, onFindNearby = {}).Content(
+            CoursesViewState(courses = Success(courses), activeRound = ActiveRound("Buchanan Fields Golf Course", 3)),
+        )
+    }
+}

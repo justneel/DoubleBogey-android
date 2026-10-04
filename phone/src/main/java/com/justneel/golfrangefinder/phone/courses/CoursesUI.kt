@@ -14,6 +14,7 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
@@ -40,6 +41,7 @@ class CoursesUI(
     private val onCourseClick: (courseId: Long) -> Unit,
     private val onFindNearby: () -> Unit,
     private val onOpenSettings: () -> Unit = {},
+    private val onResumeRound: () -> Unit = {},
 ) {
     @Composable
     fun Content() {
@@ -71,7 +73,7 @@ class CoursesUI(
                     is Success -> if (courses().isEmpty()) {
                         Text(stringResource(R.string.no_courses), Modifier.align(Alignment.Center).padding(24.dp))
                     } else {
-                        CourseList(courses())
+                        CourseList(courses(), state.activeRound)
                     }
                     is Fail -> Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(stringResource(R.string.something_went_wrong))
@@ -84,8 +86,19 @@ class CoursesUI(
     }
 
     @Composable
-    private fun CourseList(courses: List<CourseListItem>) {
+    private fun CourseList(courses: List<CourseListItem>, activeRound: ActiveRound?) {
         LazyColumn(verticalArrangement = Arrangement.spacedBy(0.dp)) {
+            activeRound?.let { round ->
+                item {
+                    ListItem(
+                        modifier = Modifier.clickable(onClick = onResumeRound),
+                        overlineContent = { Text(stringResource(R.string.round_in_progress_title)) },
+                        headlineContent = { Text(stringResource(R.string.round_in_progress_detail, round.courseName ?: stringResource(R.string.course), round.holeRef)) },
+                        trailingContent = { Button(onClick = onResumeRound) { Text(stringResource(R.string.resume)) } },
+                    )
+                    HorizontalDivider()
+                }
+            }
             items(courses, key = { it.osmId }) { course ->
                 ListItem(
                     modifier = Modifier.clickable { onCourseClick(course.osmId) },
