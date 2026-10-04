@@ -49,6 +49,12 @@ class MapMeasure(
     val yardsToAim: Int?,
 )
 
+/**
+ * The way to walk to a spot, such as the next tee: a line from the player to it, with a dot that travels along it. [to]
+ * is a point of the scene.
+ */
+class MapRoute(val to: ScreenPoint, val yards: Int)
+
 /** A shot already taken, drawn where it was hit. [at] is a point of the scene. */
 class ShotMarker(val at: ScreenPoint, val label: String)
 
@@ -59,7 +65,15 @@ class ShotMarker(val at: ScreenPoint, val label: String)
  * as the player pinches and drags. [onTap] gets the tapped point of the scene. [measure] draws a line from the player
  * to a tapped spot and on to the green, fading with [measureAlpha], and [shots] marks where the shots were hit, joined
  * by a faint trail that runs on to the player when [trailToPlayer] is true. Labels and lines keep their size as the map
- * zooms, and the map zooms around the player. The watch passes none of these.
+ * zooms, and the map zooms around the player. [backdrop] is an image of the whole course drawn under [imagery]. [route]
+ * draws the way to walk to a spot, with a dot at [routeProgress] (0 to 1) of the way, read as it's drawn so the dot can
+ * move without redrawing the screen around it. Without [showDistances], the labels on the hole's features are left off.
+ * With [straightLine], a straight line runs from the player to the pin or the middle of the green, and a hole that
+ * bends well away from it gets a second line through its bends, with the length of each leg, in place of the mapped line
+ * of play. [fairwayMarginMeters] lights that much more ground around the fairways and the green, so the rough beside them
+ * isn't dark. [offFairwayLight], from 0 to 1, lights up the ground around the player and along the way to the green, for a
+ * player off the fairway, whom the usual bright areas leave in the dark. [dimming] is how dim the imagery is outside the hole's own features: 1 is usual and 0 is none. The watch passes
+ * none of these.
  */
 @Composable
 fun HoleMap(
@@ -73,6 +87,14 @@ fun HoleMap(
     measureAlpha: Float = 1f,
     shots: List<ShotMarker> = emptyList(),
     trailToPlayer: Boolean = true,
+    backdrop: HoleImagery? = null,
+    route: MapRoute? = null,
+    routeProgress: () -> Float = { 0f },
+    showDistances: Boolean = true,
+    straightLine: Boolean = false,
+    dimming: Float = 1f,
+    offFairwayLight: Float = 0f,
+    fairwayMarginMeters: Float = 0f,
 ) {
     val textMeasurer = rememberTextMeasurer()
     val currentView by rememberUpdatedState(view)
@@ -112,7 +134,7 @@ fun HoleMap(
         fun List<ScreenPoint>.path() = map { it.px() }.smoothClosedPath()
 
         if (imagery != null) {
-            drawAerialMap(scene, imagery, zScale, zOffset)
+            drawAerialMap(scene, imagery, zScale, zOffset, backdrop, dimming, offFairwayLight, fairwayMarginMeters)
         } else {
             scene.fairways.forEach {
                 drawPolygon(it.path(), GolfColors.Fairway, GolfColors.FairwayEdge, 1.2f * scale)
@@ -122,19 +144,27 @@ fun HoleMap(
             scene.bunkers.forEach { drawPolygon(it.outline.path(), GolfColors.Sand, GolfColors.SandEdge, scale) }
         }
 
-        // Line of play.
-        val line = Path().apply {
-            scene.line.forEachIndexed { i, p -> if (i == 0) moveTo(p.px().x, p.px().y) else lineTo(p.px().x, p.px().y) }
+        // Line of play. The phone draws a straight line to the green, and a route around a dogleg if there is one.
+        val dashes = PathEffect.dashPathEffect(floatArrayOf(3f * scale, 3f * scale))
+        val aimPoint = scene.aim
+        if (straightLine && aimPoint != null) {
+            val aim = aimPoint.px()
+            drawLine(Color.White.copy(alpha = 0.8f), scene.player.px(), aim, strokeWidth = 1.3f * scale, cap = StrokeCap.Round, pathEffect = dashes)
+            scene.doglegRoute?.let { r ->
+                r.points.zipWithNext().forEach { (a, b) ->
+                    drawLine(GolfColors.Accent.copy(alpha = 0.9f), a.px(), b.px(), strokeWidth = 1.6f * scale, cap = StrokeCap.Round)
+                }
+            }
+        } else {
+            val line = Path().apply {
+                scene.line.forEachIndexed { i, p -> if (i == 0) moveTo(p.px().x, p.px().y) else lineTo(p.px().x, p.px().y) }
+            }
+            drawPath(
+                line,
+                Color.White.copy(alpha = 0.75f),
+                style = Stroke(width = 1.2f * scale, join = StrokeJoin.Round, pathEffect = dashes),
+            )
         }
-        drawPath(
-            line,
-            Color.White.copy(alpha = 0.75f),
-            style = Stroke(
-                width = 1.2f * scale,
-                join = StrokeJoin.Round,
-                pathEffect = PathEffect.dashPathEffect(floatArrayOf(3f * scale, 3f * scale)),
-            ),
-        )
 
         scene.pin?.px()?.let { drawPin(it, scale) }
 
@@ -168,14 +198,24 @@ fun HoleMap(
             if (showFar && far != near && far > 0) place("$far", color, Offset(x, top.y), below = false)
         }
 
-        scene.green?.let { green ->
+        if (showDistances) scene.green?.let { green ->
             scene.greenDistances?.let { d -> placeFeature(green, d.frontYards.roundToInt(), d.backYards.roundToInt(), Color.White) }
         }
         // A bunker beside the green is already covered by the green's own distances, and its labels would crowd them.
-        scene.bunkers.filterNot { it.nearGreen }.forEach { placeFeature(it.outline, it.frontYards, it.carryYards, GolfColors.SandEdge, showFar = !it.pastGreenFront) }
+        if (showDistances) scene.bunkers.filterNot { it.nearGreen }.forEach { placeFeature(it.outline, it.frontYards, it.carryYards, GolfColors.SandEdge, showFar = !it.pastGreenFront) }
         // A hazard that runs past the front of the green doesn't have to be carried, so only its near distance shows.
-        scene.water.forEach { placeFeature(it.outline, it.frontYards, it.carryYards, Color(0xFF9CCBFF), showFar = !it.pastGreenFront) }
-        scene.doglegs.forEach { dogleg ->
+        if (showDistances) scene.water.forEach { placeFeature(it.outline, it.frontYards, it.carryYards, Color(0xFF9CCBFF), showFar = !it.pastGreenFront) }
+        if (showDistances && straightLine) {
+            // The length of each leg of the route around a dogleg, beside the leg, and a diamond at each bend.
+            scene.doglegRoute?.let { r ->
+                r.points.drop(1).dropLast(1).forEach { drawDiamond(it.px(), 4.5f * scale) }
+                r.points.zipWithNext().forEachIndexed { i, (a, b) ->
+                    val from = a.px()
+                    val to = b.px()
+                    place("${r.legYards[i]}", GolfColors.Accent, Offset((from.x + to.x) / 2, (from.y + to.y) / 2), below = false)
+                }
+            }
+        } else if (showDistances) scene.doglegs.forEach { dogleg ->
             val p = dogleg.point.px()
             drawDiamond(p, 4.5f * scale)
             val right = dogleg.point.x >= scene.player.x
@@ -184,6 +224,30 @@ fun HoleMap(
             labels += PlacedLabel("${dogleg.yardsFromPlayer}", GolfColors.Accent, Rect(Offset(center.x - size.width / 2, center.y - size.height / 2), size))
         }
         labels.forEach { drawPill(textMeasurer, it, scale, density) }
+
+        // The way to walk: a solid line to the spot, and a dot that travels along it, over and over.
+        route?.let { r ->
+            val from = scene.player.px()
+            val to = r.to.px()
+            drawLine(GolfColors.Accent, from, to, strokeWidth = 2.2f * scale, cap = StrokeCap.Round)
+            drawCircle(Color.Black.copy(alpha = 0.55f), radius = 8f * scale, center = to)
+            drawCircle(GolfColors.Accent, radius = 8f * scale, center = to, style = Stroke(2f * scale))
+            drawCircle(GolfColors.Accent, radius = 3.2f * scale, center = to)
+            val label = "${r.yards}"
+            val pill = measurePill(textMeasurer, label, scale, density, textUnits = 13f)
+            val right = to.x < size.width / 2
+            val center = Offset(to.x + (if (right) 1 else -1) * (pill.width / 2 + 11f * scale), to.y)
+            drawPill(
+                textMeasurer,
+                PlacedLabel(label, GolfColors.Accent, Rect(Offset(center.x - pill.width / 2, center.y - pill.height / 2), pill)),
+                scale, density, textUnits = 13f,
+            )
+            val t = routeProgress().coerceIn(0f, 1f)
+            val dot = Offset(from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t)
+            drawCircle(Color.Black.copy(alpha = 0.35f), radius = 6.5f * scale, center = dot)
+            drawCircle(Color.White, radius = 4.6f * scale, center = dot)
+            drawCircle(GolfColors.Accent, radius = 4.6f * scale, center = dot, style = Stroke(1.8f * scale))
+        }
 
         // A faint trail from each shot to the next, and on to where the player stands.
         val trail = shots.map { it.at.px() } + if (trailToPlayer) listOf(scene.player.px()) else emptyList()
@@ -277,7 +341,7 @@ private class MapFrame(val size: Size, scene: HoleScene, view: MapView) {
  * Draws aerial imagery across the whole screen, dimmed. The hole's own features (fairway, green, bunkers,
  * water) are cut out of the dimming, so the area the player is working with stands out.
  */
-private fun DrawScope.drawAerialMap(scene: HoleScene, imagery: HoleImagery, scale: Float, offset: Offset) {
+private fun DrawScope.drawAerialMap(scene: HoleScene, imagery: HoleImagery, scale: Float, offset: Offset, backdrop: HoleImagery?, dimming: Float, offFairwayLight: Float, fairwayMarginMeters: Float) {
     fun ScreenPoint.px() = Offset(offset.x + x.toFloat() * scale, offset.y + y.toFloat() * scale)
     fun List<ScreenPoint>.path() = map { it.px() }.smoothClosedPath()
 
@@ -292,18 +356,44 @@ private fun DrawScope.drawAerialMap(scene: HoleScene, imagery: HoleImagery, scal
     val line = Path().apply {
         scene.line.forEachIndexed { i, p -> if (i == 0) moveTo(p.px().x, p.px().y) else lineTo(p.px().x, p.px().y) }
     }
+    // The fairways and the green, with a margin of lit ground around them, drawn as a thick outline.
+    val marginWidth = 2f * fairwayMarginMeters * (scene.placement.unitsPerMeter * scale).toFloat()
+    val margin = if (marginWidth > 0f) {
+        (scene.fairways + listOfNotNull(scene.green)).map { it.path() }.takeIf { it.isNotEmpty() }?.reduce { a, b -> Path.combine(PathOperation.Union, a, b) }
+    } else {
+        null
+    }
 
-    drawImageryBackdrop(scene.placement, imagery, scale, offset) { edge ->
+    drawImageryBackdrop(scene.placement, imagery, scale, offset, backdrop, dimming) { edge ->
         // A thin fairway would leave a sliver of bright imagery, so the line of play gets a corridor of at
         // least MIN_HIGHLIGHT_WIDTH_UNITS. It's drawn with the same soft edge as the features.
         val corridor = MIN_HIGHLIGHT_WIDTH_UNITS * scale
         listOf(1f to 0.3f, 0.66f to 0.3f, 0.33f to 0.4f).forEach { (fraction, alpha) ->
             val color = Color.White.copy(alpha = alpha)
             highlight?.let { drawPath(it, color, style = Stroke(width = edge * fraction, join = StrokeJoin.Round)) }
+            margin?.let { drawPath(it, color, style = Stroke(width = marginWidth + edge * fraction, join = StrokeJoin.Round)) }
             drawPath(line, color, style = Stroke(width = corridor + edge * fraction, cap = StrokeCap.Round, join = StrokeJoin.Round))
         }
         highlight?.let { drawPath(it, Color.White) }
+        margin?.let { drawPath(it, Color.White, style = Stroke(width = marginWidth, join = StrokeJoin.Round)) }
         drawPath(line, Color.White, style = Stroke(width = corridor, cap = StrokeCap.Round, join = StrokeJoin.Round))
+
+        // A player off the fairway is standing in the dark, so the ground around them and the way to the green are lit too.
+        val light = offFairwayLight.coerceIn(0f, 1f)
+        if (light > 0.01f) {
+            val player = scene.player.px()
+            val aim = scene.aim?.px()
+            val pixelsPerMeter = (scene.placement.unitsPerMeter * scale).toFloat()
+            val radius = OFF_FAIRWAY_RADIUS_METERS * pixelsPerMeter * light
+            val width = OFF_FAIRWAY_STRIP_METERS * pixelsPerMeter * light
+            listOf(1f to 0.3f, 0.66f to 0.3f, 0.33f to 0.4f).forEach { (fraction, alpha) ->
+                val color = Color.White.copy(alpha = alpha)
+                drawCircle(color, radius = radius + edge * fraction / 2, center = player)
+                aim?.let { drawLine(color, player, it, strokeWidth = width + edge * fraction, cap = StrokeCap.Round) }
+            }
+            drawCircle(Color.White, radius = radius, center = player)
+            aim?.let { drawLine(Color.White, player, it, strokeWidth = width, cap = StrokeCap.Round) }
+        }
     }
 
     // Mark where the fairway is, whatever the width of the bright corridor.
@@ -323,6 +413,10 @@ private fun DrawScope.drawAerialMap(scene: HoleScene, imagery: HoleImagery, scal
         drawPath(it.outline.path(), GolfColors.WaterEdge, style = Stroke(width = scale, join = StrokeJoin.Round))
     }
 }
+
+/** For a player off the fairway: how far the lit ground reaches around the player, and how wide the lit strip toward the green is. */
+private const val OFF_FAIRWAY_RADIUS_METERS = 40f
+private const val OFF_FAIRWAY_STRIP_METERS = 50f
 
 /** The bright corridor along the line of play is never narrower than this, so a thin fairway still gets a usable view. */
 private const val MIN_HIGHLIGHT_WIDTH_UNITS = 56f

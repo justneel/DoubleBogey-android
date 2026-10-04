@@ -337,7 +337,8 @@ class RoundSessionTest {
         session.start(5L, 1)
         session.markOnGreen()
         session.finishHole(putts = 2)
-        session.startNextHole()
+        // Walking up to the next tee starts the next hole.
+        session.onPosition(course.holes[1].tee)
         session.markOnGreen()
         session.finishHole(putts = 3)
 
@@ -399,5 +400,18 @@ class RoundSessionTest {
         assertThat(savedRounds).isEmpty()
         assertThat(session.state.value.round).isNull()
         assertThat(inProgress.snapshot).isNull()
+    }
+
+    @Test
+    fun savingAHoleMovesToTheNextHoleAndTellsTheWatch() = runTest(dispatcher) {
+        val session = createSession(backgroundScope)
+        session.start(5L, 1)
+        session.markOnGreen()
+        session.finishHole(putts = 2)
+
+        assertThat(session.state.value.round?.phase).isEqualTo(HolePhase.Playing)
+        assertThat(session.state.value.round?.currentHole?.ref).isEqualTo(2)
+        assertThat(sentCopies.last().holeIndex).isEqualTo(1)
+        assertThat(sentCopies.last().completedHoles).hasSize(1)
     }
 }

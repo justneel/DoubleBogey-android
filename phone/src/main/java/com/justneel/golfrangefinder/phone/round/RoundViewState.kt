@@ -54,6 +54,10 @@ data class RoundViewState(
     val position: LatLng? = null,
     val accuracyMeters: Float? = null,
     val imagery: HoleImagery? = null,
+    /** An image of the whole course, drawn under [imagery] so the ground between holes has a map. */
+    val backdrop: HoleImagery? = null,
+    /** True after a hole is saved, until the player gets to the next tee. The screen then shows the next hole with the way to its tee. */
+    val walkingToTee: Boolean = false,
     val watchConnected: Boolean = false,
     /** False when the player turned off the watch in Settings. */
     val watchEnabled: Boolean = true,
@@ -66,8 +70,6 @@ data class RoundViewState(
     val confirm: ConfirmState? = null,
     /** The hole after the one being played, or null on the last hole. */
     val nextHoleRef: Int? = null,
-    /** The hole after the one being played, to draw the walk to its tee. */
-    val nextHole: Hole? = null,
     /** The shots taken on the hole on the map, with the club of each. */
     val shots: List<ShotOnMap> = emptyList(),
     /** A spot the player tapped on the map, to measure to. */
@@ -79,9 +81,6 @@ data class RoundViewState(
 ) {
     /** The stroke the player is about to hit. */
     val strokeNumber: Int get() = shotsOnHole + 1
-
-    /** True after the hole is saved, while the player walks to the next tee. The map then shows the way to it. */
-    val walkingToNextTee: Boolean get() = isCurrentHole && phase == HolePhase.HoleComplete && nextHole != null
 
     /** The shots to the green the stepper shows: the shots the watch recorded, plus the player's changes. */
     val shotsToGreen: Int get() = (shotsOnHole + strokeAdjustment).coerceAtLeast(0)

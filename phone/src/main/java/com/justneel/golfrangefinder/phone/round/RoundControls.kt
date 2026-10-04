@@ -165,7 +165,9 @@ internal fun HoleBar(state: RoundViewState, onPrevious: () -> Unit, onNext: () -
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(stringResource(R.string.hole_title, state.holeRef), color = OnDark, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
             Text(
-                if (state.isCurrentHole) {
+                if (state.walkingToTee) {
+                    stringResource(R.string.walk_to_tee)
+                } else if (state.isCurrentHole) {
                     stringResource(R.string.next_shot_and_strokes, state.strokeNumber, state.shotsOnHole)
                 } else {
                     stringResource(R.string.viewing_hole, state.holeRef)
@@ -247,21 +249,6 @@ private fun StepperButton(label: String, description: String, onClick: () -> Uni
         contentAlignment = Alignment.Center,
     ) {
         Text(label, color = OnDark, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-    }
-}
-
-/** After the hole is saved: say so, and offer the next hole. */
-@Composable
-internal fun HoleSavedPanel(state: RoundViewState, onStartNextHole: () -> Unit, modifier: Modifier = Modifier) {
-    val next = state.nextHoleRef ?: return
-    Column(modifier.fillMaxWidth().glass(RoundedCornerShape(28.dp), solid = true).padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(stringResource(R.string.hole_saved, state.currentHoleRef), color = OnDark, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
-        if (state.walkingToNextTee) Text(stringResource(R.string.walk_to_tee_hint), color = OnDarkMuted, fontSize = 13.sp)
-        Spacer(Modifier.height(12.dp))
-        Box(
-            Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(28.dp)).background(BrightGreen).clickable(onClick = onStartNextHole),
-            contentAlignment = Alignment.Center,
-        ) { Text(stringResource(R.string.start_hole, next), color = OnBrightGreen, fontSize = 17.sp, fontWeight = FontWeight.Bold) }
     }
 }
 

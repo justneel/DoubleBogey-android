@@ -223,8 +223,6 @@ class RoundSession @Inject constructor(
 
     fun finishHole(putts: Int) = change { RoundEngine.finishHole(it, putts) }
 
-    fun startNextHole() = change { RoundEngine.advanceToNextHole(it) }
-
     /** Ends the round. Holes already scored are kept. */
     fun finishRound() = change { RoundEngine.endRound(it) }
 
@@ -268,7 +266,6 @@ class RoundSession @Inject constructor(
                 positionHistory.add(fix.timestampMs, fix.position)
                 stateFlow.update { it.copy(hasGpsFix = true, accuracyMeters = fix.accuracyMeters) }
                 change { RoundEngine.onPosition(it, fix.position) }
-                maybeStartNextHole(fix.position)
             }
             .catch { error -> stateFlow.update { it.copy(error = error.message) } }
             .launchIn(scope)
@@ -300,15 +297,6 @@ class RoundSession @Inject constructor(
     private fun stopTrackingService() {
         trackingStarted = false
         RoundTrackingService.stop(context)
-    }
-
-    /** Starts the next hole when the player walks up to its tee. */
-    private fun maybeStartNextHole(position: LatLng) {
-        val current = stateFlow.value.round ?: return
-        val next = current.nextHole ?: return
-        if (current.phase == HolePhase.HoleComplete && Geo.distanceMeters(position, next.tee) <= ARRIVE_AT_TEE_METERS) {
-            startNextHole()
-        }
     }
 
     // --- State plumbing ---
@@ -345,8 +333,4 @@ class RoundSession @Inject constructor(
 
     private var lastSavedSnapshot: RoundSnapshot? = null
     private var lastPublished: RoundSnapshot? = null
-
-    private companion object {
-        const val ARRIVE_AT_TEE_METERS = 20.0
-    }
 }

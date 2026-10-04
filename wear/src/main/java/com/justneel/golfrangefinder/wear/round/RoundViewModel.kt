@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.justneel.golfrangefinder.shared.club.ClubBag
 import com.justneel.golfrangefinder.shared.geo.Geo
+import com.justneel.golfrangefinder.shared.round.RoundEngine
 import com.justneel.golfrangefinder.shared.geo.LatLng
 import com.justneel.golfrangefinder.shared.round.ClubStats
 import com.justneel.golfrangefinder.shared.round.ClubSuggester
@@ -64,6 +65,7 @@ class RoundViewModel @Inject constructor(
     private var confirmStep = ConfirmStep.Club
     private var selectedClubId: String? = null
     private var lastHoleRef: Int? = null
+    private var arrivedAtTeeOf: Int? = null
     private var rateHits = true
 
     /** The compass heading, in degrees clockwise from magnetic north. Null until the compass reports one. */
@@ -150,10 +152,6 @@ class RoundViewModel @Inject constructor(
 
     fun onPuttsConfirmed(putts: Int) = session.finishHole(putts)
 
-    fun onStartNextHole() {
-        session.startNextHole()
-    }
-
     /** Ends the round before the last hole. Holes already scored are kept. */
     fun onEndRound() = session.finishRound()
 
@@ -184,9 +182,9 @@ class RoundViewModel @Inject constructor(
         simulation.teleport(hole.pin ?: hole.green?.let(Geo::centroid) ?: hole.line.last())
     }
 
-    fun simulateWalkToNextTee() {
-        val next = session.state.value.round?.nextHole ?: return
-        simulation.teleport(next.tee)
+    fun simulateWalkToTee() {
+        val hole = session.state.value.round?.currentHole ?: return
+        simulation.teleport(hole.tee)
     }
 
     // --- Compass ---
@@ -196,7 +194,7 @@ class RoundViewModel @Inject constructor(
         val previous = magneticHeading
         if (previous != null && abs(Geo.angleDeltaDegrees(previous.toDouble(), heading.toDouble())) < HEADING_NOISE_DEGREES) return
         magneticHeading = heading
-        if (session.state.value.round?.phase == HolePhase.HoleComplete) publish()
+        if (uiStateFlow.value.nextTee != null) publish()
     }
 
     /** The compass points to magnetic north. Maps use true north, so add the local declination. */
@@ -276,13 +274,21 @@ class RoundViewModel @Inject constructor(
         }
     }
 
+    /**
+     * The walk to the tee of the hole being played, or null when the player isn't on the way to it. Once the player has
+     * been at the tee, GPS that wanders a little farther doesn't bring the walk back.
+     */
     private fun buildNextTee(state: RoundState, accuracyMeters: Float?): NextTeeState? {
         val position = state.position ?: return null
-        val next = state.nextHole?.takeIf { state.phase == HolePhase.HoleComplete } ?: return null
+        val hole = state.currentHole
+        if (state.phase == HolePhase.Playing && Geo.distanceMeters(position, WalkLayout.teePoint(hole, position)) <= RoundEngine.ARRIVE_AT_TEE_METERS) {
+            arrivedAtTeeOf = hole.ref
+        }
+        if (arrivedAtTeeOf == hole.ref || !RoundEngine.isWalkingToTee(state)) return null
         return NextTeeState(
-            holeRef = next.ref,
-            par = next.effectivePar,
-            scene = WalkLayout.build(next, position, accuracyMeters?.toDouble(), headingDegrees = trueHeading(position)),
+            holeRef = hole.ref,
+            par = hole.effectivePar,
+            scene = WalkLayout.build(hole, position, accuracyMeters?.toDouble(), headingDegrees = trueHeading(position)),
         )
     }
 

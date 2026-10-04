@@ -87,11 +87,6 @@ fun RoundOnTheGreen() = Round(playing(3, fraction = 0.97, shots = 2).copy(phase 
 fun RoundSavePanelHidden() = Round(playing(3, fraction = 0.97, shots = 2).copy(phase = HolePhase.OnGreen, greenPanelHidden = true))
 
 @PreviewTest
-@Preview(name = "Round, hole saved", device = PHONE)
-@Composable
-fun RoundHoleSaved() = Round(playing(3, fraction = 0.97, shots = 2).copy(phase = HolePhase.HoleComplete, nextHoleRef = 4))
-
-@PreviewTest
 @Preview(name = "Round, no round", device = PHONE)
 @Composable
 fun RoundNone() = Round(RoundViewState(loading = false, hasRound = false))
@@ -157,6 +152,30 @@ fun RoundMeasuringAndShots() {
 }
 
 @PreviewTest
+@Preview(name = "Round, dogleg", device = PHONE)
+@Composable
+fun RoundDogleg() {
+    // Buchanan Fields has no dogleg, so this hole's line is bent halfway to the green to show the route around it.
+    val hole = Fixtures.course.holes.first { it.ref == 8 }
+    val green = hole.line.last()
+    val halfway = hole.pointAlong(Geo.polylineLengthMeters(hole.line) / 2)
+    val bend = Geo.destination(halfway, Geo.bearingDegrees(hole.tee, green) + 90.0, 55.0)
+    val bent = hole.copy(line = listOf(hole.tee, bend, green))
+    Round(playing(8).copy(hole = bent, position = hole.tee, lengthYards = bent.lengthYards.roundToInt()))
+}
+
+@PreviewTest
+@Preview(name = "Round, off the fairway", device = PHONE)
+@Composable
+fun RoundOffTheFairway() {
+    // In the rough beside the fairway, where only the fairway and the green are lit up.
+    val hole = Fixtures.course.holes.first { it.ref == 7 }
+    val onLine = hole.pointAlong(Geo.polylineLengthMeters(hole.line) * 0.55)
+    val inRough = Geo.destination(onLine, Geo.bearingDegrees(hole.tee, hole.line.last()) + 90.0, 40.0)
+    Round(playing(7).copy(position = inRough))
+}
+
+@PreviewTest
 @Preview(name = "Round, debug button", device = PHONE)
 @Composable
 fun RoundDebugButton() = Round(playing(1).copy(simulating = true))
@@ -166,10 +185,11 @@ fun RoundDebugButton() = Round(playing(1).copy(simulating = true))
 @Composable
 fun RoundWalkingToTheNextTee() {
     val next = Fixtures.course.holes.first { it.ref == 4 }
+    // Hole 3 was just saved, so the round is on hole 4, and the player is still on the way to its tee.
     Round(
-        playing(3, fraction = 1.0).copy(
-            phase = HolePhase.HoleComplete, shotsOnHole = 3, nextHole = next,
-            imagery = sampleImagery(4),
+        playing(4, fraction = 0.0).copy(
+            walkingToTee = true,
+            imagery = sampleImagery(4), backdrop = sampleImagery(3),
             position = Geo.destination(next.tee, 200.0, 70.0),
         ),
     )

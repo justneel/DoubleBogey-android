@@ -7,6 +7,8 @@ import com.justneel.golfrangefinder.shared.api.CourseSummaryDto
 import com.justneel.golfrangefinder.shared.api.MosaicImage
 import com.justneel.golfrangefinder.shared.geo.LatLng
 import com.justneel.golfrangefinder.shared.imagery.ImageBounds
+import com.justneel.golfrangefinder.shared.imagery.OVERVIEW_IMAGERY_REF
+import com.justneel.golfrangefinder.shared.imagery.OVERVIEW_IMAGERY_ZOOM
 import com.justneel.golfrangefinder.shared.model.Course
 import com.justneel.golfrangefinder.shared.model.CourseJson
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -69,7 +71,16 @@ class FileCourseRepository @Inject constructor(
                 }
             }.awaitAll()
         }
+        // The image of the whole course gives the map ground between the holes. The course works without it.
+        runCatching { api.mosaic(osmId, zoom = OVERVIEW_IMAGERY_ZOOM) }.onSuccess { saveImagery(osmId, OVERVIEW_IMAGERY_REF, it) }
         return course
+    }
+
+    override suspend fun overview(osmId: Long): StoredImagery? {
+        imagery(osmId, OVERVIEW_IMAGERY_REF)?.let { return it }
+        if (get(osmId) == null) return null
+        runCatching { apiProvider.client().mosaic(osmId, zoom = OVERVIEW_IMAGERY_ZOOM) }.onSuccess { saveImagery(osmId, OVERVIEW_IMAGERY_REF, it) }
+        return imagery(osmId, OVERVIEW_IMAGERY_REF)
     }
 
     override suspend fun delete(osmId: Long) {

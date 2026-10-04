@@ -18,6 +18,13 @@ interface CourseRepository {
     /** The image saved for one hole of a course, or null if there isn't one. */
     suspend fun imagery(osmId: Long, holeRef: Int): StoredImagery?
 
+    /**
+     * The image of the whole course, which the map draws under the hole images. It's saved with the course. A course
+     * downloaded before it was saved gets it the first time it's asked for, and the result is null if the server can't be
+     * reached.
+     */
+    suspend fun overview(osmId: Long): StoredImagery?
+
     /** Downloads a course, its scorecard, and an image of each hole from the server and saves them. Imagery is best effort. */
     suspend fun download(osmId: Long): Course
 

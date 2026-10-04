@@ -258,7 +258,7 @@ class RoundViewModelTest {
     }
 
     @Test
-    fun savingPuttsCompletesTheHoleAndPointsToTheNextTee() = runTest(dispatcher) {
+    fun savingPuttsMovesToTheNextHoleAndPointsToItsTee() = runTest(dispatcher) {
         val viewModel = createViewModel(backgroundScope)
         locations.emit(fix(tee))
         swings.emit(SwingEvent(System.currentTimeMillis(), 900.0, 700))
@@ -270,23 +270,39 @@ class RoundViewModelTest {
 
         viewModel.onPuttsConfirmed(2)
 
+        // The round is on the next hole at once, and the player is on the way to its tee.
         val state = viewModel.uiState.value
-        assertThat(state.phase).isEqualTo(HolePhase.HoleComplete)
+        assertThat(state.phase).isEqualTo(HolePhase.Playing)
+        assertThat(state.holeRef).isEqualTo(2)
         assertThat(state.nextTee?.holeRef).isEqualTo(2)
         assertThat(state.nextTee?.yards).isGreaterThan(0)
     }
 
     @Test
-    fun walkingToTheNextTeeStartsTheNextHole() = runTest(dispatcher) {
+    fun gettingToTheTeeEndsTheWalkToIt() = runTest(dispatcher) {
         val viewModel = createViewModel(backgroundScope)
         locations.emit(fix(tee))
         viewModel.onMarkOnGreen()
         viewModel.onPuttsConfirmed(2)
+        assertThat(viewModel.uiState.value.nextTee).isNotNull()
 
         locations.emit(fix(hole2.tee))
 
         assertThat(viewModel.uiState.value.holeRef).isEqualTo(2)
-        assertThat(viewModel.uiState.value.phase).isEqualTo(HolePhase.Playing)
+        assertThat(viewModel.uiState.value.nextTee).isNull()
+    }
+
+    @Test
+    fun onceAtTheTeeAWanderingFixDoesNotBringTheWalkBack() = runTest(dispatcher) {
+        val viewModel = createViewModel(backgroundScope)
+        locations.emit(fix(tee))
+        viewModel.onMarkOnGreen()
+        viewModel.onPuttsConfirmed(2)
+        locations.emit(fix(hole2.tee))
+
+        locations.emit(fix(north(hole2.tee, 40.0)))
+
+        assertThat(viewModel.uiState.value.nextTee).isNull()
     }
 
     @Test

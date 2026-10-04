@@ -11,6 +11,9 @@ import javax.inject.Singleton
 interface HoleImageryLoader {
     /** The image saved for one hole, or null if the phone has none. */
     suspend fun forHole(courseId: Long, holeRef: Int): HoleImagery?
+
+    /** The image of the whole course, or null if the phone doesn't have it and can't get it. */
+    suspend fun overview(courseId: Long): HoleImagery?
 }
 
 /**
@@ -32,6 +35,20 @@ class DecodingHoleImageryLoader @Inject constructor(
         synchronized(cache) { if (cache.containsKey(key)) return@withContext cache[key] }
         val decoded = courseRepository.imagery(courseId, holeRef)?.let { runCatching { HoleImagery.decode(it.jpeg, it.boundsJson) }.getOrNull() }
         synchronized(cache) { cache[key] = decoded }
+        decoded
+    }
+
+    /** The course-wide image is big, and one course is in play at a time, so only one stays decoded. */
+    private var overviewFor: Long? = null
+    private var overviewImage: HoleImagery? = null
+
+    override suspend fun overview(courseId: Long): HoleImagery? = withContext(ioDispatcher) {
+        synchronized(this@DecodingHoleImageryLoader) { if (overviewFor == courseId && overviewImage != null) return@withContext overviewImage }
+        val decoded = courseRepository.overview(courseId)?.let { runCatching { HoleImagery.decode(it.jpeg, it.boundsJson) }.getOrNull() }
+        synchronized(this@DecodingHoleImageryLoader) {
+            overviewFor = courseId
+            overviewImage = decoded
+        }
         decoded
     }
 

@@ -175,8 +175,6 @@ class RoundSession @Inject constructor(
 
     fun finishHole(putts: Int, strokeAdjustment: Int = 0) = change { RoundEngine.finishHole(it, putts, strokeAdjustment) }
 
-    fun startNextHole() = change { RoundEngine.advanceToNextHole(it) }
-
     /** Ends the round and saves it to the round history. Holes already scored are kept. */
     fun endRound() = change { RoundEngine.endRound(it) }
 

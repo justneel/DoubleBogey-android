@@ -106,5 +106,5 @@ class ScorecardViewModel @Inject constructor(
 
     /** The hole is being played until it's saved. Once it is, the next hole starts when the player moves on. */
     private fun isBeingPlayed(round: RoundState, holeRef: Int) =
-        round.currentHole.ref == holeRef && round.phase != HolePhase.HoleComplete && round.phase != HolePhase.RoundComplete
+        round.currentHole.ref == holeRef && round.phase != HolePhase.RoundComplete
 }

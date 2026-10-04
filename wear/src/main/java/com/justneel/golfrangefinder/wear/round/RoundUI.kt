@@ -45,30 +45,22 @@ class RoundUI(
             confirm != null -> RatingUI(confirm, viewModel::onShotRated, viewModel::onBackToClubs)
             menuOpen -> RoundMenuUI(menuActions(state), onClose = { menuOpen = false })
             state.phase == HolePhase.OnGreen -> GreenUI(state.holeRef, state.shots, state.puttSuggestion, viewModel::onPuttsConfirmed)
-            state.phase == HolePhase.HoleComplete -> {
-                val nextTee = state.nextTee
-                if (nextTee != null) {
-                    NextTeeUI(nextTee, state.nextImagery, onOpenMenu = { menuOpen = true })
-                } else {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(stringResource(R.string.waiting_for_gps)) }
-                }
-            }
+            // The way to the tee of the hole being played, until the player gets there.
+            state.nextTee != null -> NextTeeUI(state.nextTee, state.imagery, onOpenMenu = { menuOpen = true })
             else -> HoleUI(state, state.scene, onOpenMenu = { menuOpen = true })
         }
     }
 
     private fun menuActions(state: RoundViewState) = RoundMenuActions(
-        holeComplete = state.phase == HolePhase.HoleComplete,
         onAddShot = viewModel::onAddShot,
         onOnGreen = viewModel::onMarkOnGreen,
-        onStartNextHole = viewModel::onStartNextHole,
         onEndRound = viewModel::onEndRound,
         simulation = if (state.simulationEnabled) {
             SimulationActions(
                 onHit150 = { viewModel.simulateHit(150) },
                 onHit250 = { viewModel.simulateHit(250) },
                 onWalkToGreen = viewModel::simulateWalkToGreen,
-                onWalkToNextTee = viewModel::simulateWalkToNextTee,
+                onWalkToTee = viewModel::simulateWalkToTee,
             )
         } else {
             null

@@ -20,6 +20,7 @@ import com.justneel.golfrangefinder.shared.scene.WalkLayout
 import com.justneel.golfrangefinder.shared.round.ClubStats
 import com.justneel.golfrangefinder.shared.round.ClubSuggester
 import com.justneel.golfrangefinder.shared.round.HolePhase
+import com.justneel.golfrangefinder.shared.round.RoundEngine
 import com.justneel.golfrangefinder.shared.round.RoundState
 import com.justneel.golfrangefinder.shared.round.Shot
 import com.justneel.golfrangefinder.shared.round.ShotRating
@@ -69,6 +70,7 @@ class RoundViewModel @Inject constructor(
     private var strokeAdjustment = 0
     private var greenPanelHidden = false
     private var lastPhase: HolePhase? = null
+    private var arrivedAtTeeOf: Int? = null
     private var accuracyMeters: Float? = null
     private var watchConnected = false
     private var watchEnabled = true
@@ -79,6 +81,8 @@ class RoundViewModel @Inject constructor(
 
     private var imageryFor: Pair<Long, Int>? = null
     private var imagery: com.justneel.golfrangefinder.holemap.HoleImagery? = null
+    private var backdrop: com.justneel.golfrangefinder.holemap.HoleImagery? = null
+    private var backdropFor: Long? = null
     private var locationJob: Job? = null
 
     init {
@@ -119,7 +123,7 @@ class RoundViewModel @Inject constructor(
     fun onSimulateStep(direction: SimulationDirection, meters: Double = SimulationSpeed.START_METERS) {
         val round = session.state.value.round ?: return
         val from = simulator.position.value ?: round.position ?: return
-        val up = Geo.bearingDegrees(from, upTarget(round, from))
+        val up = upBearing(round, from)
         val bearing = when (direction) {
             SimulationDirection.Up -> up
             SimulationDirection.Right -> up + 90.0
@@ -135,19 +139,48 @@ class RoundViewModel @Inject constructor(
         publish()
     }
 
-    /** The point that is straight up on the map: the next tee while walking to it, otherwise the target on the hole. */
-    private fun upTarget(round: RoundState, from: LatLng): LatLng {
-        val next = round.nextHole
-        return if (round.phase == HolePhase.HoleComplete && next != null) WalkLayout.teePoint(next, from) else HoleLayout.aimPoint(round.currentHole, from)
-    }
+    /** The compass bearing that is straight up on the map: toward the tee while walking to it, otherwise toward the target on the hole, or the hole's own direction near the green. */
+    private fun upBearing(round: RoundState, from: LatLng): Double =
+        if (isWalkingToTee(round)) {
+            Geo.bearingDegrees(from, WalkLayout.teePoint(round.currentHole, from))
+        } else {
+            HoleLayout.upBearing(round.currentHole, from, holdDirectionNearGreen = true)
+        }
+
+    /**
+     * True while the player is on the way to the tee of the hole being played. Once the player has been at the tee,
+     * GPS that wanders a little farther doesn't bring the way back.
+     */
+    private fun isWalkingToTee(round: RoundState): Boolean = arrivedAtTeeOf != round.currentHole.ref && RoundEngine.isWalkingToTee(round)
 
     // --- Measuring on the map ---
 
-    /** Puts the measuring target at [position], on the hole on the map, or takes it away when [position] is null. */
+    /**
+     * Puts the measuring target at [position], on the hole on the map, or takes it away when [position] is null. A tap
+     * far from the hole's ground, such as in the trees well past the edge of the fairway, or well behind the player, away from the green,
+     * isn't a request to measure there, so it's ignored and the target stays where it was.
+     */
     fun onTargetChanged(position: LatLng?) {
+        if (position != null && !isWorthMeasuring(position)) return
         target = position
         targetHoleRef = uiStateFlow.value.holeRef
         publish()
+    }
+
+    /** True when a tap at [spot] could be a request to measure: on or near the hole's ground, and not well behind the player. */
+    private fun isWorthMeasuring(spot: LatLng): Boolean {
+        val state = uiStateFlow.value
+        val hole = state.hole ?: return false
+        if (hole.distanceFromPlayMeters(spot) > MEASURE_MAX_OFF_COURSE_METERS) return false
+        // "Behind" is away from the green, measured along the line from the player to it.
+        val player = state.position.takeIf { state.isCurrentHole } ?: hole.tee
+        val green = hole.pin ?: hole.green?.let(Geo::centroid) ?: hole.line.last()
+        val toGreen = Geo.toLocal(player, green)
+        val toSpot = Geo.toLocal(player, spot)
+        val length = kotlin.math.hypot(toGreen.x, toGreen.y)
+        if (length < 1.0) return true
+        val along = (toSpot.x * toGreen.x + toSpot.y * toGreen.y) / length
+        return along >= -MEASURE_MAX_BEHIND_METERS
     }
 
     // --- Moving around the course ---
@@ -256,7 +289,6 @@ class RoundViewModel @Inject constructor(
 
     fun onSaveHole() = session.finishHole(uiStateFlow.value.putts, strokeAdjustment)
 
-    fun onStartNextHole() = session.startNextHole()
 
     fun onEndRound() = session.endRound()
 
@@ -276,11 +308,12 @@ class RoundViewModel @Inject constructor(
         // A new round starts with the virtual player on the tee. Moving publishes again, so the round is marked as placed first.
         if (simulating && simulator.placedForRound != round.roundId) {
             simulator.placedForRound = round.roundId
-            moveSimulatedPlayer(playing.tee)
+            moveSimulatedPlayer(round.currentHole.tee)
         }
         // A new hole starts with a clean slate: the map follows the player, and nothing is half-confirmed.
         if (lastPlayedHoleRef != playing.ref) {
             lastPlayedHoleRef = playing.ref
+            arrivedAtTeeOf = null
             viewedHoleRef = null
             putts = null
             strokeAdjustment = 0
@@ -288,6 +321,14 @@ class RoundViewModel @Inject constructor(
             selectedClubId = null
             confirmDismissed = false
         }
+        // Standing at the tee ends the walk to it for this hole.
+        val position = round.position
+        if (position != null && round.phase == HolePhase.Playing &&
+            Geo.distanceMeters(position, WalkLayout.teePoint(playing, position)) <= RoundEngine.ARRIVE_AT_TEE_METERS
+        ) {
+            arrivedAtTeeOf = playing.ref
+        }
+        val walking = isWalkingToTee(round)
         // The panel is shown again each time the player gets to the green.
         if (round.phase != lastPhase) {
             lastPhase = round.phase
@@ -295,9 +336,8 @@ class RoundViewModel @Inject constructor(
         }
         val viewed = round.holes.firstOrNull { it.ref == viewedHoleRef } ?: playing
         val viewedIndex = round.holes.indexOfFirst { it.ref == viewed.ref }
-        // While walking to the next tee, the map shows the next hole.
-        val walkingTo = round.nextHole.takeIf { viewed.ref == playing.ref && round.phase == HolePhase.HoleComplete }
-        loadImagery(round.course.osmId, (walkingTo ?: viewed).ref)
+        loadImagery(round.course.osmId, viewed.ref)
+        loadBackdrop(round.course.osmId)
 
         uiStateFlow.value = uiStateFlow.value.copy(
             loading = false,
@@ -311,24 +351,39 @@ class RoundViewModel @Inject constructor(
             canGoToPreviousHole = viewedIndex > 0,
             canGoToNextHole = viewedIndex < round.holes.lastIndex,
             phase = round.phase,
+            walkingToTee = walking && viewed.ref == playing.ref,
             shotsOnHole = round.shots.size,
             lastShotYards = lastShotYards(round),
             position = round.position,
             accuracyMeters = accuracyMeters,
-            imagery = imagery.takeIf { imageryFor == round.course.osmId to (walkingTo ?: viewed).ref },
+            imagery = imagery.takeIf { imageryFor == round.course.osmId to viewed.ref },
+            backdrop = backdrop.takeIf { backdropFor == round.course.osmId },
             watchConnected = watchConnected,
             watchEnabled = watchEnabled,
             putts = putts ?: round.puttSuggestion,
             strokeAdjustment = strokeAdjustment,
             greenPanelHidden = greenPanelHidden,
             confirm = buildConfirmState(round),
-            nextHoleRef = round.nextHole?.ref,
-            nextHole = round.nextHole,
+            nextHoleRef = round.holes.getOrNull(viewedIndex + 1)?.ref,
             shots = shotsOnMap(round, viewed.ref),
             measureTarget = target.takeIf { targetHoleRef == viewed.ref },
             simulating = simulating,
             finishedRoundId = sessionState.finishedRoundId,
         )
+    }
+
+    /** Loads the image of the whole course, once for each course. */
+    private fun loadBackdrop(courseId: Long) {
+        if (backdropFor == courseId) return
+        backdropFor = courseId
+        backdrop = null
+        viewModelScope.launch {
+            val loaded = imageryLoader.overview(courseId)
+            if (backdropFor == courseId) {
+                backdrop = loaded
+                publish()
+            }
+        }
     }
 
     /** Loads the image of the hole on the map, whenever that hole changes. */
@@ -383,6 +438,15 @@ class RoundViewModel @Inject constructor(
 
     private companion object {
         const val MAX_PUTTS = 9
+
+        /**
+         * A tap farther than this from the hole's own ground, meaning its line of play, fairways, green, hazards, and
+         * tees, isn't a place to measure to.
+         */
+        const val MEASURE_MAX_OFF_COURSE_METERS = 25.0
+
+        /** A tap farther than this behind the player, away from the green, isn't a place to measure to. */
+        const val MEASURE_MAX_BEHIND_METERS = 30.0
 
         /** How many strokes the shots stepper can add to the ones recorded. */
         const val MAX_SHOT_ADJUSTMENT = 20

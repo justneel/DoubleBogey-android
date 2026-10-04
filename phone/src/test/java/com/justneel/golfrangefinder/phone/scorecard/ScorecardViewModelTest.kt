@@ -76,7 +76,7 @@ class ScorecardViewModelTest {
     }
 
     @Test
-    fun aSavedHoleCountsTowardTheTotalsAndTheNextIsUpcomingUntilStarted() = runTest(dispatcher) {
+    fun aSavedHoleCountsTowardTheTotalsAndTheNextIsCurrentAtOnce() = runTest(dispatcher) {
         round()
         val viewModel = ScorecardViewModel(session)
 
@@ -86,24 +86,12 @@ class ScorecardViewModelTest {
         assertThat(state.rows.first().status).isEqualTo(HoleStatus.Played)
         assertThat(state.rows.first().strokes).isEqualTo(4)
         assertThat(state.rows.first().putts).isEqualTo(2)
-        // The player hasn't started the next hole yet.
-        assertThat(state.rows.drop(1).map { it.status }).containsExactly(HoleStatus.Upcoming, HoleStatus.Upcoming)
+        // The next hole starts as soon as a hole is saved.
+        assertThat(state.rows.drop(1).map { it.status }).containsExactly(HoleStatus.Current, HoleStatus.Upcoming).inOrder()
         assertThat(state.strokes).isEqualTo(4)
         assertThat(state.putts).isEqualTo(2)
         assertThat(state.scoreToPar).isEqualTo(1)
         assertThat(state.holesPlayed).isEqualTo(1)
-    }
-
-    @Test
-    fun theNextHoleBecomesCurrentOnceStarted() = runTest(dispatcher) {
-        round()
-        val viewModel = ScorecardViewModel(session)
-        saveHole(shots = 1, putts = 2)
-
-        update { RoundEngine.advanceToNextHole(it) }
-
-        assertThat(viewModel.uiState.value.rows.map { it.status })
-            .containsExactly(HoleStatus.Played, HoleStatus.Current, HoleStatus.Upcoming).inOrder()
     }
 
     @Test

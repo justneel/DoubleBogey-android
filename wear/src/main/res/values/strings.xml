@@ -38,7 +38,6 @@
     </plurals>
     <string name="hole_score">Hole %1$d: %2$d</string>
     <string name="hole_score_detail">%1$d shots, %2$d putts</string>
-    <string name="menu_start_next_hole">I\'m at the tee</string>
     <string name="done">Done</string>
     <string name="menu_add_shot">Add missed shot</string>
     <string name="menu_on_green">I\'m on the green</string>
@@ -47,7 +46,7 @@
     <string name="sim_hit_150">Sim: hit 150 yd</string>
     <string name="sim_hit_250">Sim: hit 250 yd</string>
     <string name="sim_walk_to_green">Sim: walk to green</string>
-    <string name="sim_walk_to_tee">Sim: walk to next tee</string>
+    <string name="sim_walk_to_tee">Walk to tee</string>
     <string name="course_not_found">Course not found</string>
     <string name="start_on_phone_title">Start a round on your phone</string>
     <string name="start_on_phone_hint">Open the app on your phone, choose a course, and tap Start round.</string>

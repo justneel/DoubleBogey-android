@@ -72,6 +72,7 @@ class RoundViewModelTest {
     private val connection = MutableStateFlow(false)
     private val savedRounds = mutableListOf<Round>()
     private val images = mutableMapOf<Pair<Long, Int>, HoleImagery>()
+    private var overviewImage: HoleImagery? = null
     private val simulator = LocationSimulator()
     private val appSettings = MutableStateFlow(AppSettings())
     private val sentPositions = mutableListOf<LatLng>()
@@ -95,6 +96,7 @@ class RoundViewModelTest {
         },
         imageryLoader = object : HoleImageryLoader {
             override suspend fun forHole(courseId: Long, holeRef: Int) = images[courseId to holeRef]
+            override suspend fun overview(courseId: Long) = overviewImage
         },
         locationSource = object : PlayerLocationSource { override fun locations() = locations },
         watchConnection = object : WatchConnection { override fun connected() = connection },
@@ -192,7 +194,7 @@ class RoundViewModelTest {
         val viewModel = createViewModel()
         viewModel.onNextHole()
 
-        update { RoundEngine.advanceToNextHole(RoundEngine.finishHole(RoundEngine.markOnGreen(it), putts = 2)) }
+        update { RoundEngine.finishHole(RoundEngine.markOnGreen(it), putts = 2) }
 
         assertThat(viewModel.uiState.value.holeRef).isEqualTo(2)
         assertThat(viewModel.uiState.value.isCurrentHole).isTrue()
@@ -365,7 +367,7 @@ class RoundViewModelTest {
         update { RoundEngine.markOnGreen(it) }
         viewModel.onPuttsChanged(3)
 
-        update { RoundEngine.advanceToNextHole(RoundEngine.finishHole(it, putts = 6)) }
+        update { RoundEngine.finishHole(it, putts = 6) }
 
         // The suggestion is the round's average, and never more than 4.
         assertThat(viewModel.uiState.value.putts).isEqualTo(4)
@@ -525,10 +527,11 @@ class RoundViewModelTest {
     @Test
     fun whileWalkingToTheNextTeeUpPointsAtIt() = runTest(dispatcher) {
         simulate()
-        val onGreen = RoundEngine.markOnGreen(startRound())
-        update { RoundEngine.finishHole(onGreen, putts = 2) }
+        startRound()
         val viewModel = createViewModel()
         val before = simulator.position.value!!
+        // Hole 1 is saved with the player at its tee. The round moves to hole 2, whose tee is far away.
+        update { RoundEngine.finishHole(RoundEngine.markOnGreen(it.copy(position = before)), putts = 2) }
 
         viewModel.onSimulateStep(SimulationDirection.Up)
 
@@ -539,20 +542,76 @@ class RoundViewModelTest {
 
     @Test
     fun savingAHoleStartsTheWalkToTheNextTee() = runTest(dispatcher) {
-        val onGreen = RoundEngine.markOnGreen(startRound())
-        update { RoundEngine.finishHole(onGreen, putts = 2) }
+        startRound()
+        // The player saves hole 1 from its green, a long way from the tee of hole 2.
+        update { RoundEngine.finishHole(RoundEngine.markOnGreen(it.copy(position = course.holes[0].line.last())), putts = 2) }
 
         val state = createViewModel().uiState.value
 
-        assertThat(state.walkingToNextTee).isTrue()
-        assertThat(state.nextHole?.ref).isEqualTo(2)
+        // The screen is already on the next hole, with the way to its tee.
+        assertThat(state.walkingToTee).isTrue()
+        assertThat(state.holeRef).isEqualTo(2)
+        assertThat(state.hole?.ref).isEqualTo(2)
+        assertThat(state.currentHoleRef).isEqualTo(2)
+        assertThat(state.isCurrentHole).isTrue()
+    }
+
+    @Test
+    fun whileWalkingTheNextHoleStartsWithNoShots() = runTest(dispatcher) {
+        val shot = com.justneel.golfrangefinder.shared.round.Shot(1, 1, "7i", ShotRating.Good, course.holes[0].tee, 0L, 150)
+        startRound()
+        update { RoundEngine.markOnGreen(it.copy(shots = listOf(shot), position = course.holes[0].line.last())) }
+        update { RoundEngine.finishHole(it, putts = 2) }
+
+        val state = createViewModel().uiState.value
+
+        assertThat(state.walkingToTee).isTrue()
+        assertThat(state.shotsOnHole).isEqualTo(0)
+        assertThat(state.shots).isEmpty()
+        assertThat(state.lastShotYards).isNull()
+        assertThat(state.confirm).isNull()
+    }
+
+    @Test
+    fun whileWalkingTheMapShowsTheNextHolesImage() = runTest(dispatcher) {
+        val second = imagery()
+        images[course.osmId to 2] = second
+        val onGreen = RoundEngine.markOnGreen(startRound())
+        update { RoundEngine.finishHole(onGreen, putts = 2) }
+
+        assertThat(createViewModel().uiState.value.imagery).isSameInstanceAs(second)
+    }
+
+    @Test
+    fun gettingToTheTeeEndsTheWalkAndAWanderingFixDoesNotBringItBack() = runTest(dispatcher) {
+        startRound()
+        update { RoundEngine.finishHole(RoundEngine.markOnGreen(it.copy(position = course.holes[0].line.last())), putts = 2) }
+        val viewModel = createViewModel()
+        assertThat(viewModel.uiState.value.walkingToTee).isTrue()
+
+        update { it.copy(position = course.holes[1].tee) }
+        assertThat(viewModel.uiState.value.walkingToTee).isFalse()
+        assertThat(viewModel.uiState.value.holeRef).isEqualTo(2)
+
+        // GPS wanders 40 m off. The player has been at the tee, so the way to it doesn't come back.
+        update { it.copy(position = north(course.holes[1].tee, 40.0)) }
+        assertThat(viewModel.uiState.value.walkingToTee).isFalse()
+    }
+
+    @Test
+    fun theImageOfTheWholeCourseIsLoadedForTheMap() = runTest(dispatcher) {
+        val whole = imagery()
+        overviewImage = whole
+        startRound()
+
+        assertThat(createViewModel().uiState.value.backdrop).isSameInstanceAs(whole)
     }
 
     @Test
     fun thePlayerIsNotWalkingBeforeTheHoleIsSaved() = runTest(dispatcher) {
         startRound()
 
-        assertThat(createViewModel().uiState.value.walkingToNextTee).isFalse()
+        assertThat(createViewModel().uiState.value.walkingToTee).isFalse()
     }
 
     @Test
@@ -564,11 +623,11 @@ class RoundViewModelTest {
         val where = simulator.position.value
         sentPositions.clear()
 
-        update { RoundEngine.advanceToNextHole(it) }
+        update { it }
 
         assertThat(simulator.position.value).isEqualTo(where)
         assertThat(sentPositions).isEmpty()
-        assertThat(viewModel.uiState.value.walkingToNextTee).isFalse()
+        assertThat(viewModel.uiState.value.walkingToTee).isFalse()
     }
 
     @Test
@@ -714,7 +773,7 @@ class RoundViewModelTest {
         val viewModel = createViewModel()
         viewModel.onShotsChanged(2)
 
-        update { RoundEngine.advanceToNextHole(RoundEngine.finishHole(it, putts = 2, strokeAdjustment = 2)) }
+        update { RoundEngine.finishHole(it, putts = 2, strokeAdjustment = 2) }
 
         assertThat(viewModel.uiState.value.strokeAdjustment).isEqualTo(0)
     }
@@ -739,10 +798,142 @@ class RoundViewModelTest {
         viewModel.onGreenPanelHidden()
 
         // The hole is saved and the next one starts, then the player gets to its green.
-        update { RoundEngine.advanceToNextHole(RoundEngine.finishHole(it, putts = 2)) }
+        update { RoundEngine.finishHole(it, putts = 2) }
         update { RoundEngine.markOnGreen(it) }
 
         assertThat(viewModel.uiState.value.phase).isEqualTo(HolePhase.OnGreen)
         assertThat(viewModel.uiState.value.greenPanelHidden).isFalse()
+    }
+
+    @Test
+    fun nearTheGreenUpOnTheArrowsIsTheHolesDirectionNotTheWayToTheGreen() = runTest(dispatcher) {
+        simulate()
+        startRound()
+        val viewModel = createViewModel()
+        // 30 m east of the green of hole 1, which lies 300 m north of its tee.
+        val green = course.holes[0].line.last()
+        val beside = LatLng(green.lat, green.lon + 30.0 / (111_195.0 * kotlin.math.cos(Math.toRadians(green.lat))))
+        simulator.moveTo(beside)
+
+        viewModel.onSimulateStep(SimulationDirection.Up)
+
+        // The map is held to the hole's direction, so up is north. It isn't west, toward the green.
+        val moved = simulator.position.value!!
+        assertThat(moved.lat).isGreaterThan(beside.lat)
+        assertThat(moved.lon).isWithin(0.000001).of(beside.lon)
+    }
+
+    @Test
+    fun aTapFarFromTheHoleIsIgnored() = runTest(dispatcher) {
+        startRound()
+        val viewModel = createViewModel()
+        val near = north(course.holes[0].tee, 100.0)
+        viewModel.onTargetChanged(near)
+
+        // 400 m east of the hole is nowhere near it.
+        val faraway = LatLng(near.lat, near.lon + 0.005)
+        viewModel.onTargetChanged(faraway)
+
+        // The tap does nothing, and the target already there stays.
+        assertThat(viewModel.uiState.value.measureTarget).isEqualTo(near)
+    }
+
+    @Test
+    fun aFarTapDoesNotStartAMeasurementEither() = runTest(dispatcher) {
+        startRound()
+        val viewModel = createViewModel()
+
+        viewModel.onTargetChanged(LatLng(course.holes[0].tee.lat, course.holes[0].tee.lon + 0.005))
+
+        assertThat(viewModel.uiState.value.measureTarget).isNull()
+    }
+
+    @Test
+    fun aTapJustBesideTheLineOfPlayIsStillMeasured() = runTest(dispatcher) {
+        startRound()
+        val viewModel = createViewModel()
+        val tee = course.holes[0].tee
+        // About 15 m to the side of the line of play.
+        val beside = LatLng(tee.lat + 150.0 / 111_195.0, tee.lon + 15.0 / (111_195.0 * kotlin.math.cos(Math.toRadians(tee.lat))))
+
+        viewModel.onTargetChanged(beside)
+
+        assertThat(viewModel.uiState.value.measureTarget).isEqualTo(beside)
+    }
+
+    @Test
+    fun aTapWellOutsideTheGroundOfTheHoleIsIgnoredEvenIfItIsOnTheMap() = runTest(dispatcher) {
+        startRound()
+        val viewModel = createViewModel()
+        val tee = course.holes[0].tee
+        // About 50 m to the side of the line of play, in the rough, with no fairway or hazard there.
+        val farSide = LatLng(tee.lat + 150.0 / 111_195.0, tee.lon + 50.0 / (111_195.0 * kotlin.math.cos(Math.toRadians(tee.lat))))
+
+        viewModel.onTargetChanged(farSide)
+
+        assertThat(viewModel.uiState.value.measureTarget).isNull()
+    }
+
+    @Test
+    fun takingTheTargetAwayStillWorks() = runTest(dispatcher) {
+        startRound()
+        val viewModel = createViewModel()
+        viewModel.onTargetChanged(north(course.holes[0].tee, 100.0))
+
+        viewModel.onTargetChanged(null)
+
+        assertThat(viewModel.uiState.value.measureTarget).isNull()
+    }
+
+    private fun playerHalfwayUpHole1() {
+        startRound()
+        update { it.copy(position = north(course.holes[0].tee, 150.0)) }
+    }
+
+    @Test
+    fun aTapWellBehindThePlayerIsIgnored() = runTest(dispatcher) {
+        playerHalfwayUpHole1()
+        val viewModel = createViewModel()
+
+        // 60 m back toward the tee, past the 30 m the player can reach behind.
+        viewModel.onTargetChanged(north(course.holes[0].tee, 90.0))
+
+        assertThat(viewModel.uiState.value.measureTarget).isNull()
+    }
+
+    @Test
+    fun aTapJustBehindThePlayerStillMeasures() = runTest(dispatcher) {
+        playerHalfwayUpHole1()
+        val viewModel = createViewModel()
+        val justBehind = north(course.holes[0].tee, 130.0)
+
+        viewModel.onTargetChanged(justBehind)
+
+        assertThat(viewModel.uiState.value.measureTarget).isEqualTo(justBehind)
+    }
+
+    @Test
+    fun aTapAheadOfThePlayerMeasuresAndABehindTapDoesNotMoveIt() = runTest(dispatcher) {
+        playerHalfwayUpHole1()
+        val viewModel = createViewModel()
+        val ahead = north(course.holes[0].tee, 220.0)
+        viewModel.onTargetChanged(ahead)
+
+        viewModel.onTargetChanged(north(course.holes[0].tee, 40.0))
+
+        assertThat(viewModel.uiState.value.measureTarget).isEqualTo(ahead)
+    }
+
+    @Test
+    fun aTapToTheSideOfThePlayerMeasuresWhateverTheDistanceAlongTheHole() = runTest(dispatcher) {
+        playerHalfwayUpHole1()
+        val viewModel = createViewModel()
+        val tee = course.holes[0].tee
+        // Level with the player, 15 m to the east.
+        val beside = LatLng(tee.lat + 150.0 / 111_195.0, tee.lon + 15.0 / (111_195.0 * kotlin.math.cos(Math.toRadians(tee.lat))))
+
+        viewModel.onTargetChanged(beside)
+
+        assertThat(viewModel.uiState.value.measureTarget).isEqualTo(beside)
     }
 }

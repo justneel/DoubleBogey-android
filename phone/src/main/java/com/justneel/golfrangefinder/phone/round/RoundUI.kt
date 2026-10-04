@@ -6,6 +6,9 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -30,9 +33,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -48,7 +53,7 @@ import com.justneel.golfrangefinder.holemap.GolfColors
 import com.justneel.golfrangefinder.holemap.HoleMap
 import com.justneel.golfrangefinder.holemap.MapMeasure
 import com.justneel.golfrangefinder.holemap.ShotMarker
-import com.justneel.golfrangefinder.holemap.WalkMap
+import com.justneel.golfrangefinder.holemap.MapRoute
 import com.justneel.golfrangefinder.phone.R
 import com.justneel.golfrangefinder.shared.round.HolePhase
 import com.justneel.golfrangefinder.shared.scene.HoleLayout
@@ -118,7 +123,10 @@ class RoundUI(
                 viewModel.onTargetChanged(null)
             }
         }
-        LaunchedEffect(state.holeRef, state.walkingToNextTee) { mapView = MapView() }
+        LaunchedEffect(state.holeRef, state.walkingToTee) { mapView = MapView() }
+        val dimming by animateFloatAsState(if (state.walkingToTee) WALKING_DIMMING else 1f, tween(DIMMING_FADE_MS), label = "dimming")
+        // While walking to the tee, a dot travels from the player to it, over and over.
+        val routeProgress = rememberRouteProgress(state.walkingToTee)
         // The simulation arrows (debug builds) show for a few seconds after the last touch.
         var padVisible by remember { mutableStateOf(false) }
         var padTouches by remember { mutableIntStateOf(0) }
@@ -151,18 +159,24 @@ class RoundUI(
             }
             // Looking at another hole, or before the first GPS fix, the map starts at the tee.
             val player = state.position.takeIf { state.isCurrentHole } ?: hole.tee
-            // The map makes room for the shots already taken, which are behind the player.
-            val scene = remember(hole, player, frame, state.accuracyMeters, state.shots) {
-                HoleLayout.build(hole, player, frame = frame, accuracyMeters = state.accuracyMeters?.toDouble(), alsoShow = state.shots.map { it.position })
+            // After a hole is saved, this is the next hole, and the player is still on the way to its tee.
+            val teeSpot = if (state.walkingToTee) WalkLayout.teePoint(hole, player) else null
+            // A shot just behind the player stays on the map. One far behind is left to scroll off, so the map keeps
+            // zooming in as the player walks toward the green. On the way to a tee, the map turns so the tee is up,
+            // and fits the whole walk.
+            // The map faces the tee for the whole walk. Once the player gets there, it turns smoothly to the hole's direction.
+            val targetUp = if (teeSpot != null) Geo.bearingDegrees(player, teeSpot) else HoleLayout.upBearing(hole, player, holdDirectionNearGreen = true)
+            val turned = rememberTurnedBearing(walking = state.walkingToTee, target = targetUp)
+            val scene = remember(hole, player, frame, state.accuracyMeters, state.shots, teeSpot, turned.degrees) {
+                HoleLayout.build(
+                    hole, player, frame = frame, upBearing = turned.degrees, accuracyMeters = state.accuracyMeters?.toDouble(),
+                    // Near the green, the map goes back to the hole's own direction instead of turning to face the green.
+                    holdDirectionNearGreen = true,
+                    alsoShow = state.shots.map { Geo.pullToward(player, it.position, SHOT_ROOM_METERS) } + listOfNotNull(teeSpot),
+                )
             }
-            val next = state.nextHole
-            if (state.walkingToNextTee && next != null) {
-                // The hole is saved, so the map shows the way to the next tee.
-                val walk = remember(next, player, frame, state.accuracyMeters) {
-                    WalkLayout.build(next, player, state.accuracyMeters?.toDouble(), frame = frame)
-                }
-                WalkMap(walk, state.imagery, Modifier.fillMaxSize())
-            } else {
+            val offFairwayLight by animateFloatAsState(if (scene.playerOffFairway) 1f else 0f, tween(LIGHT_FADE_MS), label = "light")
+            run {
                 val placement = scene.placement
                 val aimSpot = hole.pin ?: hole.green?.let(Geo::centroid) ?: hole.line.last()
                 val measure = state.measureTarget?.let { spot ->
@@ -186,6 +200,21 @@ class RoundUI(
                     measure = measure, measureAlpha = measureFade.value, shots = shotMarkers,
                     // On another hole the map starts at the tee, so the trail stops at the last shot.
                     trailToPlayer = state.isCurrentHole,
+                    backdrop = state.backdrop,
+                    route = teeSpot?.let { MapRoute(placement.toScreen(it), Geo.distanceYards(player, it).roundToInt()) },
+                    routeProgress = routeProgress,
+                    // The distances to the hole's features mean nothing from far away, so they wait until the player is on the hole.
+                    // The distances to the hole's features mean nothing from far away, and they wait out the turn at the tee.
+                    showDistances = !state.walkingToTee && !turned.turning,
+                    // A straight line to the green, and a route around a dogleg. While walking to the tee, the route to the tee replaces them.
+                    straightLine = !state.walkingToTee && !turned.turning,
+                    // The walk to a tee may not be a straight line, so the ground around it isn't dimmed. The dimming comes
+                    // back gradually once the player is at the tee.
+                    dimming = dimming,
+                    // Off the fairway, more of the ground around the player and toward the green is lit, easing in and out as the player crosses the edge.
+                    offFairwayLight = offFairwayLight,
+                    // The rough beside the fairways and the green is lit too, so the hole isn't a bright strip in the dark.
+                    fairwayMarginMeters = FAIRWAY_MARGIN_METERS,
                 )
             }
 
@@ -199,11 +228,7 @@ class RoundUI(
             // Top: the hole, the watch and GPS, and the last shot.
             Column(Modifier.padding(top = statusBar + 8.dp, start = 14.dp, end = 14.dp)) {
                 androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    if (state.walkingToNextTee && next != null) {
-                        HoleChip(next.ref, next.effectivePar, next.lengthYards.roundToInt())
-                    } else {
-                        HoleChip(state.holeRef, state.par, state.lengthYards)
-                    }
+                    HoleChip(state.holeRef, state.par, state.lengthYards)
                     Column(horizontalAlignment = Alignment.End) {
                         if (state.watchEnabled) StatusChip(state.watchConnected)
                         ScorecardButton(onOpenScorecard, Modifier.padding(top = 10.dp))
@@ -215,7 +240,7 @@ class RoundUI(
                         }
                     }
                 }
-                state.lastShotYards?.takeIf { state.isCurrentHole && !state.walkingToNextTee }?.let { InfoChip(stringResource(R.string.last_shot_yards, it), Modifier.padding(top = 8.dp)) }
+                state.lastShotYards?.takeIf { state.isCurrentHole }?.let { InfoChip(stringResource(R.string.last_shot_yards, it), Modifier.padding(top = 8.dp)) }
                 state.confirm?.takeIf { it.dismissed }?.let {
                     InfoChip(stringResource(R.string.confirm_shot), Modifier.padding(top = 8.dp), onClick = viewModel::onConfirmReopened)
                 }
@@ -245,10 +270,6 @@ class RoundUI(
                         SaveScoreButton(viewModel::onGreenPanelShown)
                         HoleBar(state, viewModel::onPreviousHole, viewModel::onNextHole)
                     }
-                    state.phase == HolePhase.HoleComplete -> {
-                        HoleSavedPanel(state, viewModel::onStartNextHole)
-                        HoleBar(state, viewModel::onPreviousHole, viewModel::onNextHole)
-                    }
                     else -> {
                         ActionRow(viewModel::onAddShot, viewModel::onMarkOnGreen)
                         HoleBar(state, viewModel::onPreviousHole, viewModel::onNextHole)
@@ -274,6 +295,21 @@ class RoundUI(
         const val SCENE_WIDTH = 200.0
         const val SIDE_MARGIN_UNITS = 22.0
 
+        /** How dim the map is while the player walks to a tee: almost not at all. */
+        const val WALKING_DIMMING = 0.1f
+
+        /** How far past the edge of the fairways and the green the map is lit. */
+        const val FAIRWAY_MARGIN_METERS = 15f
+
+        /** How long the extra light for a player off the fairway takes to fade in or out. */
+        const val LIGHT_FADE_MS = 600
+
+        /** How long the dimming takes to come back once the player is at the tee. */
+        const val DIMMING_FADE_MS = 900
+
+        /** The map makes room for a shot this far behind the player, and no farther. */
+        const val SHOT_ROOM_METERS = 25.0
+
         /** How long a tapped measurement stays before it fades out, and how long the fade takes. */
         const val MEASURE_VISIBLE_MS = 8_000L
         const val MEASURE_FADE_MS = 600
@@ -286,6 +322,84 @@ class RoundUI(
         const val BOTTOM_CONTROLS_DP = 190f
     }
 }
+
+/**
+ * How far along the walk to the tee the traveling dot is, from 0 to 1. The dot travels the route, waits at the tee for
+ * [ROUTE_PAUSE_MS], then starts again. It's a function so the map reads it as it draws, and only the map is redrawn as
+ * the dot moves.
+ */
+@Composable
+private fun rememberRouteProgress(active: Boolean): () -> Float {
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(active) {
+        if (!active) {
+            progress.snapTo(0f)
+            return@LaunchedEffect
+        }
+        while (true) {
+            progress.snapTo(0f)
+            progress.animateTo(1f, tween(ROUTE_TRAVEL_MS, easing = LinearEasing))
+            delay(ROUTE_PAUSE_MS)
+        }
+    }
+    return { progress.value }
+}
+
+/** The direction that is up on the map, in compass degrees, and whether it's in the middle of turning. */
+private class TurnedBearing(val degrees: Double, val turning: Boolean)
+
+/** What [rememberTurnedBearing] keeps between frames. It isn't snapshot state, because it's only read while composing. */
+private class TurnTracker(var wasWalking: Boolean, var lastShown: Double) {
+    var from = 0.0
+    var startNanos = 0L
+    var turning = false
+    var generation = 0
+}
+
+/**
+ * The direction that is up on the map. It's [target] all the time, except when a walk to a tee ends: then it turns
+ * smoothly, over [TURN_MS], from the direction the map had during the walk to the new [target], taking the short way
+ * round. The map faces the tee for the whole walk, so the player always knows which way to go, and turns once they're there.
+ */
+@Composable
+private fun rememberTurnedBearing(walking: Boolean, target: Double): TurnedBearing {
+    val tracker = remember { TurnTracker(wasWalking = walking, lastShown = target) }
+    // The turn starts in the same pass that sees the walk end, so the first frame after it is still the old direction.
+    if (tracker.wasWalking && !walking) {
+        tracker.from = tracker.lastShown
+        tracker.startNanos = System.nanoTime()
+        tracker.turning = true
+        tracker.generation++
+    }
+    tracker.wasWalking = walking
+    var frame by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(tracker.generation) {
+        if (!tracker.turning) return@LaunchedEffect
+        while (System.nanoTime() - tracker.startNanos < TURN_MS * 1_000_000L) {
+            // Reading each frame's time asks for a new composition, which is what moves the map.
+            frame = withFrameNanos { it }
+        }
+        tracker.turning = false
+        frame = withFrameNanos { it }
+    }
+    // Reads the frame so the map is composed again for each one while turning.
+    @Suppress("UNUSED_VARIABLE") val tick = frame
+    val shown = if (tracker.turning) {
+        val progress = ((System.nanoTime() - tracker.startNanos) / (TURN_MS * 1_000_000.0)).coerceIn(0.0, 1.0)
+        tracker.from + Geo.angleDeltaDegrees(tracker.from, target) * FastOutSlowInEasing.transform(progress.toFloat())
+    } else {
+        target
+    }
+    tracker.lastShown = shown
+    return TurnedBearing(shown, tracker.turning)
+}
+
+/** How long the map takes to turn to the hole's direction once the player is at the tee. */
+private const val TURN_MS = 900
+
+/** How long the dot takes to travel from the player to the tee, and how long it waits before it starts again. */
+private const val ROUTE_TRAVEL_MS = 2_400
+private const val ROUTE_PAUSE_MS = 2_400L
 
 /** Asks for location permission if the phone doesn't have it, so the map can follow the player. */
 @Composable

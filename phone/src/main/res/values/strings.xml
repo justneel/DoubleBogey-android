@@ -165,8 +165,6 @@
     <string name="more_shots">More shots</string>
     <string name="fewer_putts">Fewer putts</string>
     <string name="more_putts">More putts</string>
-    <string name="hole_saved">Hole %1$d saved</string>
-    <string name="start_hole">Start hole %1$d</string>
     <string name="end_round">End round</string>
     <string name="end_round_question">End the round?</string>
     <string name="end_round_message">Save it to your round history, or discard it. The hole in progress isn\'t scored.</string>
@@ -176,7 +174,7 @@
     <string name="more">More</string>
     <string name="close">Close</string>
     <string name="simulate_location">Simulate location</string>
-    <string name="walk_to_tee_hint">Walk to the next tee, then start the hole.</string>
+    <string name="walk_to_tee">Walk to the tee</string>
     <string name="score_eagle">Eagle or better</string>
     <string name="score_birdie">Birdie</string>
     <string name="score_par">Par</string>

@@ -39,17 +39,7 @@ private val noop = {}
 @Composable
 fun MenuDuringAHole() {
     WatchPreview {
-        RoundMenuActions(holeComplete = false, onAddShot = noop, onOnGreen = noop, onStartNextHole = noop, onEndRound = noop)
-            .let { RoundMenuUI(it, onClose = {}) }
-    }
-}
-
-@PreviewTest
-@Preview(name = "Menu after a hole", device = ROUND_WATCH)
-@Composable
-fun MenuAfterAHole() {
-    WatchPreview {
-        RoundMenuActions(holeComplete = true, onAddShot = noop, onOnGreen = noop, onStartNextHole = noop, onEndRound = noop)
+        RoundMenuActions(onAddShot = noop, onOnGreen = noop, onEndRound = noop)
             .let { RoundMenuUI(it, onClose = {}) }
     }
 }
@@ -60,8 +50,8 @@ fun MenuAfterAHole() {
 fun MenuWithDebugControls() {
     WatchPreview {
         RoundMenuActions(
-            holeComplete = false, onAddShot = noop, onOnGreen = noop, onStartNextHole = noop, onEndRound = noop,
-            simulation = SimulationActions(onHit150 = noop, onHit250 = noop, onWalkToGreen = noop, onWalkToNextTee = noop),
+            onAddShot = noop, onOnGreen = noop, onEndRound = noop,
+            simulation = SimulationActions(onHit150 = noop, onHit250 = noop, onWalkToGreen = noop, onWalkToTee = noop),
         ).let { RoundMenuUI(it, onClose = {}) }
     }
 }
