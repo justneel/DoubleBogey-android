@@ -103,7 +103,7 @@ class RoundSession @Inject constructor(
      * Starts a new round on this watch, without the phone. The phone normally starts rounds, so this is for
      * debug builds. Replaces any round already in progress.
      */
-    fun start(courseId: Long, startingHole: Int) {
+    fun start(courseId: Long, startingHole: Int, teeId: String? = null) {
         stopSensors()
         stateFlow.value = SessionState(loading = true)
         scope.launch {
@@ -114,7 +114,7 @@ class RoundSession @Inject constructor(
             }
             val now = System.currentTimeMillis()
             val round = RoundMerge.revised(
-                RoundEngine.start(course, startingHole, UUID.randomUUID().toString(), now),
+                RoundEngine.start(course, startingHole, UUID.randomUUID().toString(), now, teeId),
                 Device.Watch, now, seenRevision,
             )
             begin(round, publish = true)

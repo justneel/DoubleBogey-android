@@ -23,6 +23,10 @@
 
     <string name="start_round">Start round</string>
     <string name="starting_hole">Starting hole</string>
+    <string name="tees">Tees</string>
+    <string name="tee_womens">%1$s (women\'s)</string>
+    <string name="tee_yards">%1$d yd</string>
+    <string name="tee_par">par %1$d</string>
     <string name="previous_hole">Previous hole</string>
     <string name="next_hole">Next hole</string>
     <string name="round_already_in_progress">A round is already in progress. Finish it before you start another.</string>

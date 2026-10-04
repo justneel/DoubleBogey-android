@@ -1,5 +1,7 @@
 package com.justneel.golfrangefinder.phone.coursedetail
 
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -7,10 +9,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -104,7 +108,7 @@ class CourseDetailUI(
                         )
                     },
                 )
-                StartRound(state)
+                StartRound(state, detail.tees)
                 HorizontalDivider(Modifier.padding(top = 8.dp))
             }
             items(detail.holes, key = { it.ref }) { hole ->
@@ -118,7 +122,7 @@ class CourseDetailUI(
     }
 
     @Composable
-    private fun StartRound(state: CourseDetailViewState) {
+    private fun StartRound(state: CourseDetailViewState, tees: List<TeeChoice>) {
         val previousHole = stringResource(R.string.previous_hole)
         val nextHole = stringResource(R.string.next_hole)
         Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -129,6 +133,21 @@ class CourseDetailUI(
             Text(state.startingHole.toString(), Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.titleLarge)
             OutlinedButton(onClick = { viewModel.onStartingHoleChanged(1) }) {
                 Text("+", Modifier.semantics { contentDescription = nextHole })
+            }
+        }
+        if (tees.isNotEmpty()) {
+            Text(stringResource(R.string.tees), Modifier.padding(start = 16.dp, top = 8.dp), style = MaterialTheme.typography.labelLarge)
+            Row(
+                Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                tees.forEach { tee ->
+                    FilterChip(
+                        selected = tee.id == state.teeId,
+                        onClick = { viewModel.onTeeSelected(tee.id) },
+                        label = { Text(teeLabel(tee)) },
+                    )
+                }
             }
         }
         Button(
@@ -145,6 +164,14 @@ class CourseDetailUI(
             error != null ->
                 Text(stringResource(R.string.start_round_failed), Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.error)
         }
+    }
+
+    @Composable
+    private fun teeLabel(tee: TeeChoice): String {
+        val name = if (tee.gender == "w") stringResource(R.string.tee_womens, tee.name) else tee.name
+        val yards = tee.totalYards?.let { stringResource(R.string.tee_yards, it) }
+        val par = tee.par?.let { stringResource(R.string.tee_par, it) }
+        return listOfNotNull(name, yards, par).joinToString(" · ")
     }
 
     @Composable

@@ -2,6 +2,7 @@ package com.justneel.golfrangefinder.phone
 
 import androidx.compose.runtime.Composable
 import com.justneel.golfrangefinder.phone.coursedetail.CourseDetail
+import com.justneel.golfrangefinder.phone.coursedetail.TeeChoice
 import com.justneel.golfrangefinder.phone.coursedetail.HoleRow
 import com.justneel.golfrangefinder.phone.ui.theme.GolfRangefinderTheme
 import com.justneel.golfrangefinder.shared.model.Course
@@ -19,6 +20,17 @@ object Fixtures {
     val course: Course by lazy { CourseJson.decode(File("src/main/assets/courses/buchanan-fields.json").readText()) }
 
     /** What the course detail screen shows for [course], built the way the view model builds it. */
+    val courseDetailWithTees: CourseDetail by lazy {
+        courseDetail.copy(
+            tees = listOf(
+                TeeChoice("black", "Black", null, 6914, 72),
+                TeeChoice("blue", "Blue", null, 6513, 72),
+                TeeChoice("white", "White", null, 6052, 72),
+                TeeChoice("maroon", "Maroon", "w", 4872, 71),
+            ),
+        )
+    }
+
     val courseDetail: CourseDetail by lazy {
         CourseDetail(
             name = course.name ?: "Unnamed course",

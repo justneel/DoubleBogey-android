@@ -47,6 +47,17 @@ fun CourseDetail() {
 }
 
 @PreviewTest
+@Preview(name = "Course detail, choosing tees", device = PHONE)
+@Composable
+fun CourseDetailTees() {
+    PhonePreview {
+        CourseDetailUI(unused(), onBack = {}).Content(
+            CourseDetailViewState(detail = Success(Fixtures.courseDetailWithTees), startingHole = 1, teeId = "blue"),
+        )
+    }
+}
+
+@PreviewTest
 @Preview(name = "Course detail, round already in progress", device = PHONE)
 @Composable
 fun CourseDetailRoundInProgress() {

@@ -86,13 +86,13 @@ class RoundSession @Inject constructor(
     }
 
     /**
-     * Starts a round on [courseId] at [startingHole], and sends the course, its imagery, the club bag, and the
+     * Starts a round on [courseId] at [startingHole], played from the scorecard tee [teeId] when given, and sends the course, its imagery, the club bag, and the
      * round to the watch. The round starts even when the watch can't be reached: [SessionState.watchSyncFailed]
      * is set, and the watch catches up when it connects.
      *
      * @throws RoundInProgressException if a round is already under way.
      */
-    suspend fun start(courseId: Long, startingHole: Int) = lock.withLock {
+    suspend fun start(courseId: Long, startingHole: Int, teeId: String? = null) = lock.withLock {
         loadSavedRound()
         if (stateFlow.value.round != null) throw RoundInProgressException()
         val course = courseRepository.get(courseId) ?: error("Course not found")
@@ -100,7 +100,7 @@ class RoundSession @Inject constructor(
 
         val now = System.currentTimeMillis()
         val round = RoundMerge.revised(
-            RoundEngine.start(course, startingHole, UUID.randomUUID().toString(), now),
+            RoundEngine.start(course, startingHole, UUID.randomUUID().toString(), now, teeId),
             Device.Phone, now, seenRevision,
         )
         // The hole images are large. The first holes go ahead of the round, so the watch has its first map at once. The

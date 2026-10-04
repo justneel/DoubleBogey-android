@@ -171,6 +171,32 @@ class ViewModelTests {
     }
 
     @Test
+    fun courseDetailStartsFromTheChosenTee() = runTest(dispatcher) {
+        val tees = listOf(
+            com.justneel.golfrangefinder.shared.scorecard.Tee("blue", "Blue", totalYards = 6000, par = 9),
+            com.justneel.golfrangefinder.shared.scorecard.Tee("red", "Red", totalYards = 5000, gender = "w", par = 8),
+        )
+        val holes = (1..3).map {
+            com.justneel.golfrangefinder.shared.scorecard.HoleCard(
+                it, par = if (it == 1) 4 else 3, parByTee = if (it == 1) mapOf("red" to 3) else emptyMap(),
+                yards = mapOf("blue" to 100, "red" to 90),
+            )
+        }
+        val card = com.justneel.golfrangefinder.shared.scorecard.Scorecard(5L, tees, holes)
+        val session = roundSession()
+        val viewModel = courseDetailViewModel(session, threeHoleCourse.withScorecard(card))
+
+        // The first tee that isn't the women's set is chosen to begin with.
+        assertThat(viewModel.uiState.value.teeId).isEqualTo("blue")
+        assertThat(viewModel.uiState.value.detail()!!.tees.map { it.par }).containsExactly(9, 8).inOrder()
+
+        viewModel.onTeeSelected("red")
+        viewModel.startRound()
+
+        coVerify { session.start(5L, 1, "red") }
+    }
+
+    @Test
     fun theStartingHoleWrapsAroundTheCourse() = runTest(dispatcher) {
         val viewModel = courseDetailViewModel(roundSession())
 
