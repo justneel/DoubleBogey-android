@@ -1,11 +1,22 @@
 package com.justneel.golfrangefinder.wear.data.imagery
 
-import com.justneel.golfrangefinder.holemap.CourseImagery
+import com.justneel.golfrangefinder.holemap.HoleImagery
+import kotlinx.coroutines.flow.SharedFlow
 
-/** Aerial imagery for the hole maps. A course without imagery still works. The map falls back to drawn shapes. */
+/** Aerial imagery for the hole maps, one image per hole. A hole without an image still works. The map falls back to drawn shapes. */
 interface ImageryRepository {
-    suspend fun forCourse(courseId: Long): CourseImagery?
+    /** The image of one hole, or null if the watch doesn't have it. */
+    suspend fun forHole(courseId: Long, holeRef: Int): HoleImagery?
 
-    /** Keeps imagery the phone sent. It replaces any imagery the watch had for the course, including the bundled image. */
-    suspend fun save(courseId: Long, jpeg: ByteArray, boundsJson: String)
+    /** True if the watch has the image of one hole, without reading it. */
+    suspend fun has(courseId: Long, holeRef: Int): Boolean
+
+    /**
+     * Keeps an image the phone sent. It replaces any image the watch had for the hole, including a bundled one.
+     * The images arrive after the round starts, so [saved] says when each one is ready.
+     */
+    suspend fun save(courseId: Long, holeRef: Int, jpeg: ByteArray, boundsJson: String)
+
+    /** The course and hole of each image as it's saved. */
+    val saved: SharedFlow<Pair<Long, Int>>
 }

@@ -53,10 +53,9 @@ fun <T> allocateWithoutConstructor(type: Class<T>): T {
     return unsafeClass.getMethod("allocateInstance", Class::class.java).invoke(unsafe, type) as T
 }
 
-/** Aerial imagery for the sample course. The phone app doesn't bundle it, so the previews read the watch app's copy. */
-val sampleImagery: com.justneel.golfrangefinder.holemap.CourseImagery by lazy {
-    com.justneel.golfrangefinder.holemap.CourseImagery.decode(
-        File("../wear/src/main/assets/imagery/${Fixtures.course.osmId}.jpg").readBytes(),
-        File("../wear/src/main/assets/imagery/${Fixtures.course.osmId}.json").readText(),
+/** The aerial image of one hole of the sample course. The phone app doesn't bundle it, so the previews read the watch app's copy. */
+fun sampleImagery(holeRef: Int): com.justneel.golfrangefinder.holemap.HoleImagery =
+    com.justneel.golfrangefinder.holemap.HoleImagery.decode(
+        File("../wear/src/main/assets/imagery/${Fixtures.course.osmId}/$holeRef.jpg").readBytes(),
+        File("../wear/src/main/assets/imagery/${Fixtures.course.osmId}/$holeRef.json").readText(),
     )!!
-}

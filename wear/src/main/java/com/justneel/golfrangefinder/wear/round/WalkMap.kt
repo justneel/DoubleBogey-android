@@ -16,7 +16,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.rememberTextMeasurer
 import com.justneel.golfrangefinder.shared.scene.ScreenPoint
 import com.justneel.golfrangefinder.shared.scene.WalkScene
-import com.justneel.golfrangefinder.holemap.CourseImagery
+import com.justneel.golfrangefinder.holemap.HoleImagery
 import com.justneel.golfrangefinder.holemap.PlacedLabel
 import com.justneel.golfrangefinder.holemap.drawImageryBackdrop
 import com.justneel.golfrangefinder.holemap.drawPill
@@ -29,7 +29,7 @@ import com.justneel.golfrangefinder.holemap.GolfColors
  * them), a dashed route between them, and the distance.
  */
 @Composable
-fun WalkMap(scene: WalkScene, imagery: CourseImagery?, modifier: Modifier = Modifier.fillMaxSize()) {
+fun WalkMap(scene: WalkScene, imagery: HoleImagery?, modifier: Modifier = Modifier.fillMaxSize()) {
     val textMeasurer = rememberTextMeasurer()
     Canvas(modifier) {
         val scale = size.minDimension / scene.size.toFloat()

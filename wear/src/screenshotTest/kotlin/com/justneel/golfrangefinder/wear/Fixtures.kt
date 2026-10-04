@@ -2,7 +2,7 @@ package com.justneel.golfrangefinder.wear
 
 import androidx.compose.runtime.Composable
 import androidx.wear.compose.material3.AppScaffold
-import com.justneel.golfrangefinder.holemap.CourseImagery
+import com.justneel.golfrangefinder.holemap.HoleImagery
 import com.justneel.golfrangefinder.shared.club.ClubBag
 import com.justneel.golfrangefinder.shared.geo.Geo
 import com.justneel.golfrangefinder.shared.geo.LatLng
@@ -23,12 +23,11 @@ object Fixtures {
 
     val course: Course by lazy { CourseJson.decode(File(assets, "courses/buchanan-fields.json").readText()) }
 
-    val imagery: CourseImagery by lazy {
-        CourseImagery.decode(
-            File(assets, "imagery/${course.osmId}.jpg").readBytes(),
-            File(assets, "imagery/${course.osmId}.json").readText(),
-        )!!
-    }
+    /** The aerial image of one hole. */
+    fun imagery(holeRef: Int): HoleImagery = HoleImagery.decode(
+        File(assets, "imagery/${course.osmId}/$holeRef.jpg").readBytes(),
+        File(assets, "imagery/${course.osmId}/$holeRef.json").readText(),
+    )!!
 
     fun hole(ref: Int): Hole = course.holes.first { it.ref == ref }
 

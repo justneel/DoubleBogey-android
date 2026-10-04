@@ -87,7 +87,7 @@ These notes come from each app's public App Store screenshots and from published
 
 ## Open questions
 
-- **Imagery detail.** The phone maps look soft because the watch gets one image of the whole course. Per-hole images at a higher zoom are the next step in `CLAUDE.md`, and the phone map needs them.
+- **Imagery detail.** Settled: each hole has its own zoom 19 image, so the phone map is sharp. The mocks use those images.
 - **Controls over the map.** The map should leave room for the controls at the bottom. `SceneFrame` can take a larger bottom margin on the phone.
 - **Tee boxes and handicap.** Neither exists in the data yet, so the mocks don't show a tee choice or a handicap.
 - **Full 18 holes.** The sample course has 9 holes. The starting-hole row needs a front 9 and back 9 shortcut for 18-hole courses.

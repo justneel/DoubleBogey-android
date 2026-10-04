@@ -5,7 +5,7 @@ import com.justneel.golfrangefinder.shared.geo.LatLng
 import com.justneel.golfrangefinder.shared.imagery.ImageBounds
 import com.justneel.golfrangefinder.shared.model.Course
 
-/** An aerial image of a course, saved on the phone. */
+/** An aerial image of one hole, saved on the phone. */
 class StoredImagery(val jpeg: ByteArray, val bounds: ImageBounds, val boundsJson: String)
 
 /** Courses on the phone: the ones downloaded from the server for offline use, plus searching the server for more. */
@@ -15,10 +15,10 @@ interface CourseRepository {
 
     suspend fun get(osmId: Long): Course?
 
-    /** The imagery saved with a course, or null if there isn't any. */
-    suspend fun imagery(osmId: Long): StoredImagery?
+    /** The image saved for one hole of a course, or null if there isn't one. */
+    suspend fun imagery(osmId: Long, holeRef: Int): StoredImagery?
 
-    /** Downloads a course, its scorecard, and its imagery from the server and saves them. Imagery is best effort. */
+    /** Downloads a course, its scorecard, and an image of each hole from the server and saves them. Imagery is best effort. */
     suspend fun download(osmId: Long): Course
 
     suspend fun delete(osmId: Long)

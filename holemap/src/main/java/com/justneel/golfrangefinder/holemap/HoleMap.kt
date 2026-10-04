@@ -36,7 +36,7 @@ import kotlin.math.roundToInt
 
 /** Draws a [HoleScene]: the hole from the player's position, with distance labels. */
 @Composable
-fun HoleMap(scene: HoleScene, imagery: CourseImagery? = null, modifier: Modifier = Modifier.fillMaxSize()) {
+fun HoleMap(scene: HoleScene, imagery: HoleImagery? = null, modifier: Modifier = Modifier.fillMaxSize()) {
     val textMeasurer = rememberTextMeasurer()
     Canvas(modifier) {
         // The scene is laid out in a rectangle of scene.width by scene.height units. Scale it to fit the canvas and center it.
@@ -130,7 +130,7 @@ fun HoleMap(scene: HoleScene, imagery: CourseImagery? = null, modifier: Modifier
  * Draws aerial imagery across the whole screen, dimmed. The hole's own features (fairway, green, bunkers,
  * water) are cut out of the dimming, so the area the player is working with stands out.
  */
-private fun DrawScope.drawAerialMap(scene: HoleScene, imagery: CourseImagery, scale: Float, offset: Offset) {
+private fun DrawScope.drawAerialMap(scene: HoleScene, imagery: HoleImagery, scale: Float, offset: Offset) {
     fun ScreenPoint.px() = Offset(offset.x + x.toFloat() * scale, offset.y + y.toFloat() * scale)
     fun List<ScreenPoint>.path() = map { it.px() }.smoothClosedPath()
 

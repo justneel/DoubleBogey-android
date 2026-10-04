@@ -18,13 +18,13 @@ import androidx.wear.compose.foundation.basicCurvedText
 import com.justneel.golfrangefinder.wear.R
 import kotlin.math.abs
 import kotlin.math.roundToInt
-import com.justneel.golfrangefinder.holemap.CourseImagery
+import com.justneel.golfrangefinder.holemap.HoleImagery
 import com.justneel.golfrangefinder.holemap.GolfColors
 
 /** After a hole: a map that leads the player to the next tee. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun NextTeeUI(nextTee: NextTeeState, imagery: CourseImagery?, onOpenMenu: () -> Unit) {
+fun NextTeeUI(nextTee: NextTeeState, imagery: HoleImagery?, onOpenMenu: () -> Unit) {
     Box(
         Modifier
             .fillMaxSize()

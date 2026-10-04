@@ -22,8 +22,8 @@ class DataLayerWatchSync @Inject constructor(
         sendJson(context, SyncPaths.course(course.osmId), CourseJson.encode(course))
     }
 
-    override suspend fun sendImagery(courseId: Long, jpeg: ByteArray, boundsJson: String) {
-        sendImageryItem(context, SyncPaths.imagery(courseId), jpeg, boundsJson)
+    override suspend fun sendImagery(courseId: Long, holeRef: Int, jpeg: ByteArray, boundsJson: String) {
+        sendImageryItem(context, SyncPaths.imagery(courseId, holeRef), jpeg, boundsJson)
     }
 
     override suspend fun sendBag(bag: ClubBag) {

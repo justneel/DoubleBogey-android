@@ -22,14 +22,14 @@ private fun nextTee(headingDegrees: Double?): NextTeeState {
 @Preview(name = "Walk to the next tee, facing away", device = ROUND_WATCH)
 @Composable
 fun WalkToNextTeeTurnRight() {
-    WatchPreview { NextTeeUI(nextTee(headingDegrees = 20.0), Fixtures.imagery, onOpenMenu = {}) }
+    WatchPreview { NextTeeUI(nextTee(headingDegrees = 20.0), Fixtures.imagery(2), onOpenMenu = {}) }
 }
 
 @PreviewTest
 @Preview(name = "Walk to the next tee, no compass", device = ROUND_WATCH)
 @Composable
 fun WalkToNextTeeNoCompass() {
-    WatchPreview { NextTeeUI(nextTee(headingDegrees = null), Fixtures.imagery, onOpenMenu = {}) }
+    WatchPreview { NextTeeUI(nextTee(headingDegrees = null), Fixtures.imagery(2), onOpenMenu = {}) }
 }
 
 private val noop = {}

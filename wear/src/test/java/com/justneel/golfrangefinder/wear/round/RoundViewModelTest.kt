@@ -2,7 +2,9 @@ package com.justneel.golfrangefinder.wear.round
 
 import androidx.lifecycle.SavedStateHandle
 import com.google.common.truth.Truth.assertThat
+import com.justneel.golfrangefinder.holemap.HoleImagery
 import com.justneel.golfrangefinder.shared.club.ClubBag
+import com.justneel.golfrangefinder.shared.imagery.ImageBounds
 import com.justneel.golfrangefinder.shared.geo.LatLng
 import com.justneel.golfrangefinder.shared.model.Course
 import com.justneel.golfrangefinder.shared.model.Hole
@@ -108,6 +110,19 @@ class RoundViewModelTest {
         phoneSync = object : PhoneSync { override suspend fun sendRoundCopy(copy: RoundSnapshot) { sentToPhone += copy } },
     )
 
+    /** Hole images on the watch, by course and hole. Tests add them to stand for images the phone sends. */
+    private val holeImages = mutableMapOf<Pair<Long, Int>, HoleImagery>()
+    private val imageSaved = MutableSharedFlow<Pair<Long, Int>>(extraBufferCapacity = 8)
+
+    private val imageryRepository = object : ImageryRepository {
+        override suspend fun forHole(courseId: Long, holeRef: Int) = holeImages[courseId to holeRef]
+        override suspend fun has(courseId: Long, holeRef: Int) = (courseId to holeRef) in holeImages
+        override suspend fun save(courseId: Long, holeRef: Int, jpeg: ByteArray, boundsJson: String) = Unit
+        override val saved = imageSaved
+    }
+
+    private fun imagery() = HoleImagery(mockk(relaxed = true), ImageBounds(0.0, 0.0, 1.0, 1.0, 1, 1))
+
     private fun createViewModel(
         scope: CoroutineScope,
         session: RoundSession = createSession(scope),
@@ -122,10 +137,7 @@ class RoundViewModelTest {
         roundRepository = roundRepository,
         headingSource = object : HeadingSource { override fun headingDegrees() = flowOf(0f) },
         simulation = SimulationController(),
-        imageryRepository = object : ImageryRepository {
-            override suspend fun forCourse(courseId: Long) = null
-            override suspend fun save(courseId: Long, jpeg: ByteArray, boundsJson: String) = Unit
-        },
+        imageryRepository = imageryRepository,
     )
 
     private fun fix(position: LatLng) = PlayerLocation(position, accuracyMeters = 4f, timestampMs = System.currentTimeMillis())
@@ -142,6 +154,63 @@ class RoundViewModelTest {
         assertThat(state.holeRef).isEqualTo(1)
         assertThat(state.scene).isNotNull()
         assertThat(state.scene!!.greenDistances!!.centerYards).isWithin(3.0).of(336.0)
+    }
+
+    @Test
+    fun theMapDrawsTheImageOfTheHoleBeingPlayed() = runTest(dispatcher) {
+        holeImages[7L to 1] = imagery()
+        val viewModel = createViewModel(backgroundScope)
+        locations.emit(fix(tee))
+
+        assertThat(viewModel.uiState.value.imagery).isNotNull()
+    }
+
+    @Test
+    fun anImageThatArrivesAfterTheRoundStartsAppearsOnTheMap() = runTest(dispatcher) {
+        val viewModel = createViewModel(backgroundScope)
+        locations.emit(fix(tee))
+        assertThat(viewModel.uiState.value.imagery).isNull()
+
+        // The phone sends the image after the round.
+        holeImages[7L to 1] = imagery()
+        imageSaved.emit(7L to 1)
+
+        assertThat(viewModel.uiState.value.imagery).isNotNull()
+    }
+
+    @Test
+    fun anImageOfAnotherHoleDoesNotChangeTheMap() = runTest(dispatcher) {
+        val viewModel = createViewModel(backgroundScope)
+        locations.emit(fix(tee))
+
+        holeImages[7L to 5] = imagery()
+        imageSaved.emit(7L to 5)
+
+        assertThat(viewModel.uiState.value.imagery).isNull()
+    }
+
+    @Test
+    fun theNextHolesImageIsReadyForTheWalkToItsTee() = runTest(dispatcher) {
+        holeImages[7L to 2] = imagery()
+        val viewModel = createViewModel(backgroundScope)
+        locations.emit(fix(tee))
+
+        assertThat(viewModel.uiState.value.imagery).isNull()
+        assertThat(viewModel.uiState.value.nextImagery).isNotNull()
+    }
+
+    @Test
+    fun theMapSwitchesToTheNextHolesImageWhenTheNextHoleStarts() = runTest(dispatcher) {
+        holeImages[7L to 1] = imagery()
+        val second = imagery().also { holeImages[7L to 2] = it }
+        val viewModel = createViewModel(backgroundScope)
+        locations.emit(fix(tee))
+        viewModel.onMarkOnGreen()
+        viewModel.onPuttsConfirmed(2)
+        locations.emit(fix(hole2.tee))
+
+        assertThat(viewModel.uiState.value.holeRef).isEqualTo(2)
+        assertThat(viewModel.uiState.value.imagery).isSameInstanceAs(second)
     }
 
     @Test

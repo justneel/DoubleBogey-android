@@ -100,11 +100,14 @@ class RoundSession @Inject constructor(
             RoundEngine.start(course, startingHole, UUID.randomUUID().toString(), now),
             Device.Phone, now, seenRevision,
         )
+        // The hole images are large. The first holes go ahead of the round, so the watch has its first map at once. The
+        // rest follow, in the order they're played, once everything else is sent.
+        val holesInPlayOrder = round.holes.map { it.ref }
         val synced = runCatching {
             // Old round copies would otherwise sit on the Data Layer until the next round.
             watchSync.deleteRoundCopies()
             watchSync.sendCourse(course)
-            courseRepository.imagery(courseId)?.let { watchSync.sendImagery(courseId, it.jpeg, it.boundsJson) }
+            holesInPlayOrder.take(FIRST_HOLE_IMAGES).forEach { sendHoleImage(courseId, it) }
             watchSync.sendBag(clubBagRepository.bag.first())
         }.isSuccess
 
@@ -112,6 +115,15 @@ class RoundSession @Inject constructor(
         stateFlow.value = SessionState(round = round, watchSyncFailed = !synced)
         persist()
         publishCopy()
+        scope.launch {
+            val failed = runCatching { holesInPlayOrder.drop(FIRST_HOLE_IMAGES).forEach { sendHoleImage(courseId, it) } }.isFailure
+            if (failed) stateFlow.update { it.copy(watchSyncFailed = true) }
+        }
+    }
+
+    /** Sends the saved image of one hole. A hole without an image is skipped, because the map works without one. */
+    private suspend fun sendHoleImage(courseId: Long, holeRef: Int) {
+        courseRepository.imagery(courseId, holeRef)?.let { watchSync.sendImagery(courseId, holeRef, it.jpeg, it.boundsJson) }
     }
 
     /** Continues the round saved on the phone. Returns false if there isn't one. */
@@ -232,5 +244,10 @@ class RoundSession @Inject constructor(
         if (snapshot == lastPublished) return
         lastPublished = snapshot
         outgoingCopy.value = snapshot
+    }
+
+    private companion object {
+        /** How many holes' images go to the watch before the round. */
+        const val FIRST_HOLE_IMAGES = 2
     }
 }

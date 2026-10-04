@@ -4,12 +4,18 @@ import android.content.Context
 import com.justneel.golfrangefinder.phone.data.server.ApiProvider
 import com.justneel.golfrangefinder.phone.di.IODispatcher
 import com.justneel.golfrangefinder.shared.api.CourseSummaryDto
+import com.justneel.golfrangefinder.shared.api.MosaicImage
 import com.justneel.golfrangefinder.shared.geo.LatLng
 import com.justneel.golfrangefinder.shared.imagery.ImageBounds
 import com.justneel.golfrangefinder.shared.model.Course
 import com.justneel.golfrangefinder.shared.model.CourseJson
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -19,7 +25,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Saves each downloaded course as a JSON file, with its imagery next to it, in the app's private storage.
+ * Saves each downloaded course as a JSON file, with an image of each hole next to it, in the app's private storage.
  * The first time it runs, it copies the courses bundled in `assets/courses`, so there's a course to try before
  * the server is set up.
  */
@@ -48,9 +54,9 @@ class FileCourseRepository @Inject constructor(
         File(directory, "$osmId.json").takeIf { it.exists() }?.let { CourseJson.decode(it.readText()) }
     }
 
-    override suspend fun imagery(osmId: Long): StoredImagery? = withContext(ioDispatcher) {
-        val image = File(imageryDirectory, "$osmId.jpg")
-        val bounds = File(imageryDirectory, "$osmId.json")
+    override suspend fun imagery(osmId: Long, holeRef: Int): StoredImagery? = withContext(ioDispatcher) {
+        val image = File(imageryDirectory, "$osmId/$holeRef.jpg")
+        val bounds = File(imageryDirectory, "$osmId/$holeRef.json")
         if (!image.exists() || !bounds.exists()) return@withContext null
         val boundsJson = bounds.readText()
         StoredImagery(image.readBytes(), ImageBounds.decode(boundsJson), boundsJson)
@@ -60,12 +66,16 @@ class FileCourseRepository @Inject constructor(
         val api = apiProvider.client()
         val course = api.course(osmId)
         withContext(ioDispatcher) { File(directory, "$osmId.json").writeText(CourseJson.encode(course)) }
-        // The course is usable without imagery, so a failure here doesn't fail the download.
-        runCatching { api.mosaic(osmId, zoom = IMAGERY_ZOOM) }.onSuccess { mosaic ->
-            withContext(ioDispatcher) {
-                File(imageryDirectory, "$osmId.jpg").writeBytes(mosaic.jpeg)
-                File(imageryDirectory, "$osmId.json").writeText(Json.encodeToString(ImageBounds.serializer(), mosaic.info.bounds))
-            }
+        // The course is usable without imagery, so a hole whose image fails doesn't fail the download.
+        val gate = Semaphore(PARALLEL_IMAGE_DOWNLOADS)
+        coroutineScope {
+            course.holes.map { hole ->
+                async {
+                    gate.withPermit {
+                        runCatching { api.holeImagery(osmId, hole.ref) }.onSuccess { image -> saveImagery(osmId, hole.ref, image) }
+                    }
+                }
+            }.awaitAll()
         }
         return course
     }
@@ -73,9 +83,14 @@ class FileCourseRepository @Inject constructor(
     override suspend fun delete(osmId: Long) {
         withContext(ioDispatcher) {
             File(directory, "$osmId.json").delete()
-            File(imageryDirectory, "$osmId.jpg").delete()
-            File(imageryDirectory, "$osmId.json").delete()
+            File(imageryDirectory, "$osmId").deleteRecursively()
         }
+    }
+
+    private suspend fun saveImagery(osmId: Long, holeRef: Int, image: MosaicImage) = withContext(ioDispatcher) {
+        val folder = File(imageryDirectory, "$osmId").also { it.mkdirs() }
+        File(folder, "$holeRef.jpg").writeBytes(image.jpeg)
+        File(folder, "$holeRef.json").writeText(Json.encodeToString(ImageBounds.serializer(), image.info.bounds))
     }
 
     override suspend fun findNearby(position: LatLng, radiusKm: Double): List<CourseSummaryDto> =
@@ -98,7 +113,7 @@ class FileCourseRepository @Inject constructor(
     private companion object {
         const val ASSET_DIR = "courses"
 
-        /** About half a meter per pixel in the northern United States. */
-        const val IMAGERY_ZOOM = 18
+        /** The hole images are large, so a few at a time keeps the phone and the server from straining. */
+        const val PARALLEL_IMAGE_DOWNLOADS = 3
     }
 }

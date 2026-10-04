@@ -9,8 +9,8 @@ interface WatchSync {
     /** Sends a course for the watch to play. Throws if the Data Layer isn't available (for example, no watch is paired). */
     suspend fun sendCourse(course: Course)
 
-    /** Sends a course's aerial image and the JSON that says where it sits on the map. */
-    suspend fun sendImagery(courseId: Long, jpeg: ByteArray, boundsJson: String)
+    /** Sends the aerial image of one hole and the JSON that says where it sits on the map. */
+    suspend fun sendImagery(courseId: Long, holeRef: Int, jpeg: ByteArray, boundsJson: String)
 
     /** Sends the club bag. */
     suspend fun sendBag(bag: ClubBag)

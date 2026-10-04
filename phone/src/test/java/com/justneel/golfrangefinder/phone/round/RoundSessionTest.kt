@@ -3,6 +3,7 @@ package com.justneel.golfrangefinder.phone.round
 import com.google.common.truth.Truth.assertThat
 import com.justneel.golfrangefinder.phone.data.bag.ClubBagRepository
 import com.justneel.golfrangefinder.phone.data.course.CourseRepository
+import com.justneel.golfrangefinder.phone.data.course.StoredImagery
 import com.justneel.golfrangefinder.phone.data.round.InProgressRoundStore
 import com.justneel.golfrangefinder.phone.data.round.RoundRepository
 import com.justneel.golfrangefinder.phone.round.session.RoundInProgressException
@@ -10,6 +11,7 @@ import com.justneel.golfrangefinder.phone.round.session.RoundSession
 import com.justneel.golfrangefinder.phone.sync.WatchSync
 import com.justneel.golfrangefinder.shared.club.ClubBag
 import com.justneel.golfrangefinder.shared.geo.LatLng
+import com.justneel.golfrangefinder.shared.imagery.ImageBounds
 import com.justneel.golfrangefinder.shared.model.Course
 import com.justneel.golfrangefinder.shared.model.Hole
 import com.justneel.golfrangefinder.shared.round.Device
@@ -64,16 +66,22 @@ class RoundSessionTest {
     private val watchSync = object : WatchSync {
         private fun check() { if (failSync) throw RuntimeException("API not available") }
         override suspend fun sendCourse(course: Course) { check(); events += "course:${course.osmId}" }
-        override suspend fun sendImagery(courseId: Long, jpeg: ByteArray, boundsJson: String) { check(); events += "imagery:$courseId" }
+        override suspend fun sendImagery(courseId: Long, holeRef: Int, jpeg: ByteArray, boundsJson: String) { check(); events += "imagery:$holeRef" }
         override suspend fun sendBag(bag: ClubBag) { check(); events += "bag" }
         override suspend fun sendRoundCopy(copy: RoundSnapshot) { check(); events += "copy"; sentCopies += copy }
         override suspend fun deleteRoundCopies() { check(); events += "delete" }
     }
 
-    private fun createSession(scope: CoroutineScope): RoundSession {
+    /** Holes that have a saved image. Others have none. */
+    private var holesWithImages = emptySet<Int>()
+
+    private fun createSession(scope: CoroutineScope, playedCourse: Course = course): RoundSession {
         val courses = mockk<CourseRepository>()
-        coEvery { courses.get(any()) } answers { course.takeIf { firstArg<Long>() == it.osmId } }
-        coEvery { courses.imagery(any()) } returns null
+        coEvery { courses.get(any()) } answers { playedCourse.takeIf { firstArg<Long>() == it.osmId } }
+        coEvery { courses.imagery(any(), any()) } answers {
+            val hole = secondArg<Int>()
+            if (hole in holesWithImages) StoredImagery(byteArrayOf(1), ImageBounds(0.0, 0.0, 1.0, 1.0, 1, 1), "{}") else null
+        }
         return RoundSession(
             scope = scope,
             courseRepository = courses,
@@ -110,6 +118,30 @@ class RoundSessionTest {
         assertThat(sentCopies.single().revisionInfo.editedBy).isEqualTo(Device.Phone)
         assertThat(inProgress.snapshot?.roundId).isEqualTo(round.roundId)
         assertThat(session.state.value.watchSyncFailed).isFalse()
+    }
+
+    @Test
+    fun theImagesOfTheFirstTwoHolesGoAheadOfTheRoundAndTheRestFollow() = runTest(dispatcher) {
+        val fourHoles = Course(5L, "Test Course", (1..4).map { hole(it) })
+        holesWithImages = setOf(1, 2, 3, 4)
+        val session = createSession(backgroundScope, fourHoles)
+
+        // Starting on hole 3 plays 3, 4, 1, 2.
+        session.start(5L, startingHole = 3)
+
+        assertThat(events).containsExactly(
+            "delete", "course:5", "imagery:3", "imagery:4", "bag", "copy", "imagery:1", "imagery:2",
+        ).inOrder()
+    }
+
+    @Test
+    fun aHoleWithoutAnImageIsSkipped() = runTest(dispatcher) {
+        holesWithImages = setOf(2)
+        val session = createSession(backgroundScope)
+
+        session.start(5L, startingHole = 1)
+
+        assertThat(events.filter { it.startsWith("imagery") }).containsExactly("imagery:2")
     }
 
     @Test

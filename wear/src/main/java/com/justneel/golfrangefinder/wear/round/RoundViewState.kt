@@ -3,7 +3,7 @@ package com.justneel.golfrangefinder.wear.round
 import com.justneel.golfrangefinder.shared.round.HolePhase
 import com.justneel.golfrangefinder.shared.scene.WalkScene
 import com.justneel.golfrangefinder.shared.scene.HoleScene
-import com.justneel.golfrangefinder.holemap.CourseImagery
+import com.justneel.golfrangefinder.holemap.HoleImagery
 
 enum class ConfirmStep { Club, Rating }
 
@@ -39,8 +39,10 @@ data class RoundViewState(
     /** How far the previous shot went, once the player has walked to the ball. */
     val lastShotYards: Int? = null,
     val scene: HoleScene? = null,
-    /** Aerial imagery behind the hole map, if the course has any. */
-    val imagery: CourseImagery? = null,
+    /** Aerial imagery behind the map of the hole being played, if the watch has it. */
+    val imagery: HoleImagery? = null,
+    /** Aerial imagery of the next hole, for the walk to its tee. */
+    val nextImagery: HoleImagery? = null,
     val confirm: ConfirmState? = null,
     val puttSuggestion: Int = 2,
     val nextTee: NextTeeState? = null,

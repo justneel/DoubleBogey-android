@@ -65,7 +65,7 @@ class WatchDataIngester @Inject constructor(
                 val path = item.uri.path ?: return@forEach
                 val alreadyHere = when {
                     SyncPaths.isCourse(path) -> courseRepository.course(path.substringAfterLast('/').toLongOrNull() ?: -1L) != null
-                    SyncPaths.isImagery(path) -> SyncPaths.imageryCourseId(path)?.let { imageryRepository.forCourse(it) } != null
+                    SyncPaths.isImagery(path) -> SyncPaths.imageryKey(path)?.let { (courseId, holeRef) -> imageryRepository.has(courseId, holeRef) } == true
                     else -> false
                 }
                 if (!alreadyHere) ingest(item)
@@ -74,9 +74,9 @@ class WatchDataIngester @Inject constructor(
     }
 
     private suspend fun saveImagery(path: String, item: DataItem) {
-        val courseId = SyncPaths.imageryCourseId(path) ?: return
+        val (courseId, holeRef) = SyncPaths.imageryKey(path) ?: return
         val image = readAsset(context, item, SyncPaths.IMAGE_KEY) ?: return
         val bounds = readAsset(context, item, SyncPaths.IMAGE_BOUNDS_KEY) ?: return
-        imageryRepository.save(courseId, image, bounds.decodeToString())
+        imageryRepository.save(courseId, holeRef, image, bounds.decodeToString())
     }
 }

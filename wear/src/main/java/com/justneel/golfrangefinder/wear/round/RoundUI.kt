@@ -48,7 +48,7 @@ class RoundUI(
             state.phase == HolePhase.HoleComplete -> {
                 val nextTee = state.nextTee
                 if (nextTee != null) {
-                    NextTeeUI(nextTee, state.imagery, onOpenMenu = { menuOpen = true })
+                    NextTeeUI(nextTee, state.nextImagery, onOpenMenu = { menuOpen = true })
                 } else {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(stringResource(R.string.waiting_for_gps)) }
                 }

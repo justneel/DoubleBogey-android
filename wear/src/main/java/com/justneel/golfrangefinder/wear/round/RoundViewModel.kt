@@ -65,7 +65,8 @@ class RoundViewModel @Inject constructor(
 
     /** The compass heading, in degrees clockwise from magnetic north. Null until the compass reports one. */
     private var magneticHeading: Float? = null
-    private var imageryRequestedFor: Long? = null
+    /** The holes whose images are on screen, so they're loaded again only when the hole changes or its image arrives. */
+    private var imageryFor: Triple<Long, Int, Int?>? = null
 
     init {
         viewModelScope.launch {
@@ -73,6 +74,14 @@ class RoundViewModel @Inject constructor(
             stats = ClubStats.compute(roundRepository.all().flatMap { it.allShots })
             beginOrResume()
             session.state.onEach { publish() }.launchIn(this)
+            // The images arrive after the round starts. When the one on screen, or the next, arrives, draw it.
+            imageryRepository.saved.onEach { (courseId, holeRef) ->
+                val shown = imageryFor
+                if (shown != null && shown.first == courseId && (holeRef == shown.second || holeRef == shown.third)) {
+                    imageryFor = null
+                    publish()
+                }
+            }.launchIn(this)
             headingSource.headingDegrees().onEach { onHeading(it) }.launchIn(this)
         }
     }
@@ -200,7 +209,7 @@ class RoundViewModel @Inject constructor(
             )
             return
         }
-        loadImageryOnce(state.course.osmId)
+        loadImagery(state)
         // A new hole starts with a clean confirmation.
         if (lastHoleRef != state.currentHole.ref) {
             lastHoleRef = state.currentHole.ref
@@ -245,12 +254,15 @@ class RoundViewModel @Inject constructor(
         return Geo.distanceYards(last.from, position).roundToInt().takeIf { it >= MIN_SHOT_YARDS_TO_SHOW }
     }
 
-    private fun loadImageryOnce(courseId: Long) {
-        if (imageryRequestedFor == courseId) return
-        imageryRequestedFor = courseId
+    /** Loads the images of the hole being played and the next one, whenever those holes change. */
+    private fun loadImagery(state: RoundState) {
+        val key = Triple(state.course.osmId, state.currentHole.ref, state.nextHole?.ref)
+        if (imageryFor == key) return
+        imageryFor = key
         viewModelScope.launch {
-            val imagery = imageryRepository.forCourse(courseId)
-            uiStateFlow.value = uiStateFlow.value.copy(imagery = imagery)
+            val current = imageryRepository.forHole(key.first, key.second)
+            val next = key.third?.let { imageryRepository.forHole(key.first, it) }
+            if (imageryFor == key) uiStateFlow.value = uiStateFlow.value.copy(imagery = current, nextImagery = next)
         }
     }
 

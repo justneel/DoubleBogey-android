@@ -19,7 +19,7 @@ private fun PhoneHoleMap(holeRef: Int, fraction: Double) {
     val hole = Fixtures.course.holes.first { it.ref == holeRef }
     val player = hole.pointAlong(Geo.polylineLengthMeters(hole.line) * fraction)
     val scene = HoleLayout.build(hole, player, frame = phoneFrame(390, 844, margin = 22.0))
-    PhonePreview { HoleMap(scene, sampleImagery, Modifier.fillMaxSize()) }
+    PhonePreview { HoleMap(scene, sampleImagery(holeRef), Modifier.fillMaxSize()) }
 }
 
 @PreviewTest

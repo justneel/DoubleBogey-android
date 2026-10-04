@@ -33,7 +33,7 @@ private const val MIN_BUFFER_UNITS = 5f
  */
 fun DrawScope.drawImageryBackdrop(
     placement: ScenePlacement,
-    imagery: CourseImagery,
+    imagery: HoleImagery,
     scale: Float,
     offset: Offset,
     drawMask: DrawScope.(edgeWidth: Float) -> Unit,

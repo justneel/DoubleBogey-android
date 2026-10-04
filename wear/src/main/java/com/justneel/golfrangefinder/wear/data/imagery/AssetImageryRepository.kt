@@ -1,19 +1,22 @@
 package com.justneel.golfrangefinder.wear.data.imagery
 
 import android.content.Context
-import com.justneel.golfrangefinder.holemap.CourseImagery
+import com.justneel.golfrangefinder.holemap.HoleImagery
 import com.justneel.golfrangefinder.shared.imagery.ImageBounds
 import com.justneel.golfrangefinder.wear.di.IODispatcher
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.withContext
 import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Reads a course's image and bounds from `<courseId>.jpg` and `<courseId>.json`. It looks in the app's
- * storage first (where imagery from the phone will go), then in `assets/imagery`, which ships with the app.
+ * Reads the image and bounds of a hole from `<courseId>/<hole>.jpg` and `<courseId>/<hole>.json`. It looks in the
+ * app's storage first (where images from the phone go), then in `assets/imagery`, which ships with the app.
  */
 @Singleton
 class AssetImageryRepository @Inject constructor(
@@ -21,43 +24,67 @@ class AssetImageryRepository @Inject constructor(
     @IODispatcher private val ioDispatcher: CoroutineDispatcher,
 ) : ImageryRepository {
 
-    private val cache = HashMap<Long, CourseImagery?>()
+    /**
+     * The decoded images the screens use. A hole image is a few million pixels, so only the most recent few stay in
+     * memory: the hole being played and the next one.
+     */
+    private val cache = object : LinkedHashMap<String, HoleImagery?>(CACHE_SIZE, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, HoleImagery?>) = size > CACHE_SIZE
+    }
 
-    override suspend fun forCourse(courseId: Long): CourseImagery? = withContext(ioDispatcher) {
-        synchronized(cache) { if (cache.containsKey(courseId)) return@withContext cache[courseId] }
-        val loaded = runCatching { load(courseId) }.getOrNull()
-        synchronized(cache) { cache[courseId] = loaded }
+    private val savedFlow = MutableSharedFlow<Pair<Long, Int>>(extraBufferCapacity = 16)
+    override val saved: SharedFlow<Pair<Long, Int>> = savedFlow.asSharedFlow()
+
+    override suspend fun forHole(courseId: Long, holeRef: Int): HoleImagery? = withContext(ioDispatcher) {
+        val key = "$courseId/$holeRef"
+        synchronized(cache) { if (cache.containsKey(key)) return@withContext cache[key] }
+        val loaded = runCatching { load(courseId, holeRef) }.getOrNull()
+        synchronized(cache) { cache[key] = loaded }
         loaded
     }
 
-    override suspend fun save(courseId: Long, jpeg: ByteArray, boundsJson: String) {
+    override suspend fun has(courseId: Long, holeRef: Int): Boolean = withContext(ioDispatcher) {
+        storedFiles(courseId, holeRef).let { (image, bounds) -> image.exists() && bounds.exists() } ||
+            "$holeRef.jpg" in context.assets.list("$ASSET_DIR/$courseId").orEmpty()
+    }
+
+    override suspend fun save(courseId: Long, holeRef: Int, jpeg: ByteArray, boundsJson: String) {
         withContext(ioDispatcher) {
             // Check the bounds are readable before replacing anything.
             ImageBounds.decode(boundsJson)
-            val directory = File(context.filesDir, "imagery").also { it.mkdirs() }
-            File(directory, "$courseId.jpg").writeBytes(jpeg)
-            File(directory, "$courseId.json").writeText(boundsJson)
-            synchronized(cache) { cache.remove(courseId) }
+            val (image, bounds) = storedFiles(courseId, holeRef)
+            image.parentFile?.mkdirs()
+            image.writeBytes(jpeg)
+            bounds.writeText(boundsJson)
+            synchronized(cache) { cache.remove("$courseId/$holeRef") }
         }
+        savedFlow.emit(courseId to holeRef)
     }
 
-    private fun load(courseId: Long): CourseImagery? {
-        val stored = File(context.filesDir, "imagery")
+    private fun storedFiles(courseId: Long, holeRef: Int): Pair<File, File> {
+        val folder = File(File(context.filesDir, "imagery"), "$courseId")
+        return File(folder, "$holeRef.jpg") to File(folder, "$holeRef.json")
+    }
+
+    private fun load(courseId: Long, holeRef: Int): HoleImagery? {
+        val (image, bounds) = storedFiles(courseId, holeRef)
         val boundsJson: String
         val bytes: ByteArray
-        if (File(stored, "$courseId.jpg").exists() && File(stored, "$courseId.json").exists()) {
-            boundsJson = File(stored, "$courseId.json").readText()
-            bytes = File(stored, "$courseId.jpg").readBytes()
+        if (image.exists() && bounds.exists()) {
+            boundsJson = bounds.readText()
+            bytes = image.readBytes()
         } else {
-            val names = context.assets.list(ASSET_DIR).orEmpty()
-            if ("$courseId.jpg" !in names || "$courseId.json" !in names) return null
-            boundsJson = context.assets.open("$ASSET_DIR/$courseId.json").bufferedReader().use { it.readText() }
-            bytes = context.assets.open("$ASSET_DIR/$courseId.jpg").use { it.readBytes() }
+            val folder = "$ASSET_DIR/$courseId"
+            val names = context.assets.list(folder).orEmpty()
+            if ("$holeRef.jpg" !in names || "$holeRef.json" !in names) return null
+            boundsJson = context.assets.open("$folder/$holeRef.json").bufferedReader().use { it.readText() }
+            bytes = context.assets.open("$folder/$holeRef.jpg").use { it.readBytes() }
         }
-        return CourseImagery.decode(bytes, boundsJson)
+        return HoleImagery.decode(bytes, boundsJson)
     }
 
     private companion object {
         const val ASSET_DIR = "imagery"
+        const val CACHE_SIZE = 3
     }
 }
