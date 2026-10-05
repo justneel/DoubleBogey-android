@@ -148,7 +148,8 @@
     <string name="edit_score">Fix the score</string>
     <string name="choose_tee">Choose your tees</string>
     <string name="tee_rating">%1$.1f / %2$d</string>
-    <string name="ball_is_here">The ball is here</string>
+    <string name="finish_tracking">Finish tracking</string>
+    <string name="save_hole">Save hole</string>
     <string name="swing_waiting">Swing waiting for a club</string>
     <string name="shot_summary">Shot %1$d · %2$s</string>
     <string name="shot_summary_yards">Shot %1$d · %2$s · %3$d yd</string>

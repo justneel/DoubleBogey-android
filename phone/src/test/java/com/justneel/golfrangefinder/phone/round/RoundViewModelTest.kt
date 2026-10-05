@@ -945,27 +945,28 @@ class RoundViewModelTest {
     fun theSavePanelCanBeHiddenAndBroughtBack() = runTest(dispatcher) {
         twoShotsOnTheGreen()
         val viewModel = createViewModel()
-        assertThat(viewModel.uiState.value.greenPanelHidden).isFalse()
-
-        viewModel.onGreenPanelHidden()
+        // Reaching the green doesn't open the panel by itself.
         assertThat(viewModel.uiState.value.greenPanelHidden).isTrue()
 
         viewModel.onGreenPanelShown()
         assertThat(viewModel.uiState.value.greenPanelHidden).isFalse()
+
+        viewModel.onGreenPanelHidden()
+        assertThat(viewModel.uiState.value.greenPanelHidden).isTrue()
     }
 
     @Test
-    fun theSavePanelComesBackWhenThePlayerReachesTheGreenAgain() = runTest(dispatcher) {
+    fun theSavePanelStaysClosedWhenThePlayerReachesTheNextGreen() = runTest(dispatcher) {
         twoShotsOnTheGreen()
         val viewModel = createViewModel()
-        viewModel.onGreenPanelHidden()
+        viewModel.onGreenPanelShown()
 
         // The hole is saved and the next one starts, then the player gets to its green.
         updateLive { HoleTracker.finishHole(it, putts = 2) }
         updateLive { HoleTracker.markOnGreen(it) }
 
         assertThat(viewModel.uiState.value.onGreen).isTrue()
-        assertThat(viewModel.uiState.value.greenPanelHidden).isFalse()
+        assertThat(viewModel.uiState.value.greenPanelHidden).isTrue()
     }
 
     @Test

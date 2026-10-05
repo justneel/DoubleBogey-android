@@ -291,7 +291,8 @@ class RoundUI(
                     state.selectedShot?.let { shot ->
                         SelectedShotCard(shot, onDelete = viewModel::onDeleteSelectedShot, onClose = viewModel::onShotSelectionCleared)
                     }
-                    if (state.canMarkBall) BallHereButton(viewModel::onBallHere)
+                    // On the green it's beside Save hole. Short of it, it sits above the buttons for the hole.
+                    if (state.canMarkBall && !state.onGreen) FinishTrackingButton(viewModel::onBallHere)
                 }
                 when {
                     !state.isCurrentHole -> {
@@ -303,7 +304,7 @@ class RoundUI(
                     state.onGreen && !state.greenPanelHidden ->
                         PuttsPanel(state, viewModel::onShotsChanged, viewModel::onPuttsChanged, viewModel::onSaveHole)
                     state.onGreen -> {
-                        SaveScoreButton(viewModel::onGreenPanelShown)
+                        GreenActions(state.canMarkBall, onFinishTracking = viewModel::onBallHere, onSaveHole = viewModel::onGreenPanelShown)
                         HoleBar(state, viewModel::onPreviousHole, viewModel::onNextHole)
                     }
                     else -> {

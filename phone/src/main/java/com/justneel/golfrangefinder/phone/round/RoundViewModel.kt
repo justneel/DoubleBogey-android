@@ -76,7 +76,9 @@ class RoundViewModel @Inject constructor(
     private var strokeAdjustment = 0
     private var editShots = 0
     private var editPutts = 2
-    private var greenPanelHidden = false
+    /** The shots and putts panel stays closed on the green until the player asks to save the hole. */
+    private var greenPanelHidden = true
+    private var openPanelOnGreen = false
     private var lastOnGreen: Boolean? = null
     private var arrivedAtTeeOf: Int? = null
     private var accuracyMeters: Float? = null
@@ -323,7 +325,11 @@ class RoundViewModel @Inject constructor(
 
     // --- Green and next hole ---
 
-    fun onMarkOnGreen() = session.markOnGreen()
+    /** Save score, before the player is on the green: marks the green and goes straight to the panel that saves the hole. */
+    fun onMarkOnGreen() {
+        openPanelOnGreen = true
+        session.markOnGreen()
+    }
 
     fun onPuttsChanged(delta: Int) {
         if (uiStateFlow.value.editingPastHole) {
@@ -413,10 +419,11 @@ class RoundViewModel @Inject constructor(
             arrivedAtTeeOf = playing.ref
         }
         val walking = isWalkingToTee(round, tracking)
-        // The panel is shown again each time the player gets to the green.
+        // Reaching the green doesn't open the panel. It opens when the player taps Save score or Save hole.
         if (tracking.onGreen != lastOnGreen) {
             lastOnGreen = tracking.onGreen
-            greenPanelHidden = false
+            greenPanelHidden = !openPanelOnGreen
+            openPanelOnGreen = false
         }
         val viewed = round.holes.firstOrNull { it.ref == viewedHoleRef } ?: playing
         val viewedIndex = round.holes.indexOfFirst { it.ref == viewed.ref }

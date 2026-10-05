@@ -78,12 +78,12 @@ fun RoundSwingSetAside() = Round(
 @PreviewTest
 @Preview(name = "Round, on the green", device = PHONE)
 @Composable
-fun RoundOnTheGreen() = Round(playing(3, fraction = 0.97, shots = 2).copy(onGreen = true, putts = 2))
+fun RoundOnTheGreen() = Round(playing(3, fraction = 0.97, shots = 2).copy(onGreen = true, putts = 2, greenPanelHidden = false))
 
 @PreviewTest
 @Preview(name = "Round, save panel hidden", device = PHONE)
 @Composable
-fun RoundSavePanelHidden() = Round(playing(3, fraction = 0.97, shots = 2).copy(onGreen = true, greenPanelHidden = true))
+fun RoundSavePanelHidden() = Round(playing(3, fraction = 0.97, shots = 2).copy(onGreen = true, greenPanelHidden = true, canMarkBall = true))
 
 @PreviewTest
 @Preview(name = "Round, no round", device = PHONE)

@@ -127,22 +127,33 @@ internal fun ScorecardButton(onClick: () -> Unit, modifier: Modifier = Modifier)
     GlassIconButton(onClick, stringResource(R.string.scorecard), modifier) { Icon(Icons.AutoMirrored.Filled.List, stringResource(R.string.scorecard), tint = OnDark) }
 }
 
-/** After the panel that saves the hole is hidden: the way back to it. */
+/**
+ * On the green, with the panel that saves the hole closed: **Finish tracking** ends the last shot where the player
+ * stands, and **Save hole** opens the shots and putts. Without a shot to finish, Save hole is the only button.
+ */
 @Composable
-internal fun SaveScoreButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Box(
-        modifier.fillMaxWidth().height(54.dp).clip(RoundedCornerShape(27.dp)).background(BrightGreen).clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) { Text(stringResource(R.string.on_the_green), color = OnBrightGreen, fontSize = 16.sp, fontWeight = FontWeight.Bold) }
+internal fun GreenActions(canFinishTracking: Boolean, onFinishTracking: () -> Unit, onSaveHole: () -> Unit, modifier: Modifier = Modifier) {
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (canFinishTracking) {
+            Box(
+                Modifier.weight(1f).height(54.dp).glass(RoundedCornerShape(27.dp)).clickable(onClick = onFinishTracking),
+                contentAlignment = Alignment.Center,
+            ) { Text(stringResource(R.string.finish_tracking), color = OnDark, fontSize = 16.sp, fontWeight = FontWeight.Bold) }
+        }
+        Box(
+            Modifier.weight(1f).height(54.dp).clip(RoundedCornerShape(27.dp)).background(BrightGreen).clickable(onClick = onSaveHole),
+            contentAlignment = Alignment.Center,
+        ) { Text(stringResource(R.string.save_hole), color = OnBrightGreen, fontSize = 16.sp, fontWeight = FontWeight.Bold) }
+    }
 }
 
 /** Near the green, with the last shot's end not marked yet: tells the app the ball is where the player stands. */
 @Composable
-internal fun BallHereButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun FinishTrackingButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
     Box(
         modifier.fillMaxWidth().height(48.dp).glass(RoundedCornerShape(24.dp)).clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
-    ) { Text(stringResource(R.string.ball_is_here), color = OnDark, fontSize = 15.sp, fontWeight = FontWeight.Bold) }
+    ) { Text(stringResource(R.string.finish_tracking), color = OnDark, fontSize = 15.sp, fontWeight = FontWeight.Bold) }
 }
 
 /** A shot the player tapped on the map, with the way to delete it. */
