@@ -3,7 +3,6 @@ package com.justneel.golfrangefinder.wear
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
 import com.android.tools.screenshot.PreviewTest
-import com.justneel.golfrangefinder.shared.round.HolePhase
 import com.justneel.golfrangefinder.shared.scene.HoleLayout
 import com.justneel.golfrangefinder.shared.scene.SceneFrame
 import com.justneel.golfrangefinder.wear.round.HoleUI

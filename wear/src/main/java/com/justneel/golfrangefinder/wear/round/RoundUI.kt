@@ -1,6 +1,8 @@
 package com.justneel.golfrangefinder.wear.round
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -14,11 +16,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.wear.compose.material3.Text
-import com.justneel.golfrangefinder.shared.round.HolePhase
 import com.justneel.golfrangefinder.wear.R
 
 /** What is on top of the map. */
 private enum class Overlay { None, Menu, Scorecard }
+
+/** How long the walk to a tee takes to fade into the hole's map. */
+private const val WALK_TO_HOLE_FADE_MS = 700
 
 /** Hosts every screen of a round, choosing one from the state: map, confirmation, green, or walk to the next tee. */
 class RoundUI(
@@ -69,10 +73,21 @@ class RoundUI(
                 }
             }
             overlay == Overlay.Scorecard -> ScorecardUI(state.scorecard, onEdit = { editing = it }, onClose = { overlay = Overlay.None })
-            state.phase == HolePhase.OnGreen -> GreenUI(state.holeRef, state.holePar, state.shots, state.puttSuggestion, viewModel::onPuttsConfirmed)
+            state.onGreen -> GreenUI(state.holeRef, state.holePar, state.shots, state.puttSuggestion, viewModel::onPuttsConfirmed)
             // The way to the tee of the hole being played, until the player gets there.
-            state.nextTee != null -> NextTeeUI(state.nextTee, state.imagery, state.backdrop, onOpenMenu = { overlay = Overlay.Menu })
-            else -> HoleUI(state, state.scene, onOpenMenu = { overlay = Overlay.Menu })
+            else -> {
+                // When the player reaches the tee, the walk gives way to the hole's map by fading, not by a cut.
+                var lastTee by remember { mutableStateOf(state.nextTee) }
+                state.nextTee?.let { lastTee = it }
+                Crossfade(targetState = state.nextTee != null, animationSpec = tween(WALK_TO_HOLE_FADE_MS), label = "walk") { walking ->
+                    val tee = lastTee
+                    if (walking && tee != null) {
+                        NextTeeUI(tee, state.imagery, state.backdrop, onOpenMenu = { overlay = Overlay.Menu })
+                    } else {
+                        HoleUI(state, state.scene, onOpenMenu = { overlay = Overlay.Menu })
+                    }
+                }
+            }
         }
     }
 
@@ -81,15 +96,6 @@ class RoundUI(
         onOnGreen = viewModel::onMarkOnGreen,
         onNextHole = viewModel::onNextHole.takeIf { state.canSkipHole },
         onOpenScorecard = onScorecard,
-        simulation = if (state.simulationEnabled) {
-            SimulationActions(
-                onHit150 = { viewModel.simulateHit(150) },
-                onHit250 = { viewModel.simulateHit(250) },
-                onWalkToGreen = viewModel::simulateWalkToGreen,
-                onWalkToTee = viewModel::simulateWalkToTee,
-            )
-        } else {
-            null
-        },
+        onBallHere = viewModel::onBallHere.takeIf { state.canMarkBall },
     )
 }

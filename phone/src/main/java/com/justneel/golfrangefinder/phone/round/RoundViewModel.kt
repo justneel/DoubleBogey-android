@@ -19,13 +19,13 @@ import com.justneel.golfrangefinder.shared.scene.HoleLayout
 import com.justneel.golfrangefinder.shared.scene.WalkLayout
 import com.justneel.golfrangefinder.shared.round.ClubStats
 import com.justneel.golfrangefinder.shared.round.ClubSuggester
-import com.justneel.golfrangefinder.shared.round.HolePhase
 import com.justneel.golfrangefinder.shared.round.RoundEngine
 import com.justneel.golfrangefinder.shared.round.RoundState
 import com.justneel.golfrangefinder.shared.round.Shot
 import com.justneel.golfrangefinder.shared.round.ShotRating
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -71,7 +71,7 @@ class RoundViewModel @Inject constructor(
     private var editShots = 0
     private var editPutts = 2
     private var greenPanelHidden = false
-    private var lastPhase: HolePhase? = null
+    private var lastOnGreen: Boolean? = null
     private var arrivedAtTeeOf: Int? = null
     private var accuracyMeters: Float? = null
     private var watchConnected = false
@@ -86,6 +86,9 @@ class RoundViewModel @Inject constructor(
     private var backdrop: com.justneel.golfrangefinder.holemap.HoleImagery? = null
     private var backdropFor: Long? = null
     private var locationJob: Job? = null
+    private var returnJob: Job? = null
+    /** The shot tapped on the map, as its stroke number and its place in the queue of swings waiting for a club. */
+    private var selectedShot: Pair<Int, Int>? = null
 
     init {
         viewModelScope.launch {
@@ -207,7 +210,18 @@ class RoundViewModel @Inject constructor(
     /** Goes back to the hole being played. */
     fun onBackToCurrentHole() {
         viewedHoleRef = null
+        returnJob?.cancel()
         publish()
+    }
+
+    /** Goes back to the hole being played after a minute without a touch, so a player who looks at another hole doesn't have to remember to return. */
+    private fun scheduleReturnToCurrentHole() {
+        returnJob?.cancel()
+        if (viewedHoleRef == null) return
+        returnJob = viewModelScope.launch {
+            delay(RETURN_TO_CURRENT_HOLE_MS)
+            onBackToCurrentHole()
+        }
     }
 
     private fun moveViewedHole(delta: Int) {
@@ -216,6 +230,7 @@ class RoundViewModel @Inject constructor(
         val target = round.holes.getOrNull(current + delta) ?: return
         viewedHoleRef = target.ref.takeIf { it != round.currentHole.ref }
         startEditing(round)
+        scheduleReturnToCurrentHole()
         publish()
     }
 
@@ -290,6 +305,7 @@ class RoundViewModel @Inject constructor(
     fun onPuttsChanged(delta: Int) {
         if (uiStateFlow.value.editingPastHole) {
             editPutts = (editPutts + delta).coerceIn(0, MAX_PUTTS)
+            scheduleReturnToCurrentHole()
         } else {
             putts = ((putts ?: uiStateFlow.value.putts) + delta).coerceIn(0, MAX_PUTTS)
         }
@@ -312,6 +328,7 @@ class RoundViewModel @Inject constructor(
     fun onShotsChanged(delta: Int) {
         if (uiStateFlow.value.editingPastHole) {
             editShots = (editShots + delta).coerceIn(0, MAX_EDITED_SHOTS)
+            scheduleReturnToCurrentHole()
         } else {
             val recorded = uiStateFlow.value.shotsOnHole
             strokeAdjustment = (strokeAdjustment + delta).coerceIn(-recorded, MAX_SHOT_ADJUSTMENT)
@@ -365,15 +382,15 @@ class RoundViewModel @Inject constructor(
         }
         // Standing at the tee ends the walk to it for this hole.
         val position = round.position
-        if (position != null && round.phase == HolePhase.Playing &&
+        if (position != null && !round.complete && !round.onGreen &&
             Geo.distanceMeters(position, WalkLayout.teePoint(playing, position)) <= RoundEngine.ARRIVE_AT_TEE_METERS
         ) {
             arrivedAtTeeOf = playing.ref
         }
         val walking = isWalkingToTee(round)
         // The panel is shown again each time the player gets to the green.
-        if (round.phase != lastPhase) {
-            lastPhase = round.phase
+        if (round.onGreen != lastOnGreen) {
+            lastOnGreen = round.onGreen
             greenPanelHidden = false
         }
         val viewed = round.holes.firstOrNull { it.ref == viewedHoleRef } ?: playing
@@ -394,10 +411,13 @@ class RoundViewModel @Inject constructor(
             currentHoleRef = playing.ref,
             canGoToPreviousHole = viewedIndex > 0,
             canGoToNextHole = viewedIndex < round.holes.lastIndex,
-            phase = round.phase,
+            onGreen = round.onGreen,
             walkingToTee = walking && viewed.ref == playing.ref,
             shotsOnHole = if (editing) 0 else round.shots.size,
             lastShotYards = lastShotYards(round),
+            selectedShot = shotsOnMap(round, viewed.ref).firstOrNull { it.canDelete && (it.strokeNumber to it.pendingIndex) == selectedShot },
+            closeToGreen = position != null && playing.distanceToGreenMeters(position) <= CLOSE_TO_GREEN_METERS,
+            canMarkBall = canMarkBall(round),
             position = round.position,
             accuracyMeters = accuracyMeters,
             imagery = imagery.takeIf { imageryFor == round.course.osmId to viewed.ref },
@@ -452,8 +472,47 @@ class RoundViewModel @Inject constructor(
     /** The shots taken on [holeRef], where each was hit. */
     private fun shotsOnMap(round: RoundState, holeRef: Int): List<ShotOnMap> {
         val shots = if (holeRef == round.currentHole.ref) round.shots else round.completedHoles.firstOrNull { it.holeRef == holeRef }?.shots.orEmpty()
-        return shots.map { ShotOnMap(it.from, bag.find(it.clubId)?.shortName ?: it.clubId) }
+        val current = holeRef == round.currentHole.ref
+        val taken = shots.map {
+            ShotOnMap(it.from, bag.find(it.clubId)?.shortName ?: it.clubId, strokeNumber = if (current) it.strokeNumber else 0, yards = it.distanceYards)
+        }
+        // A swing still waiting for a club is on the map too, so it can be taken away without picking a club.
+        val waiting = if (current) round.pendingSwings.mapIndexed { i, swing -> ShotOnMap(swing.position, "?", pendingIndex = i) } else emptyList()
+        return taken + waiting
     }
+
+    /** The player is at the green, the last shot has no end yet, and no swing is waiting after it. */
+    private fun canMarkBall(round: RoundState): Boolean {
+        val position = round.position ?: return false
+        return !round.complete && round.shots.isNotEmpty() && round.pendingSwings.isEmpty() && round.ballAt == null &&
+            round.currentHole.distanceToGreenMeters(position) <= BALL_BUTTON_METERS
+    }
+
+    // --- Shots on the map ---
+
+    /** Selects a shot the player tapped, or, tapping the selected one again, lets go of it. */
+    fun onShotTapped(shot: ShotOnMap) {
+        if (!shot.canDelete) return
+        val key = shot.strokeNumber to shot.pendingIndex
+        selectedShot = key.takeIf { it != selectedShot }
+        publish()
+    }
+
+    fun onShotSelectionCleared() {
+        selectedShot = null
+        publish()
+    }
+
+    /** Takes the selected shot away, for a swing that wasn't one. */
+    fun onDeleteSelectedShot() {
+        val (stroke, pending) = selectedShot ?: return
+        selectedShot = null
+        if (pending >= 0) session.deletePendingSwing(pending) else session.deleteShot(stroke)
+        publish()
+    }
+
+    /** Says the last shot ended here. */
+    fun onBallHere() = session.markBallHere()
 
     private fun lastShotYards(round: RoundState): Int? {
         val last = round.shots.lastOrNull() ?: return null
@@ -482,6 +541,15 @@ class RoundViewModel @Inject constructor(
 
     private companion object {
         const val MAX_PUTTS = 9
+
+        /** On or this close to the green, the distances to the hole's features are left off. 10 yards. */
+        const val CLOSE_TO_GREEN_METERS = 9.144
+
+        /** On or this close to the green, the player can say where the ball is. 30 yards. */
+        const val BALL_BUTTON_METERS = 27.432
+
+        /** How long a hole other than the one in play stays on the map without a touch. */
+        const val RETURN_TO_CURRENT_HOLE_MS = 60_000L
 
         /**
          * A tap farther than this from the hole's own ground, meaning its line of play, fairways, green, hazards, and

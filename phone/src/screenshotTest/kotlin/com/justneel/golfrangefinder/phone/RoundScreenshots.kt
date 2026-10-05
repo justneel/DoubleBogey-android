@@ -27,7 +27,6 @@ import com.justneel.golfrangefinder.phone.round.SheetColor
 import com.justneel.golfrangefinder.phone.round.SimulationPad
 import com.justneel.golfrangefinder.shared.club.ClubBag
 import com.justneel.golfrangefinder.shared.geo.Geo
-import com.justneel.golfrangefinder.shared.round.HolePhase
 import kotlin.math.roundToInt
 
 private val clubs = ClubBag.Default.clubs.map { ClubOption(it.id, it.name, it.shortName) }
@@ -79,12 +78,12 @@ fun RoundSwingSetAside() = Round(
 @PreviewTest
 @Preview(name = "Round, on the green", device = PHONE)
 @Composable
-fun RoundOnTheGreen() = Round(playing(3, fraction = 0.97, shots = 2).copy(phase = HolePhase.OnGreen, putts = 2))
+fun RoundOnTheGreen() = Round(playing(3, fraction = 0.97, shots = 2).copy(onGreen = true, putts = 2))
 
 @PreviewTest
 @Preview(name = "Round, save panel hidden", device = PHONE)
 @Composable
-fun RoundSavePanelHidden() = Round(playing(3, fraction = 0.97, shots = 2).copy(phase = HolePhase.OnGreen, greenPanelHidden = true))
+fun RoundSavePanelHidden() = Round(playing(3, fraction = 0.97, shots = 2).copy(onGreen = true, greenPanelHidden = true))
 
 @PreviewTest
 @Preview(name = "Round, no round", device = PHONE)
@@ -205,3 +204,27 @@ fun RoundWalkingToTheNextTee() {
         ),
     )
 }
+
+@PreviewTest
+@Preview(name = "Round, shot selected", device = PHONE)
+@Composable
+fun RoundShotSelected() {
+    val hole = Fixtures.course.holes.first { it.ref == 1 }
+    val length = Geo.polylineLengthMeters(hole.line)
+    val driver = ShotOnMap(hole.pointAlong(0.0), "Dr", strokeNumber = 1, yards = 238)
+    val fiveIron = ShotOnMap(hole.pointAlong(length * 0.3), "5i", strokeNumber = 2)
+    Round(playing(1, fraction = 0.55, shots = 2).copy(shots = listOf(driver, fiveIron), selectedShot = fiveIron))
+}
+
+@PreviewTest
+@Preview(name = "Round, ball is here", device = PHONE)
+@Composable
+fun RoundBallIsHere() {
+    val hole = Fixtures.course.holes.first { it.ref == 1 }
+    Round(playing(1, fraction = 0.92, shots = 2).copy(canMarkBall = true, position = Geo.destination(hole.line.last(), Geo.bearingDegrees(hole.line.last(), hole.tee), 22.0)))
+}
+
+@PreviewTest
+@Preview(name = "Round, close to the green", device = PHONE)
+@Composable
+fun RoundCloseToTheGreen() = Round(playing(1, fraction = 0.985, shots = 2).copy(closeToGreen = true, canMarkBall = true))

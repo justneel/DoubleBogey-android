@@ -8,7 +8,6 @@ import com.justneel.golfrangefinder.shared.imagery.ImageBounds
 import com.justneel.golfrangefinder.shared.geo.LatLng
 import com.justneel.golfrangefinder.shared.model.Course
 import com.justneel.golfrangefinder.shared.model.Hole
-import com.justneel.golfrangefinder.shared.round.HolePhase
 import com.justneel.golfrangefinder.shared.round.Round
 import com.justneel.golfrangefinder.shared.round.ShotRating
 import com.justneel.golfrangefinder.wear.data.swing.SwingEvent
@@ -266,16 +265,35 @@ class RoundViewModelTest {
         viewModel.onShotRated(ShotRating.Good)
 
         locations.emit(fix(north(tee, 310.0)))
-        assertThat(viewModel.uiState.value.phase).isEqualTo(HolePhase.OnGreen)
+        assertThat(viewModel.uiState.value.onGreen).isTrue()
 
         viewModel.onPuttsConfirmed(2)
 
         // The round is on the next hole at once, and the player is on the way to its tee.
         val state = viewModel.uiState.value
-        assertThat(state.phase).isEqualTo(HolePhase.Playing)
+        assertThat(state.onGreen).isFalse()
         assertThat(state.holeRef).isEqualTo(2)
         assertThat(state.nextTee?.holeRef).isEqualTo(2)
         assertThat(state.nextTee?.yards).isGreaterThan(0)
+    }
+
+    @Test
+    fun theBallCanBeMarkedNearTheGreenAndTheDistancesGoQuietCloseToIt() = runTest(dispatcher) {
+        val viewModel = createViewModel(backgroundScope)
+        locations.emit(fix(tee))
+        swings.emit(SwingEvent(System.currentTimeMillis(), 900.0, 700))
+        viewModel.onClubSelected("driver")
+        viewModel.onShotRated(ShotRating.Good)
+
+        locations.emit(fix(north(tee, 280.0)))
+        assertThat(viewModel.uiState.value.canMarkBall).isTrue()
+        assertThat(viewModel.uiState.value.closeToGreen).isFalse()
+
+        viewModel.onBallHere()
+        assertThat(viewModel.uiState.value.canMarkBall).isFalse()
+
+        locations.emit(fix(north(tee, 300.0)))
+        assertThat(viewModel.uiState.value.closeToGreen).isTrue()
     }
 
     @Test
@@ -320,7 +338,7 @@ class RoundViewModelTest {
         assertThat(savedRounds.single().totalStrokes).isEqualTo(5)
         // The watch's last copy tells the phone that the round is complete.
         assertThat(sentToPhone.last().roundId).isEqualTo(roundId)
-        assertThat(sentToPhone.last().phase).isEqualTo(HolePhase.RoundComplete)
+        assertThat(sentToPhone.last().complete).isTrue()
     }
 
     @Test

@@ -3,7 +3,6 @@ package com.justneel.golfrangefinder.phone.round
 import com.justneel.golfrangefinder.holemap.HoleImagery
 import com.justneel.golfrangefinder.shared.geo.LatLng
 import com.justneel.golfrangefinder.shared.model.Hole
-import com.justneel.golfrangefinder.shared.round.HolePhase
 
 enum class ConfirmStep { Club, Rating }
 
@@ -26,7 +25,18 @@ data class ConfirmState(
 )
 
 /** A shot already taken, to show on the map where it was hit. */
-data class ShotOnMap(val position: LatLng, val club: String)
+data class ShotOnMap(
+    val position: LatLng,
+    val club: String,
+    /** The stroke it is, for a confirmed shot of the hole being played. Zero for a shot on another hole. */
+    val strokeNumber: Int = 0,
+    /** Where it is in the queue of swings waiting for a club, or -1 for a confirmed shot. */
+    val pendingIndex: Int = -1,
+    val yards: Int? = null,
+) {
+    /** Only the hole being played can have a shot taken away. */
+    val canDelete: Boolean get() = strokeNumber > 0 || pendingIndex >= 0
+}
 
 /** A direction on the phone's screen. The map turns so the target is up, so Up walks toward it. */
 enum class SimulationDirection { Up, Down, Left, Right }
@@ -50,11 +60,18 @@ data class RoundViewState(
     val currentHoleRef: Int = 1,
     val canGoToPreviousHole: Boolean = false,
     val canGoToNextHole: Boolean = false,
-    val phase: HolePhase = HolePhase.Playing,
+    /** The player has reached the green, or marked it, so the hole can be saved. */
+    val onGreen: Boolean = false,
     /** Confirmed shots on the hole being played. */
     val shotsOnHole: Int = 0,
     /** How far the previous shot went, once the player has walked to the ball. */
     val lastShotYards: Int? = null,
+    /** The shot the player tapped on the map, to delete it. */
+    val selectedShot: ShotOnMap? = null,
+    /** True when the player is on the green or close to it, so the distances to the hole's features are left off. */
+    val closeToGreen: Boolean = false,
+    /** True when the last shot has no end yet and the player is at the green, so they can say the ball is here. */
+    val canMarkBall: Boolean = false,
     /** The player's position from the phone's GPS. */
     val position: LatLng? = null,
     val accuracyMeters: Float? = null,

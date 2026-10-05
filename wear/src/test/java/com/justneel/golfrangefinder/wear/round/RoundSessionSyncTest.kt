@@ -5,7 +5,6 @@ import com.justneel.golfrangefinder.shared.geo.LatLng
 import com.justneel.golfrangefinder.shared.model.Course
 import com.justneel.golfrangefinder.shared.model.Hole
 import com.justneel.golfrangefinder.shared.round.Device
-import com.justneel.golfrangefinder.shared.round.HolePhase
 import com.justneel.golfrangefinder.shared.round.Round
 import com.justneel.golfrangefinder.shared.round.RoundEngine
 import com.justneel.golfrangefinder.shared.round.RoundMerge
@@ -155,7 +154,7 @@ class RoundSessionSyncTest {
         val onTheGreen = phoneChange(started) { RoundEngine.markOnGreen(it) }
         session.onPhoneCopy(copyOf(onTheGreen))
 
-        assertThat(session.state.value.round?.phase).isEqualTo(HolePhase.OnGreen)
+        assertThat(session.state.value.round?.onGreen).isTrue()
     }
 
     @Test

@@ -57,6 +57,8 @@ fun HoleUI(
                 shots = state.shotMarkers,
                 // A straight line to the green, and a route around a dogleg. The rough beside the fairways and the green is lit too.
                 straightLine = true,
+                // Near the green the features' distances mean nothing, so they're left off.
+                showDistances = !state.closeToGreen,
                 fairwayMarginMeters = FAIRWAY_MARGIN_METERS,
                 offFairwayLight = offFairwayLight,
             )

@@ -12,6 +12,7 @@ import com.justneel.golfrangefinder.phone.data.location.CurrentLocationProvider
 import com.justneel.golfrangefinder.phone.round.session.CourseRoundStarter
 import com.justneel.golfrangefinder.phone.round.session.RoundInProgressException
 import com.justneel.golfrangefinder.shared.api.CourseSummaryDto
+import com.justneel.golfrangefinder.shared.scorecard.Tee
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -38,7 +39,12 @@ data class NearbyViewState(
     val courseNotMapped: Boolean = false,
     /** What the player typed in the search box. */
     val query: String = "",
+    /** The course whose tee the player is choosing before the round starts, or null. */
+    val teeChoice: TeeChoice? = null,
 )
+
+/** The tees of a course, for the player to choose where to start. */
+data class TeeChoice(val courseId: Long, val courseName: String, val tees: List<Tee>)
 
 @HiltViewModel
 class NearbyViewModel @Inject constructor(
@@ -123,19 +129,39 @@ class NearbyViewModel @Inject constructor(
         }
         uiStateFlow.update { it.copy(starting = course.id, downloadError = null, courseNotMapped = false, roundInProgress = false) }
         viewModelScope.launch {
-            val result = runCatching { roundStarter.start(course.id) }
-            val error = result.exceptionOrNull()
-            val notMapped = (error as? com.justneel.golfrangefinder.shared.api.ApiException)?.isCourseNotMapped == true
-            uiStateFlow.update {
-                it.copy(
-                    starting = null,
-                    roundStarted = result.isSuccess,
-                    roundInProgress = error is RoundInProgressException,
-                    // The server can still say a course has no data, if the list was out of date.
-                    courseNotMapped = notMapped,
-                    downloadError = error?.takeUnless { e -> notMapped || e is RoundInProgressException }?.let { e -> e.message ?: "Couldn't start the round" },
-                )
+            // A course with more than one tee asks which to play from. With one or none there's nothing to choose.
+            val tees = runCatching { roundStarter.tees(course.id) }
+            if (tees.getOrNull().orEmpty().size >= 2) {
+                uiStateFlow.update { it.copy(starting = null, teeChoice = TeeChoice(course.id, course.name.orEmpty(), tees.getOrThrow())) }
+                return@launch
             }
+            finishStarting(tees.exceptionOrNull()) { roundStarter.start(course.id) }
+        }
+    }
+
+    /** Starts the round from the tee the player chose. */
+    fun onTeeSelected(teeId: String) {
+        val choice = uiStateFlow.value.teeChoice ?: return
+        uiStateFlow.update { it.copy(teeChoice = null, starting = choice.courseId) }
+        viewModelScope.launch { finishStarting(null) { roundStarter.start(choice.courseId, teeId) } }
+    }
+
+    fun onTeeChoiceDismissed() = uiStateFlow.update { it.copy(teeChoice = null) }
+
+    /** Runs [start] unless [earlier] already failed, and shows how it went. */
+    private suspend fun finishStarting(earlier: Throwable?, start: suspend () -> Unit) {
+        val result = if (earlier != null) Result.failure(earlier) else runCatching { start() }
+        val error = result.exceptionOrNull()
+        val notMapped = (error as? com.justneel.golfrangefinder.shared.api.ApiException)?.isCourseNotMapped == true
+        uiStateFlow.update {
+            it.copy(
+                starting = null,
+                roundStarted = result.isSuccess,
+                roundInProgress = error is RoundInProgressException,
+                // The server can still say a course has no data, if the list was out of date.
+                courseNotMapped = notMapped,
+                downloadError = error?.takeUnless { e -> notMapped || e is RoundInProgressException }?.let { e -> e.message ?: "Couldn't start the round" },
+            )
         }
     }
 

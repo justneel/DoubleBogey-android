@@ -136,6 +136,41 @@ internal fun SaveScoreButton(onClick: () -> Unit, modifier: Modifier = Modifier)
     ) { Text(stringResource(R.string.on_the_green), color = OnBrightGreen, fontSize = 16.sp, fontWeight = FontWeight.Bold) }
 }
 
+/** Near the green, with the last shot's end not marked yet: tells the app the ball is where the player stands. */
+@Composable
+internal fun BallHereButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Box(
+        modifier.fillMaxWidth().height(48.dp).glass(RoundedCornerShape(24.dp)).clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { Text(stringResource(R.string.ball_is_here), color = OnDark, fontSize = 15.sp, fontWeight = FontWeight.Bold) }
+}
+
+/** A shot the player tapped on the map, with the way to delete it. */
+@Composable
+internal fun SelectedShotCard(shot: ShotOnMap, onDelete: () -> Unit, onClose: () -> Unit, modifier: Modifier = Modifier) {
+    val title = when {
+        shot.pendingIndex >= 0 -> stringResource(R.string.swing_waiting)
+        shot.yards != null -> stringResource(R.string.shot_summary_yards, shot.strokeNumber, shot.club, shot.yards)
+        else -> stringResource(R.string.shot_summary, shot.strokeNumber, shot.club)
+    }
+    Row(
+        modifier.fillMaxWidth().glass(RoundedCornerShape(24.dp)).padding(start = 18.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(title, Modifier.weight(1f), color = OnDark, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        Text(
+            stringResource(R.string.delete_shot),
+            Modifier.clip(RoundedCornerShape(20.dp)).clickable(onClick = onDelete).padding(horizontal = 14.dp, vertical = 10.dp),
+            color = BrightGreen, fontSize = 15.sp, fontWeight = FontWeight.Bold,
+        )
+        Text(
+            stringResource(R.string.close),
+            Modifier.clip(RoundedCornerShape(20.dp)).clickable(onClick = onClose).padding(horizontal = 14.dp, vertical = 10.dp),
+            color = OnDark, fontSize = 15.sp,
+        )
+    }
+}
+
 /** The two things to do while playing a hole: add a shot the watch missed, or say you're on the green. */
 @Composable
 internal fun ActionRow(onAddShot: () -> Unit, onOnGreen: () -> Unit, modifier: Modifier = Modifier) {

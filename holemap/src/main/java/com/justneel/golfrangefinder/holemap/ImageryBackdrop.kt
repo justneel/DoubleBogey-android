@@ -15,8 +15,8 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import com.justneel.golfrangefinder.shared.scene.ScenePlacement
 
 /** How much color the imagery keeps outside the highlighted area, and how dark the scrim over it is. */
-private const val DIM_SATURATION = 0.35f
-private const val DIM_SCRIM_ALPHA = 0.6f
+private const val DIM_SATURATION = 0.5f
+private const val DIM_SCRIM_ALPHA = 0.42f
 
 /** The highlighted area is shown a little more vivid than the photo. */
 private const val HIGHLIGHT_SATURATION = 1.25f

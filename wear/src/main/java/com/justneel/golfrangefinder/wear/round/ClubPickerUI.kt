@@ -1,5 +1,6 @@
 package com.justneel.golfrangefinder.wear.round
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -31,6 +32,8 @@ fun ClubPickerUI(
     onClubSelected: (String) -> Unit,
     onNotAShot: () -> Unit,
 ) {
+    // Without this, back leaves the app. Backing out is the same as saying the swing wasn't a shot.
+    BackHandler(onBack = onNotAShot)
     val listState = rememberTransformingLazyColumnState()
     val title = stringResource(R.string.which_club)
     LaunchedEffect(confirm.suggestedClubId) {

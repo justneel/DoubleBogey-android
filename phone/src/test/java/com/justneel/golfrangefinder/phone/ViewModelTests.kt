@@ -111,6 +111,48 @@ class ViewModelTests {
     }
 
     @Test
+    fun aCourseWithSeveralTeesAsksWhichToPlayFromAndStartsFromTheChosenOne() = runTest(dispatcher) {
+        val tees = listOf(com.justneel.golfrangefinder.shared.scorecard.Tee("white", "White"), com.justneel.golfrangefinder.shared.scorecard.Tee("blue", "Blue"))
+        coEvery { starter.tees(5L) } returns tees
+        val viewModel = NearbyViewModel(mockk(), mockk<CurrentLocationProvider>(), starter)
+
+        viewModel.onCourseSelected(CourseSummaryDto(5L, "Test Course", here, holeCount = 9, hasScorecard = true))
+
+        assertThat(viewModel.uiState.value.teeChoice?.tees).isEqualTo(tees)
+        assertThat(viewModel.uiState.value.roundStarted).isFalse()
+        coVerify(exactly = 0) { starter.start(any(), any()) }
+
+        viewModel.onTeeSelected("blue")
+
+        coVerify { starter.start(5L, "blue") }
+        assertThat(viewModel.uiState.value.roundStarted).isTrue()
+        assertThat(viewModel.uiState.value.teeChoice).isNull()
+    }
+
+    @Test
+    fun aCourseWithOneTeeOrNoneStartsWithoutAsking() = runTest(dispatcher) {
+        coEvery { starter.tees(5L) } returns listOf(com.justneel.golfrangefinder.shared.scorecard.Tee("white", "White"))
+        val viewModel = NearbyViewModel(mockk(), mockk<CurrentLocationProvider>(), starter)
+
+        viewModel.onCourseSelected(CourseSummaryDto(5L, "Test Course", here, holeCount = 9, hasScorecard = true))
+
+        assertThat(viewModel.uiState.value.teeChoice).isNull()
+        assertThat(viewModel.uiState.value.roundStarted).isTrue()
+    }
+
+    @Test
+    fun closingTheTeeChoiceStartsNothing() = runTest(dispatcher) {
+        coEvery { starter.tees(5L) } returns listOf(com.justneel.golfrangefinder.shared.scorecard.Tee("white", "White"), com.justneel.golfrangefinder.shared.scorecard.Tee("blue", "Blue"))
+        val viewModel = NearbyViewModel(mockk(), mockk<CurrentLocationProvider>(), starter)
+        viewModel.onCourseSelected(CourseSummaryDto(5L, "Test Course", here, holeCount = 9, hasScorecard = true))
+
+        viewModel.onTeeChoiceDismissed()
+
+        assertThat(viewModel.uiState.value.teeChoice).isNull()
+        assertThat(viewModel.uiState.value.roundStarted).isFalse()
+    }
+
+    @Test
     fun selectingANearbyCourseStartsARound() = runTest(dispatcher) {
         val viewModel = NearbyViewModel(mockk(), mockk<CurrentLocationProvider>(), starter)
 

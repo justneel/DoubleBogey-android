@@ -20,7 +20,6 @@ import com.justneel.golfrangefinder.shared.geo.LatLng
 import com.justneel.golfrangefinder.shared.imagery.ImageBounds
 import com.justneel.golfrangefinder.shared.model.Course
 import com.justneel.golfrangefinder.shared.model.Hole
-import com.justneel.golfrangefinder.shared.round.HolePhase
 import com.justneel.golfrangefinder.shared.round.Round
 import com.justneel.golfrangefinder.shared.round.RoundEngine
 import com.justneel.golfrangefinder.shared.round.RoundState
@@ -180,6 +179,28 @@ class RoundViewModelTest {
         assertThat(viewModel.uiState.value.editingPastHole).isFalse()
     }
     @Test
+    fun anotherHoleOnTheMapGoesBackToTheHoleInPlayAfterAMinuteWithoutATouch() = runTest(dispatcher) {
+        startRound()
+        update { it.copy(holeIndex = 2) }
+        val viewModel = createViewModel()
+        viewModel.onPreviousHole()
+
+        dispatcher.scheduler.advanceTimeBy(60_000L - 1)
+        dispatcher.scheduler.runCurrent()
+        assertThat(viewModel.uiState.value.isCurrentHole).isFalse()
+
+        // A touch starts the minute over.
+        viewModel.onPuttsChanged(1)
+        dispatcher.scheduler.advanceTimeBy(60_000L - 1)
+        dispatcher.scheduler.runCurrent()
+        assertThat(viewModel.uiState.value.isCurrentHole).isFalse()
+
+        dispatcher.scheduler.advanceTimeBy(2)
+        dispatcher.scheduler.runCurrent()
+        assertThat(viewModel.uiState.value.isCurrentHole).isTrue()
+    }
+
+    @Test
     fun goingForwardFromAnEarlierHoleBackToTheCurrentOneFollowsItAgain() = runTest(dispatcher) {
         startRound()
         update { it.copy(holeIndex = 1) }
@@ -328,7 +349,7 @@ class RoundViewModelTest {
         startRound()
         val viewModel = createViewModel()
         update { RoundEngine.markOnGreen(it) }
-        assertThat(viewModel.uiState.value.phase).isEqualTo(HolePhase.OnGreen)
+        assertThat(viewModel.uiState.value.onGreen).isTrue()
         assertThat(viewModel.uiState.value.putts).isEqualTo(2)
 
         viewModel.onPuttsChanged(1)
@@ -686,7 +707,91 @@ class RoundViewModelTest {
 
         val shots = createViewModel().uiState.value.shots
 
-        assertThat(shots).containsExactly(ShotOnMap(course.holes[0].tee, "Dr"))
+        assertThat(shots).containsExactly(ShotOnMap(course.holes[0].tee, "Dr", strokeNumber = 1, yards = 240))
+    }
+
+    @Test
+    fun tappingAShotSelectsItAndDeletingTakesItAway() = runTest(dispatcher) {
+        startRound()
+        val driver = com.justneel.golfrangefinder.shared.round.Shot(1, 1, "driver", ShotRating.Good, course.holes[0].tee, 0L, 240)
+        update { it.copy(shots = listOf(driver)) }
+        val viewModel = createViewModel()
+
+        viewModel.onShotTapped(viewModel.uiState.value.shots.single())
+        assertThat(viewModel.uiState.value.selectedShot?.strokeNumber).isEqualTo(1)
+
+        viewModel.onDeleteSelectedShot()
+        verify { session.deleteShot(1) }
+        assertThat(viewModel.uiState.value.selectedShot).isNull()
+    }
+
+    @Test
+    fun tappingTheSelectedShotAgainLetsGoOfIt() = runTest(dispatcher) {
+        startRound()
+        update { it.copy(shots = listOf(com.justneel.golfrangefinder.shared.round.Shot(1, 1, "driver", ShotRating.Good, course.holes[0].tee, 0L, 240))) }
+        val viewModel = createViewModel()
+        val shot = viewModel.uiState.value.shots.single()
+
+        viewModel.onShotTapped(shot)
+        viewModel.onShotTapped(shot)
+
+        assertThat(viewModel.uiState.value.selectedShot).isNull()
+    }
+
+    @Test
+    fun aSwingWaitingForAClubIsOnTheMapAndCanBeDeleted() = runTest(dispatcher) {
+        startRound()
+        update { RoundEngine.onSwingDetected(it, course.holes[0].tee, 1_000L) }
+        val viewModel = createViewModel()
+        val waiting = viewModel.uiState.value.shots.single()
+        assertThat(waiting.club).isEqualTo("?")
+
+        viewModel.onShotTapped(waiting)
+        viewModel.onDeleteSelectedShot()
+
+        verify { session.deletePendingSwing(0) }
+    }
+
+    @Test
+    fun aShotOnAnotherHoleCantBeSelected() = runTest(dispatcher) {
+        startRound()
+        val shot = com.justneel.golfrangefinder.shared.round.Shot(1, 1, "7i", ShotRating.Good, course.holes[0].tee, 0L, 150)
+        update { it.copy(holeIndex = 1, completedHoles = listOf(com.justneel.golfrangefinder.shared.round.HoleScore(1, listOf(shot), putts = 2))) }
+        val viewModel = createViewModel()
+        viewModel.onPreviousHole()
+
+        viewModel.onShotTapped(viewModel.uiState.value.shots.single())
+
+        assertThat(viewModel.uiState.value.selectedShot).isNull()
+    }
+
+    @Test
+    fun theBallButtonShowsNearTheGreenAfterAShotAndAsksTheRoundToMarkIt() = runTest(dispatcher) {
+        startRound()
+        val green = course.holes[0].line.last()
+        update { it.copy(shots = listOf(com.justneel.golfrangefinder.shared.round.Shot(1, 1, "driver", ShotRating.Good, course.holes[0].tee, 0L)), position = north(green, -20.0)) }
+        val viewModel = createViewModel()
+        assertThat(viewModel.uiState.value.canMarkBall).isTrue()
+
+        viewModel.onBallHere()
+        verify { session.markBallHere() }
+
+        update { it.copy(position = north(green, -200.0)) }
+        assertThat(viewModel.uiState.value.canMarkBall).isFalse()
+        update { it.copy(position = north(green, -20.0), ballAt = north(green, -20.0)) }
+        assertThat(viewModel.uiState.value.canMarkBall).isFalse()
+    }
+
+    @Test
+    fun theDistancesAreLeftOffWithinTenYardsOfTheGreen() = runTest(dispatcher) {
+        startRound()
+        val green = course.holes[0].line.last()
+        update { it.copy(position = north(green, -30.0)) }
+        val viewModel = createViewModel()
+        assertThat(viewModel.uiState.value.closeToGreen).isFalse()
+
+        update { it.copy(position = north(green, -6.0)) }
+        assertThat(viewModel.uiState.value.closeToGreen).isTrue()
     }
 
     @Test
@@ -805,7 +910,7 @@ class RoundViewModelTest {
         update { RoundEngine.finishHole(it, putts = 2) }
         update { RoundEngine.markOnGreen(it) }
 
-        assertThat(viewModel.uiState.value.phase).isEqualTo(HolePhase.OnGreen)
+        assertThat(viewModel.uiState.value.onGreen).isTrue()
         assertThat(viewModel.uiState.value.greenPanelHidden).isFalse()
     }
 

@@ -1,6 +1,12 @@
 package com.justneel.golfrangefinder.wear
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -54,8 +60,18 @@ private fun WearApp() {
             // The phone starts rounds. When one arrives while the start screen is showing, open it.
             val appViewModel: AppViewModel = hiltViewModel()
             val hasRound by appViewModel.hasRound.collectAsStateWithLifecycle()
+            // GPS and the ongoing-round shortcut need these. The phone starts the round, so the watch asks when it arrives.
+            val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+                appViewModel.onPermissionsAnswered()
+            }
+            val context = LocalContext.current
             LaunchedEffect(hasRound) {
-                if (hasRound) appViewModel.onAppVisible()
+                if (hasRound) {
+                    appViewModel.onAppVisible()
+                    val missing = listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.POST_NOTIFICATIONS)
+                        .filter { ContextCompat.checkSelfPermission(context, it) != PackageManager.PERMISSION_GRANTED }
+                    if (missing.isNotEmpty()) permissionLauncher.launch(missing.toTypedArray())
+                }
                 if (hasRound && navController.currentDestination?.route == Routes.WAITING) {
                     navController.navigate(Routes.round(0L, Routes.RESUME_ROUND))
                 }
@@ -69,17 +85,7 @@ private fun WearApp() {
                 userSwipeEnabled = swipeEnabled,
             ) {
                 composable(Routes.WAITING) {
-                    if (BuildConfig.ALLOW_WATCH_START) {
-                        // Debug builds can start a round on the watch, to test it without a phone.
-                        val viewModel: StartViewModel = hiltViewModel()
-                        StartUI(
-                            viewModel,
-                            onStart = { courseId, hole -> navController.navigate(Routes.round(courseId, hole)) },
-                            onResume = { navController.navigate(Routes.round(0L, Routes.RESUME_ROUND)) },
-                        ).Content()
-                    } else {
-                        WaitingUI().Content()
-                    }
+                    WaitingUI().Content()
                 }
                 composable(
                     Routes.ROUND,

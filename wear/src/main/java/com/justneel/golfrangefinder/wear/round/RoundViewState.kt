@@ -1,6 +1,5 @@
 package com.justneel.golfrangefinder.wear.round
 
-import com.justneel.golfrangefinder.shared.round.HolePhase
 import com.justneel.golfrangefinder.shared.scene.WalkScene
 import com.justneel.golfrangefinder.shared.scene.HoleScene
 import com.justneel.golfrangefinder.holemap.HoleImagery
@@ -53,7 +52,8 @@ data class ScorecardRow(val holeRef: Int, val par: Int, val shots: Int?, val put
 data class RoundViewState(
     val loading: Boolean = true,
     val error: String? = null,
-    val phase: HolePhase = HolePhase.Playing,
+    /** The player has reached the green, or marked it, so the hole can be saved. */
+    val onGreen: Boolean = false,
     val holeRef: Int = 1,
     val holeLengthYards: Int = 0,
     val holePar: Int = 4,
@@ -72,11 +72,14 @@ data class RoundViewState(
     /** Set when the round is saved, so the screen can show the summary. */
     val finishedRoundId: String? = null,
     val hasGpsFix: Boolean = false,
-    val simulationEnabled: Boolean = false,
     /** Every hole of the round, for the scorecard. */
     val scorecard: List<ScorecardRow> = emptyList(),
     /** True when there is a hole after this one, so the player can move on to it. */
     val canSkipHole: Boolean = false,
+    /** True when the player is on the green or close to it, so the distances to the hole's features are left off. */
+    val closeToGreen: Boolean = false,
+    /** True when the last shot has no end yet and the player is at the green, so they can say the ball is here. */
+    val canMarkBall: Boolean = false,
     /** An image of the whole course, drawn under the hole's image so the ground between holes has a map. */
     val backdrop: HoleImagery? = null,
     /** The shots taken on this hole, where each was hit, for the map. */

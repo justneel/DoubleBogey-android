@@ -10,7 +10,6 @@ import com.justneel.golfrangefinder.phone.sync.WatchSync
 import com.justneel.golfrangefinder.shared.geo.LatLng
 import com.justneel.golfrangefinder.shared.imagery.OVERVIEW_IMAGERY_REF
 import com.justneel.golfrangefinder.shared.round.Device
-import com.justneel.golfrangefinder.shared.round.HolePhase
 import com.justneel.golfrangefinder.shared.round.RoundEngine
 import com.justneel.golfrangefinder.shared.round.RoundMerge
 import com.justneel.golfrangefinder.shared.round.RoundSnapshot
@@ -179,6 +178,13 @@ class RoundSession @Inject constructor(
 
     fun markOnGreen() = change { RoundEngine.markOnGreen(it) }
 
+    /** Says the last shot ended where the player stands. */
+    fun markBallHere() = change { RoundEngine.markBallHere(it) }
+
+    fun deleteShot(strokeNumber: Int) = change { RoundEngine.deleteShot(it, strokeNumber) }
+
+    fun deletePendingSwing(index: Int) = change { RoundEngine.deletePendingSwing(it, index) }
+
     /** Moves the round on to a later hole, leaving the holes in between unscored. */
     fun goToHole(holeRef: Int) = change { RoundEngine.goToHole(it, holeRef) }
 
@@ -215,7 +221,7 @@ class RoundSession @Inject constructor(
     }
 
     private suspend fun adopt(copy: RoundSnapshot) {
-        if (copy.phase == HolePhase.RoundComplete || roundRepository.get(copy.roundId) != null) return
+        if (copy.complete || roundRepository.get(copy.roundId) != null) return
         val course = courseRepository.get(copy.courseId) ?: return
         val round = RoundEngine.restore(course, copy) ?: return
         finishing.set(false)
@@ -252,7 +258,7 @@ class RoundSession @Inject constructor(
     /** Saves the round to the round history and stops tracking it once it's complete, whichever device completed it. */
     private fun finishIfComplete() {
         val current = stateFlow.value.round ?: return
-        if (current.phase != HolePhase.RoundComplete || !finishing.compareAndSet(false, true)) return
+        if (!current.complete || !finishing.compareAndSet(false, true)) return
         scope.launch {
             // A round with no saved holes has nothing to keep, so it's dropped as if it were discarded.
             // The watch has dropped the course by now, so what's left on the Data Layer would only bring it back.

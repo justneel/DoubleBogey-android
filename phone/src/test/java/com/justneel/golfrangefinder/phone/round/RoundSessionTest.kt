@@ -16,7 +16,6 @@ import com.justneel.golfrangefinder.shared.imagery.ImageBounds
 import com.justneel.golfrangefinder.shared.model.Course
 import com.justneel.golfrangefinder.shared.model.Hole
 import com.justneel.golfrangefinder.shared.round.Device
-import com.justneel.golfrangefinder.shared.round.HolePhase
 import com.justneel.golfrangefinder.shared.round.Round
 import com.justneel.golfrangefinder.shared.round.RoundEngine
 import com.justneel.golfrangefinder.shared.round.RoundMerge
@@ -254,7 +253,7 @@ class RoundSessionTest {
 
         session.markOnGreen()
 
-        assertThat(sentCopies.last().phase).isEqualTo(HolePhase.OnGreen)
+        assertThat(sentCopies.last().greenEntry).isNotNull()
         assertThat(sentCopies.last().revisionInfo.revision).isGreaterThan(firstRevision)
     }
 
@@ -267,7 +266,7 @@ class RoundSessionTest {
         val onTheWatch = watchChange(session.state.value.round!!) { RoundEngine.markOnGreen(it) }
         session.onWatchCopy(copyOf(onTheWatch))
 
-        assertThat(session.state.value.round?.phase).isEqualTo(HolePhase.OnGreen)
+        assertThat(session.state.value.round?.onGreen).isTrue()
         assertThat(sentCopies).hasSize(sentBefore)
     }
 
@@ -280,7 +279,7 @@ class RoundSessionTest {
         session.markOnGreen()
         val watchBehindWithHighRevision = RoundMerge.revised(started, Device.Watch, nowMs = 3_000L, seenRevision = 39)
         session.onWatchCopy(copyOf(watchBehindWithHighRevision))
-        assertThat(session.state.value.round?.phase).isEqualTo(HolePhase.OnGreen)
+        assertThat(session.state.value.round?.onGreen).isTrue()
 
         session.finishHole(putts = 2)
 
@@ -376,7 +375,7 @@ class RoundSessionTest {
         session.finishHole(putts = 3)
 
         assertThat(savedRounds.single().totalStrokes).isEqualTo(5)
-        assertThat(sentCopies.last().phase).isEqualTo(HolePhase.RoundComplete)
+        assertThat(sentCopies.last().complete).isTrue()
         assertThat(inProgress.snapshot).isNull()
     }
 
@@ -390,7 +389,7 @@ class RoundSessionTest {
         session.endRound()
 
         assertThat(savedRounds.single().holes).hasSize(1)
-        assertThat(sentCopies.last().phase).isEqualTo(HolePhase.RoundComplete)
+        assertThat(sentCopies.last().complete).isTrue()
     }
 
     @Test
@@ -408,7 +407,7 @@ class RoundSessionTest {
         assertThat(session.state.value.roundDiscarded).isTrue()
         assertThat(session.state.value.finishedRoundId).isNull()
         // The watch is told the round is over.
-        assertThat(sentCopies.last().phase).isEqualTo(HolePhase.RoundComplete)
+        assertThat(sentCopies.last().complete).isTrue()
         assertThat(sentCopies.last().discarded).isTrue()
     }
 
@@ -442,7 +441,7 @@ class RoundSessionTest {
         session.markOnGreen()
         session.finishHole(putts = 2)
 
-        assertThat(session.state.value.round?.phase).isEqualTo(HolePhase.Playing)
+        assertThat(session.state.value.round?.onGreen).isFalse()
         assertThat(session.state.value.round?.currentHole?.ref).isEqualTo(2)
         assertThat(sentCopies.last().holeIndex).isEqualTo(1)
         assertThat(sentCopies.last().completedHoles).hasSize(1)

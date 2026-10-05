@@ -8,7 +8,6 @@ import com.justneel.golfrangefinder.wear.round.NextTeeState
 import com.justneel.golfrangefinder.wear.round.NextTeeUI
 import com.justneel.golfrangefinder.wear.round.RoundMenuActions
 import com.justneel.golfrangefinder.wear.round.RoundMenuUI
-import com.justneel.golfrangefinder.wear.round.SimulationActions
 
 private fun nextTee(headingDegrees: Double?): NextTeeState {
     val finished = Fixtures.hole(1)
@@ -51,7 +50,6 @@ fun MenuWithDebugControls() {
     WatchPreview {
         RoundMenuActions(
             onAddShot = noop, onOnGreen = noop, onNextHole = noop, onOpenScorecard = noop,
-            simulation = SimulationActions(onHit150 = noop, onHit250 = noop, onWalkToGreen = noop, onWalkToTee = noop),
         ).let { RoundMenuUI(it, onClose = {}) }
     }
 }

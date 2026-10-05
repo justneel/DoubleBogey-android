@@ -12,7 +12,6 @@ import com.justneel.golfrangefinder.shared.round.RoundEngine
 import com.justneel.golfrangefinder.shared.geo.LatLng
 import com.justneel.golfrangefinder.shared.round.ClubStats
 import com.justneel.golfrangefinder.shared.round.ClubSuggester
-import com.justneel.golfrangefinder.shared.round.HolePhase
 import com.justneel.golfrangefinder.shared.round.RoundState
 import com.justneel.golfrangefinder.shared.round.ShotRating
 import com.justneel.golfrangefinder.shared.scene.WalkLayout
@@ -59,7 +58,7 @@ class RoundViewModel @Inject constructor(
     private val courseId: Long = checkNotNull(savedStateHandle[Routes.ARG_COURSE_ID])
     private val startingHole: Int = savedStateHandle[Routes.ARG_STARTING_HOLE] ?: 1
 
-    private val uiStateFlow = MutableStateFlow(RoundViewState(simulationEnabled = BuildConfig.SIMULATE_SENSORS))
+    private val uiStateFlow = MutableStateFlow(RoundViewState())
     val uiState: StateFlow<RoundViewState> = uiStateFlow.asStateFlow()
 
     private var bag: ClubBag = ClubBag.Default
@@ -173,35 +172,6 @@ class RoundViewModel @Inject constructor(
     /** Called once the summary has been shown. */
     fun onSummaryShown() = session.acknowledgeFinished()
 
-    // --- Debug simulation ---
-
-    /** Hits the virtual ball [yards] toward the target and walks the virtual player to it. */
-    fun simulateHit(yards: Int) {
-        val current = session.state.value.round ?: return
-        val here = current.position ?: return
-        val hole = current.currentHole
-        val target = hole.doglegs().firstOrNull { Geo.distanceMeters(here, it) > 20 }
-            ?: hole.green?.let(Geo::centroid) ?: hole.line.last()
-        val bearing = Geo.bearingDegrees(here, target)
-        val landing = Geo.destination(here, bearing, yards / Geo.metersToYards(1.0))
-        simulation.face(bearing.toFloat())
-        simulation.swing()
-        viewModelScope.launch {
-            delay(SIMULATED_FLIGHT_MS)
-            simulation.teleport(landing)
-        }
-    }
-
-    fun simulateWalkToGreen() {
-        val hole = session.state.value.round?.currentHole ?: return
-        simulation.teleport(hole.pin ?: hole.green?.let(Geo::centroid) ?: hole.line.last())
-    }
-
-    fun simulateWalkToTee() {
-        val hole = session.state.value.round?.currentHole ?: return
-        simulation.teleport(hole.tee)
-    }
-
     // --- Compass ---
 
     /** Only the walk to the next tee uses the heading, so other screens aren't redrawn for it. A turn of a few degrees is ignored as sensor noise. */
@@ -256,7 +226,7 @@ class RoundViewModel @Inject constructor(
         uiStateFlow.value = uiStateFlow.value.copy(
             loading = false,
             error = sessionState.error,
-            phase = state.phase,
+            onGreen = state.onGreen,
             holeRef = hole.ref,
             holeLengthYards = hole.lengthYards.roundToInt(),
             holePar = hole.effectivePar,
@@ -269,6 +239,8 @@ class RoundViewModel @Inject constructor(
             nextTee = buildNextTee(state, sessionState.accuracyMeters),
             scorecard = scorecardOf(state),
             canSkipHole = state.nextHole != null,
+            closeToGreen = state.position?.let { hole.distanceToGreenMeters(it) <= CLOSE_TO_GREEN_METERS } == true,
+            canMarkBall = canMarkBall(state),
             hasGpsFix = sessionState.hasGpsFix,
             finishedRoundId = sessionState.finishedRoundId,
         )
@@ -284,6 +256,16 @@ class RoundViewModel @Inject constructor(
         val position = state.position ?: return null
         return Geo.distanceYards(last.from, position).roundToInt().takeIf { it >= MIN_SHOT_YARDS_TO_SHOW }
     }
+
+    /** The player is at the green, the last shot has no end yet, and no swing is waiting after it. */
+    private fun canMarkBall(state: RoundState): Boolean {
+        val position = state.position ?: return false
+        return !state.complete && state.shots.isNotEmpty() && state.pendingSwings.isEmpty() && state.ballAt == null &&
+            state.currentHole.distanceToGreenMeters(position) <= BALL_BUTTON_METERS
+    }
+
+    /** Says the last shot ended where the player stands. */
+    fun onBallHere() = session.markBallHere()
 
     /** Loads the images of the hole being played and the next one, whenever those holes change. */
     private fun loadImagery(state: RoundState) {
@@ -335,7 +317,7 @@ class RoundViewModel @Inject constructor(
     private fun buildNextTee(state: RoundState, accuracyMeters: Float?): NextTeeState? {
         val position = state.position ?: return null
         val hole = state.currentHole
-        if (state.phase == HolePhase.Playing && Geo.distanceMeters(position, WalkLayout.teePoint(hole, position)) <= RoundEngine.ARRIVE_AT_TEE_METERS) {
+        if (!state.complete && !state.onGreen && Geo.distanceMeters(position, WalkLayout.teePoint(hole, position)) <= RoundEngine.ARRIVE_AT_TEE_METERS) {
             arrivedAtTeeOf = hole.ref
         }
         if (arrivedAtTeeOf == hole.ref || !RoundEngine.isWalkingToTee(state)) return null
@@ -360,7 +342,12 @@ class RoundViewModel @Inject constructor(
     }
 
     private companion object {
-        const val SIMULATED_FLIGHT_MS = 1_500L
+        /** On or this close to the green, the distances to the hole's features are left off. 10 yards. */
+        const val CLOSE_TO_GREEN_METERS = 9.144
+
+        /** On or this close to the green, the player can say where the ball is. 30 yards. */
+        const val BALL_BUTTON_METERS = 27.432
+
 
         /** The map makes room for a shot this far behind the player, and no farther, so it keeps zooming in as they walk to the green. */
         const val SHOT_ROOM_METERS = 25.0

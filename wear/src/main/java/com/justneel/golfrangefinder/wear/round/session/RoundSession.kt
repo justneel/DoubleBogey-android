@@ -5,7 +5,6 @@ import com.justneel.golfrangefinder.shared.geo.Geo
 import com.justneel.golfrangefinder.shared.geo.LatLng
 import com.justneel.golfrangefinder.shared.geo.PositionHistory
 import com.justneel.golfrangefinder.shared.round.Device
-import com.justneel.golfrangefinder.shared.round.HolePhase
 import com.justneel.golfrangefinder.shared.round.RoundEngine
 import com.justneel.golfrangefinder.shared.round.RoundMerge
 import com.justneel.golfrangefinder.shared.round.RoundSnapshot
@@ -146,6 +145,13 @@ class RoundSession @Inject constructor(
         if (sensorJobs.isEmpty()) startSensors()
     }
 
+    /** Starts the service and sensors again. Call it after the player grants location permission. */
+    fun restartTracking() {
+        if (stateFlow.value.round == null) return
+        startTrackingService()
+        startSensors()
+    }
+
     private fun begin(round: RoundState, publish: Boolean) {
         finishing.set(false)
         stateFlow.value = SessionState(round = round)
@@ -169,7 +175,7 @@ class RoundSession @Inject constructor(
             current == null -> follow(copy)
             current.roundId == copy.roundId -> merge(copy)
             // The phone started a different, newer round. The phone is the source of truth, so this watch moves on.
-            copy.startedAtMs > current.startedAtMs && copy.phase != HolePhase.RoundComplete -> {
+            copy.startedAtMs > current.startedAtMs && !copy.complete -> {
                 stopSensors()
                 inProgressStore.clear()
                 // The new round may use the same course, which the watch still needs.
@@ -188,7 +194,7 @@ class RoundSession @Inject constructor(
     }
 
     private suspend fun follow(copy: RoundSnapshot) {
-        if (copy.phase == HolePhase.RoundComplete || roundRepository.get(copy.roundId) != null) return
+        if (copy.complete || roundRepository.get(copy.roundId) != null) return
         val course = courseRepository.course(copy.courseId)
         if (course == null) {
             copyWaitingForCourse = copy
@@ -221,6 +227,13 @@ class RoundSession @Inject constructor(
 
     fun markOnGreen() = change { RoundEngine.markOnGreen(it) }
 
+    /** Says the last shot ended where the player stands. */
+    fun markBallHere() = change { RoundEngine.markBallHere(it) }
+
+    fun deleteShot(strokeNumber: Int) = change { RoundEngine.deleteShot(it, strokeNumber) }
+
+    fun deletePendingSwing(index: Int) = change { RoundEngine.deletePendingSwing(it, index) }
+
     fun finishHole(putts: Int, strokeAdjustment: Int = 0) = change { RoundEngine.finishHole(it, putts, strokeAdjustment) }
 
     /** Moves the round on to a later hole, leaving the holes in between unscored. */
@@ -237,7 +250,7 @@ class RoundSession @Inject constructor(
     /** Saves the round and stops tracking once the round is complete, whether this watch or the phone completed it. */
     private fun finishIfComplete() {
         val current = stateFlow.value.round ?: return
-        if (current.phase != HolePhase.RoundComplete || !finishing.compareAndSet(false, true)) return
+        if (!current.complete || !finishing.compareAndSet(false, true)) return
         scope.launch {
             val saved = RoundEngine.toRound(current, finishedAtMs = System.currentTimeMillis())
             roundRepository.save(saved)

@@ -42,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -56,7 +57,6 @@ import com.justneel.golfrangefinder.holemap.ShotMarker
 import com.justneel.golfrangefinder.holemap.MapRoute
 import com.justneel.golfrangefinder.holemap.rememberRouteProgress
 import com.justneel.golfrangefinder.phone.R
-import com.justneel.golfrangefinder.shared.round.HolePhase
 import com.justneel.golfrangefinder.shared.scene.HoleLayout
 import com.justneel.golfrangefinder.shared.geo.Geo
 import com.justneel.golfrangefinder.shared.scene.MapView
@@ -141,7 +141,7 @@ class RoundUI(
         // A back swipe while fixing an earlier hole's score goes back to the hole being played.
         BackHandler(enabled = state.editingPastHole, onBack = viewModel::onBackToCurrentHole)
         // A back swipe from the panel that saves the hole hides it, instead of leaving the round.
-        BackHandler(enabled = state.phase == HolePhase.OnGreen && !state.greenPanelHidden && state.isCurrentHole, onBack = viewModel::onGreenPanelHidden)
+        BackHandler(enabled = state.onGreen && !state.greenPanelHidden && state.isCurrentHole, onBack = viewModel::onGreenPanelHidden)
 
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
@@ -170,13 +170,26 @@ class RoundUI(
             // The map faces the tee for the whole walk. Once the player gets there, it turns smoothly to the hole's direction.
             val targetUp = if (teeSpot != null) Geo.bearingDegrees(player, teeSpot) else HoleLayout.upBearing(hole, player, holdDirectionNearGreen = true)
             val turned = rememberTurnedBearing(walking = state.walkingToTee, target = targetUp)
-            val scene = remember(hole, player, frame, state.accuracyMeters, state.shots, teeSpot, turned.degrees) {
+            // The tee stays in the map's fit until the turn at the tee is over, so the map doesn't change size when the player arrives.
+            val teeInView = teeSpot ?: if (turned.turning) WalkLayout.teePoint(hole, player) else null
+            val scene = remember(hole, player, frame, state.accuracyMeters, state.shots, teeInView, turned.degrees) {
                 HoleLayout.build(
                     hole, player, frame = frame, upBearing = turned.degrees, accuracyMeters = state.accuracyMeters?.toDouble(),
                     // Near the green, the map goes back to the hole's own direction instead of turning to face the green.
                     holdDirectionNearGreen = true,
-                    alsoShow = state.shots.map { Geo.pullToward(player, it.position, SHOT_ROOM_METERS) } + listOfNotNull(teeSpot),
+                    alsoShow = state.shots.map { Geo.pullToward(player, it.position, SHOT_ROOM_METERS) } + listOfNotNull(teeInView),
                 )
+            }
+            // While walking to a tee, the map zooms in on the player and the tee. When the player gets there, it moves
+            // smoothly to the hole's own view, turning at the same time.
+            val pixelsPerUnit = with(LocalDensity.current) { maxWidth.toPx() } / SCENE_WIDTH
+            val walkView = teeSpot?.let { MapView.fitting(scene.player, scene.placement.toScreen(it), frame, pixelsPerUnit) }
+            val lastWalkView = remember { arrayOf<MapView?>(null) }
+            if (walkView != null) lastWalkView[0] = walkView
+            val shownView = when {
+                walkView != null -> walkView
+                turned.turning -> (lastWalkView[0] ?: MapView()).lerp(MapView(), turned.progress)
+                else -> mapView
             }
             val offFairwayLight by animateFloatAsState(if (scene.playerOffFairway) 1f else 0f, tween(LIGHT_FADE_MS), label = "light")
             run {
@@ -190,14 +203,24 @@ class RoundUI(
                         yardsToAim = Geo.distanceYards(spot, aimSpot).roundToInt(),
                     )
                 }
-                val shotMarkers = state.shots.map { ShotMarker(placement.toScreen(it.position), it.club) }
+                val shotMarkers = state.shots.map { ShotMarker(placement.toScreen(it.position), it.club, selected = it == state.selectedShot) }
                 HoleMap(
                     scene, state.imagery, Modifier.fillMaxSize(),
-                    view = mapView, onViewChange = { mapView = it },
+                    view = shownView, onViewChange = { if (walkView == null && !turned.turning) mapView = it },
                     // Tapping the target again takes it away. Tapping anywhere else moves it there.
                     onTap = { point ->
+                        // A tap on a shot selects it, to delete it. Anywhere else measures, and lets go of the shot.
+                        val tappedShot = state.shots.filter { it.canDelete }
+                            .map { it to placement.toScreen(it.position) }
+                            .minByOrNull { (_, at) -> hypot(point.x - at.x, point.y - at.y) }
+                            ?.takeIf { (_, at) -> hypot(point.x - at.x, point.y - at.y) <= SHOT_TAP_UNITS / shownView.zoom }
+                        if (tappedShot != null) {
+                            viewModel.onShotTapped(tappedShot.first)
+                            return@HoleMap
+                        }
+                        if (state.selectedShot != null) viewModel.onShotSelectionCleared()
                         val current = measure?.target
-                        val onTarget = current != null && hypot(point.x - current.x, point.y - current.y) <= TARGET_TAP_UNITS / mapView.zoom
+                        val onTarget = current != null && hypot(point.x - current.x, point.y - current.y) <= TARGET_TAP_UNITS / shownView.zoom
                         viewModel.onTargetChanged(if (onTarget) null else placement.toLatLng(point))
                     },
                     // Dragging the target moves it, and the distances follow the finger. A spot the view model won't measure to leaves the target where it was.
@@ -210,7 +233,7 @@ class RoundUI(
                     routeProgress = routeProgress,
                     // The distances to the hole's features mean nothing from far away, so they wait until the player is on the hole.
                     // The distances to the hole's features mean nothing from far away, and they wait out the turn at the tee.
-                    showDistances = !state.walkingToTee && !turned.turning,
+                    showDistances = !state.walkingToTee && !turned.turning && !state.closeToGreen,
                     // A straight line to the green, and a route around a dogleg. While walking to the tee, the route to the tee replaces them.
                     straightLine = !state.walkingToTee && !turned.turning,
                     // The walk to a tee may not be a straight line, so the ground around it isn't dimmed. The dimming comes
@@ -264,6 +287,12 @@ class RoundUI(
                 Modifier.align(Alignment.BottomCenter).padding(start = 14.dp, end = 14.dp, bottom = navigationBar + 14.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
+                if (state.isCurrentHole) {
+                    state.selectedShot?.let { shot ->
+                        SelectedShotCard(shot, onDelete = viewModel::onDeleteSelectedShot, onClose = viewModel::onShotSelectionCleared)
+                    }
+                    if (state.canMarkBall) BallHereButton(viewModel::onBallHere)
+                }
                 when {
                     !state.isCurrentHole -> {
                         InfoChip(stringResource(R.string.back_to_hole, state.currentHoleRef), onClick = viewModel::onBackToCurrentHole)
@@ -271,9 +300,9 @@ class RoundUI(
                         if (state.editingPastHole) PuttsPanel(state, viewModel::onShotsChanged, viewModel::onPuttsChanged, viewModel::onSaveHole)
                         HoleBar(state, viewModel::onPreviousHole, viewModel::onNextHole)
                     }
-                    state.phase == HolePhase.OnGreen && !state.greenPanelHidden ->
+                    state.onGreen && !state.greenPanelHidden ->
                         PuttsPanel(state, viewModel::onShotsChanged, viewModel::onPuttsChanged, viewModel::onSaveHole)
-                    state.phase == HolePhase.OnGreen -> {
+                    state.onGreen -> {
                         SaveScoreButton(viewModel::onGreenPanelShown)
                         HoleBar(state, viewModel::onPreviousHole, viewModel::onNextHole)
                     }
@@ -324,6 +353,9 @@ class RoundUI(
         /** A tap this close to the measuring target, in scene units at full zoom, is a tap on the target. */
         const val TARGET_TAP_UNITS = 10.0
 
+        /** A tap this close to a shot, in scene units at full zoom, selects it. */
+        const val SHOT_TAP_UNITS = 12.0
+
         /** Room for the chips under the status bar, and for the buttons and hole bar above the bottom edge. */
         const val TOP_CONTROLS_DP = 130f
         const val BOTTOM_CONTROLS_DP = 190f
@@ -331,7 +363,7 @@ class RoundUI(
 }
 
 /** The direction that is up on the map, in compass degrees, and whether it's in the middle of turning. */
-private class TurnedBearing(val degrees: Double, val turning: Boolean)
+private class TurnedBearing(val degrees: Double, val turning: Boolean, val progress: Double)
 
 /** What [rememberTurnedBearing] keeps between frames. It isn't snapshot state, because it's only read while composing. */
 private class TurnTracker(var wasWalking: Boolean, var lastShown: Double) {
@@ -369,14 +401,14 @@ private fun rememberTurnedBearing(walking: Boolean, target: Double): TurnedBeari
     }
     // Reads the frame so the map is composed again for each one while turning.
     @Suppress("UNUSED_VARIABLE") val tick = frame
-    val shown = if (tracker.turning) {
-        val progress = ((System.nanoTime() - tracker.startNanos) / (TURN_MS * 1_000_000.0)).coerceIn(0.0, 1.0)
-        tracker.from + Geo.angleDeltaDegrees(tracker.from, target) * FastOutSlowInEasing.transform(progress.toFloat())
+    val progress = if (tracker.turning) {
+        FastOutSlowInEasing.transform(((System.nanoTime() - tracker.startNanos) / (TURN_MS * 1_000_000.0)).coerceIn(0.0, 1.0).toFloat()).toDouble()
     } else {
-        target
+        1.0
     }
+    val shown = if (tracker.turning) tracker.from + Geo.angleDeltaDegrees(tracker.from, target) * progress else target
     tracker.lastShown = shown
-    return TurnedBearing(shown, tracker.turning)
+    return TurnedBearing(shown, tracker.turning, progress)
 }
 
 /** How long the map takes to turn to the hole's direction once the player is at the tee. */

@@ -16,6 +16,8 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
+import kotlin.math.hypot
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.ColorFilter
@@ -59,7 +61,7 @@ class MapMeasure(
 class MapRoute(val to: ScreenPoint, val yards: Int)
 
 /** A shot already taken, drawn where it was hit. [at] is a point of the scene. */
-class ShotMarker(val at: ScreenPoint, val label: String)
+class ShotMarker(val at: ScreenPoint, val label: String, val selected: Boolean = false)
 
 /**
  * Draws a [HoleScene]: the hole from the player's position, with distance labels.
@@ -294,6 +296,7 @@ fun HoleMap(
         // Shots already taken, where they were hit, with the club.
         shots.forEach { shot ->
             val p = shot.at.px()
+            if (shot.selected) drawCircle(GolfColors.Accent, radius = 10f * scale, center = p, style = Stroke(2f * scale))
             drawCircle(Color.Black.copy(alpha = 0.6f), radius = 6f * scale, center = p)
             drawCircle(Color.White, radius = 6f * scale, center = p, style = Stroke(1.6f * scale))
             drawCircle(GolfColors.Accent, radius = 2.4f * scale, center = p)
@@ -422,15 +425,31 @@ private fun DrawScope.drawAerialMap(scene: HoleScene, imagery: HoleImagery, scal
             val player = scene.player.px()
             val aim = scene.aim?.px()
             val pixelsPerMeter = (scene.placement.unitsPerMeter * scale).toFloat()
-            val radius = OFF_FAIRWAY_RADIUS_METERS * pixelsPerMeter * light
-            val width = OFF_FAIRWAY_STRIP_METERS * pixelsPerMeter * light
-            listOf(1f to 0.3f, 0.66f to 0.3f, 0.33f to 0.4f).forEach { (fraction, alpha) ->
-                val color = Color.White.copy(alpha = alpha)
-                drawCircle(color, radius = radius + edge * fraction / 2, center = player)
-                aim?.let { drawLine(color, player, it, strokeWidth = width + edge * fraction, cap = StrokeCap.Round) }
+            // The light fades out smoothly from its middle, with no edge. It's a stack of circles, each fading from full
+            // brightness near the middle to nothing at the rim, along the way from the player to the green.
+            fun glow(center: Offset, meters: Float) {
+                val radius = meters * pixelsPerMeter * light
+                if (radius < 1f) return
+                drawCircle(
+                    Brush.radialGradient(
+                        0f to Color.White, 0.5f to Color.White, 0.68f to Color.White.copy(alpha = 0.7f),
+                        0.84f to Color.White.copy(alpha = 0.25f), 1f to Color.Transparent,
+                        center = center, radius = radius,
+                    ),
+                    radius = radius, center = center,
+                )
             }
-            drawCircle(Color.White, radius = radius, center = player)
-            aim?.let { drawLine(Color.White, player, it, strokeWidth = width, cap = StrokeCap.Round) }
+            glow(player, OFF_FAIRWAY_RADIUS_METERS)
+            if (aim != null) {
+                val length = hypot(aim.x - player.x, aim.y - player.y)
+                val step = (OFF_FAIRWAY_STRIP_METERS * pixelsPerMeter * light / 3f).coerceAtLeast(1f)
+                val count = (length / step).toInt()
+                for (i in 1..count) {
+                    val t = i * step / length
+                    glow(Offset(player.x + (aim.x - player.x) * t, player.y + (aim.y - player.y) * t), OFF_FAIRWAY_STRIP_METERS)
+                }
+                glow(aim, OFF_FAIRWAY_STRIP_METERS)
+            }
         }
     }
 
@@ -453,8 +472,8 @@ private fun DrawScope.drawAerialMap(scene: HoleScene, imagery: HoleImagery, scal
 }
 
 /** For a player off the fairway: how far the lit ground reaches around the player, and how wide the lit strip toward the green is. */
-private const val OFF_FAIRWAY_RADIUS_METERS = 40f
-private const val OFF_FAIRWAY_STRIP_METERS = 50f
+private const val OFF_FAIRWAY_RADIUS_METERS = 70f
+private const val OFF_FAIRWAY_STRIP_METERS = 55f
 
 /** The bright corridor along the line of play is never narrower than this, so a thin fairway still gets a usable view. */
 private const val MIN_HIGHLIGHT_WIDTH_UNITS = 56f

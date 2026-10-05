@@ -25,6 +25,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -77,7 +80,10 @@ class NearbyUI(
                 viewModel.onRoundStartHandled()
             }
         }
-        Content(state, onCourseSelected = viewModel::onCourseSelected, onRetry = viewModel::search, onQueryChanged = viewModel::onQueryChanged, onSearch = viewModel::searchByName)
+        Content(
+            state, onCourseSelected = viewModel::onCourseSelected, onRetry = viewModel::search, onQueryChanged = viewModel::onQueryChanged,
+            onSearch = viewModel::searchByName, onTeeSelected = viewModel::onTeeSelected, onTeeChoiceDismissed = viewModel::onTeeChoiceDismissed,
+        )
     }
 
     @Composable
@@ -87,7 +93,10 @@ class NearbyUI(
         onRetry: () -> Unit,
         onQueryChanged: (String) -> Unit = {},
         onSearch: () -> Unit = {},
+        onTeeSelected: (String) -> Unit = {},
+        onTeeChoiceDismissed: () -> Unit = {},
     ) {
+        state.teeChoice?.let { TeeSheet(it, onTeeSelected, onTeeChoiceDismissed) }
         Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding()) {
             Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 16.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onBack) {
@@ -108,6 +117,31 @@ class NearbyUI(
                         PillButton(stringResource(R.string.try_again), onRetry)
                     }
                     else -> CircularProgressIndicator(Modifier.align(Alignment.Center), color = MaterialTheme.colorScheme.primary)
+                }
+            }
+        }
+    }
+
+    /** Asks which tee to play from. The choice holds for the whole round. */
+    @OptIn(ExperimentalMaterial3Api::class)
+    @Composable
+    private fun TeeSheet(choice: TeeChoice, onSelected: (String) -> Unit, onDismiss: () -> Unit) {
+        ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+            Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(stringResource(R.string.choose_tee), fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onSurface)
+                Text(choice.courseName, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                choice.tees.forEach { tee ->
+                    Column(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceVariant)
+                            .clickable { onSelected(tee.id) }.padding(horizontal = 16.dp, vertical = 12.dp),
+                    ) {
+                        Text(tee.name, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                        val details = listOfNotNull(
+                            tee.totalYards?.let { stringResource(R.string.tee_yards, it) },
+                            tee.rating?.let { r -> tee.slope?.let { stringResource(R.string.tee_rating, r, it) } },
+                        )
+                        if (details.isNotEmpty()) Text(details.joinToString(" · "), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
             }
         }

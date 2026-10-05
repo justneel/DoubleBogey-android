@@ -3,7 +3,6 @@ package com.justneel.golfrangefinder.phone.scorecard
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.justneel.golfrangefinder.phone.round.session.RoundSession
-import com.justneel.golfrangefinder.shared.round.HolePhase
 import com.justneel.golfrangefinder.shared.round.RoundState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -106,5 +105,5 @@ class ScorecardViewModel @Inject constructor(
 
     /** The hole is being played until it's saved. Once it is, the next hole starts when the player moves on. */
     private fun isBeingPlayed(round: RoundState, holeRef: Int) =
-        round.currentHole.ref == holeRef && round.phase != HolePhase.RoundComplete
+        round.currentHole.ref == holeRef && !round.complete
 }

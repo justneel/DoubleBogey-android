@@ -37,4 +37,7 @@ class AppViewModel @Inject constructor(
 
     /** Called when the app is on screen. */
     fun onAppVisible() = session.ensureTracking()
+
+    /** Called after the player answers the permission request. Location and the shortcut need the permissions. */
+    fun onPermissionsAnswered() = session.restartTracking()
 }
