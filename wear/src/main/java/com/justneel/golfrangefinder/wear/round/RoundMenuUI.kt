@@ -17,7 +17,9 @@ import com.justneel.golfrangefinder.wear.R
 data class RoundMenuActions(
     val onAddShot: () -> Unit,
     val onOnGreen: () -> Unit,
-    val onEndRound: () -> Unit,
+    /** Moves the round on to the next hole. Null on the last hole. */
+    val onNextHole: (() -> Unit)? = null,
+    val onOpenScorecard: () -> Unit = {},
     /** Debug controls. Null in release builds. */
     val simulation: SimulationActions? = null,
 )
@@ -39,13 +41,15 @@ fun RoundMenuUI(actions: RoundMenuActions, onClose: () -> Unit) {
         TransformingLazyColumn(state = listState, contentPadding = contentPadding) {
             item { MenuButton(R.string.menu_add_shot, act(actions.onAddShot)) }
             item { MenuButton(R.string.menu_on_green, act(actions.onOnGreen)) }
+            actions.onNextHole?.let { next -> item { MenuButton(R.string.menu_next_hole, act(next)) } }
+            // The scorecard replaces the menu, so unlike the other items it doesn't close it afterward.
+            item { MenuButton(R.string.menu_scorecard, actions.onOpenScorecard) }
             actions.simulation?.let { sim ->
                 item { MenuButton(R.string.sim_hit_150, act(sim.onHit150)) }
                 item { MenuButton(R.string.sim_hit_250, act(sim.onHit250)) }
                 item { MenuButton(R.string.sim_walk_to_green, act(sim.onWalkToGreen)) }
                 item { MenuButton(R.string.sim_walk_to_tee, act(sim.onWalkToTee)) }
             }
-            item { MenuButton(R.string.menu_end_round, act(actions.onEndRound), destructive = true) }
             item { MenuButton(R.string.menu_close, onClose, subtle = true) }
         }
     }

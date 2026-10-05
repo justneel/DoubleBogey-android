@@ -18,6 +18,18 @@
         <item quantity="other">%1$d strokes so far</item>
     </plurals>
     <string name="putts">Putts</string>
+    <string name="shots">Shots</string>
+    <string name="scorecard_title">Scorecard</string>
+    <plurals name="scorecard_through">
+        <item quantity="one">Through %1$d hole</item>
+        <item quantity="other">Through %1$d holes</item>
+    </plurals>
+    <string name="scorecard_totals">%1$d strokes · %2$s</string>
+    <string name="scorecard_row_played">%1$d · par %2$d</string>
+    <string name="scorecard_row_skipped">No score · par %1$d</string>
+    <string name="scorecard_row_current">Playing · par %1$d</string>
+    <string name="scorecard_row_upcoming">Par %1$d</string>
+    <string name="fix_score">Fix the score</string>
     <string name="save_total">Save · %1$d</string>
     <string name="next_hole_and_par">Next: Hole %1$d  ·  Par %2$d</string>
     <string name="walk_straight">Straight ahead</string>
@@ -40,8 +52,9 @@
     <string name="hole_score_detail">%1$d shots, %2$d putts</string>
     <string name="done">Done</string>
     <string name="menu_add_shot">Add missed shot</string>
-    <string name="menu_on_green">I\'m on the green</string>
-    <string name="menu_end_round">End round</string>
+    <string name="menu_on_green">Save score</string>
+    <string name="menu_next_hole">Next hole</string>
+    <string name="menu_scorecard">Scorecard</string>
     <string name="menu_close">Close</string>
     <string name="sim_hit_150">Sim: hit 150 yd</string>
     <string name="sim_hit_250">Sim: hit 250 yd</string>

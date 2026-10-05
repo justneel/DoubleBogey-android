@@ -5,7 +5,9 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.justneel.golfrangefinder.shared.club.ClubBag
+import com.justneel.golfrangefinder.holemap.ShotMarker
 import com.justneel.golfrangefinder.shared.geo.Geo
+import com.justneel.golfrangefinder.shared.imagery.OVERVIEW_IMAGERY_REF
 import com.justneel.golfrangefinder.shared.round.RoundEngine
 import com.justneel.golfrangefinder.shared.geo.LatLng
 import com.justneel.golfrangefinder.shared.round.ClubStats
@@ -66,6 +68,7 @@ class RoundViewModel @Inject constructor(
     private var selectedClubId: String? = null
     private var lastHoleRef: Int? = null
     private var arrivedAtTeeOf: Int? = null
+    private var backdropFor: Long? = null
     private var rateHits = true
 
     /** The compass heading, in degrees clockwise from magnetic north. Null until the compass reports one. */
@@ -82,6 +85,11 @@ class RoundViewModel @Inject constructor(
             settingsRepository.settings.onEach { rateHits = it.rateHits }.launchIn(this)
             // The images arrive after the round starts. When the one on screen, or the next, arrives, draw it.
             imageryRepository.saved.onEach { (courseId, holeRef) ->
+                // The image of the whole course arrives after the round starts. Load it again when it does.
+                if (holeRef == OVERVIEW_IMAGERY_REF && courseId == backdropFor) {
+                    backdropFor = null
+                    publish()
+                }
                 val shown = imageryFor
                 if (shown != null && shown.first == courseId && (holeRef == shown.second || holeRef == shown.third)) {
                     imageryFor = null
@@ -150,10 +158,17 @@ class RoundViewModel @Inject constructor(
 
     fun onMarkOnGreen() = session.markOnGreen()
 
-    fun onPuttsConfirmed(putts: Int) = session.finishHole(putts)
+    /** Saves the hole. [strokeAdjustment] is the shots the player added to, or took off, the ones the watch recorded. */
+    fun onPuttsConfirmed(putts: Int, strokeAdjustment: Int = 0) = session.finishHole(putts, strokeAdjustment)
 
-    /** Ends the round before the last hole. Holes already scored are kept. */
-    fun onEndRound() = session.finishRound()
+    /** For a player who is on a later hole than the round thinks: moves the round on to the next hole. */
+    fun onNextHole() {
+        val next = session.state.value.round?.nextHole ?: return
+        session.goToHole(next.ref)
+    }
+
+    /** Sets the score of an earlier hole, or enters one that was skipped. */
+    fun onEditScore(holeRef: Int, shots: Int, putts: Int) = session.editHoleScore(holeRef, shots, putts)
 
     /** Called once the summary has been shown. */
     fun onSummaryShown() = session.acknowledgeFinished()
@@ -226,6 +241,18 @@ class RoundViewModel @Inject constructor(
         }
         val hole = state.currentHole
         val position = state.position
+        val scene = position?.let {
+            HoleLayout.build(
+                hole, it,
+                accuracyMeters = sessionState.accuracyMeters?.toDouble(),
+                // Near the green, the map goes back to the hole's own direction instead of turning to face the green, and
+                // a shot just behind the player stays on the map.
+                holdDirectionNearGreen = true,
+                alsoShow = state.shots.map { shot -> Geo.pullToward(it, shot.from, SHOT_ROOM_METERS) },
+                // After the first shot, a line of text curves along the bottom edge, so the map ends higher.
+                frame = if (state.shots.isEmpty()) SceneFrame.Watch else SceneFrame.Watch.copy(mapBottom = MAP_BOTTOM_WITH_SHOT_LINE),
+            )
+        }
         uiStateFlow.value = uiStateFlow.value.copy(
             loading = false,
             error = sessionState.error,
@@ -234,18 +261,14 @@ class RoundViewModel @Inject constructor(
             holeLengthYards = hole.lengthYards.roundToInt(),
             holePar = hole.effectivePar,
             shots = state.shots.size,
-            scene = position?.let {
-                HoleLayout.build(
-                    hole, it,
-                    accuracyMeters = sessionState.accuracyMeters?.toDouble(),
-                    // After the first shot, a line of text curves along the bottom edge, so the map ends higher.
-                    frame = if (state.shots.isEmpty()) SceneFrame.Watch else SceneFrame.Watch.copy(mapBottom = MAP_BOTTOM_WITH_SHOT_LINE),
-                )
-            },
+            scene = scene,
+            shotMarkers = scene?.let { s -> state.shots.map { shot -> ShotMarker(s.placement.toScreen(shot.from), bag.find(shot.clubId)?.shortName ?: shot.clubId) } }.orEmpty(),
             lastShotYards = lastShotYards(state),
             confirm = buildConfirmState(state),
             puttSuggestion = state.puttSuggestion,
             nextTee = buildNextTee(state, sessionState.accuracyMeters),
+            scorecard = scorecardOf(state),
+            canSkipHole = state.nextHole != null,
             hasGpsFix = sessionState.hasGpsFix,
             finishedRoundId = sessionState.finishedRoundId,
         )
@@ -264,6 +287,7 @@ class RoundViewModel @Inject constructor(
 
     /** Loads the images of the hole being played and the next one, whenever those holes change. */
     private fun loadImagery(state: RoundState) {
+        loadBackdrop(state.course.osmId)
         val key = Triple(state.course.osmId, state.currentHole.ref, state.nextHole?.ref)
         if (imageryFor == key) return
         imageryFor = key
@@ -271,6 +295,36 @@ class RoundViewModel @Inject constructor(
             val current = imageryRepository.forHole(key.first, key.second)
             val next = key.third?.let { imageryRepository.forHole(key.first, it) }
             if (imageryFor == key) uiStateFlow.value = uiStateFlow.value.copy(imagery = current, nextImagery = next)
+        }
+    }
+
+    /** Loads the image of the whole course the phone sent, once for each course. It arrives after the round starts. */
+    private fun loadBackdrop(courseId: Long) {
+        if (backdropFor == courseId) return
+        backdropFor = courseId
+        viewModelScope.launch {
+            val loaded = imageryRepository.forHole(courseId, OVERVIEW_IMAGERY_REF)
+            if (backdropFor == courseId) uiStateFlow.value = uiStateFlow.value.copy(backdrop = loaded)
+        }
+    }
+
+    /** Every hole of the round with its score, or what state it's in. */
+    private fun scorecardOf(state: RoundState): List<ScorecardRow> {
+        val scores = state.completedHoles.associateBy { it.holeRef }
+        return state.holes.mapIndexed { index, hole ->
+            val score = scores[hole.ref]
+            ScorecardRow(
+                holeRef = hole.ref,
+                par = hole.effectivePar,
+                shots = score?.let { it.shots.size + it.strokeAdjustment },
+                putts = score?.putts,
+                status = when {
+                    score != null -> RowStatus.Played
+                    index < state.holeIndex -> RowStatus.Skipped
+                    index == state.holeIndex -> RowStatus.Current
+                    else -> RowStatus.Upcoming
+                },
+            )
         }
     }
 
@@ -307,6 +361,9 @@ class RoundViewModel @Inject constructor(
 
     private companion object {
         const val SIMULATED_FLIGHT_MS = 1_500L
+
+        /** The map makes room for a shot this far behind the player, and no farther, so it keeps zooming in as they walk to the green. */
+        const val SHOT_ROOM_METERS = 25.0
         const val HEADING_NOISE_DEGREES = 3.0
         const val MAP_BOTTOM_WITH_SHOT_LINE = 160.0
 

@@ -16,6 +16,7 @@ import androidx.wear.compose.foundation.CurvedLayout
 import androidx.wear.compose.foundation.CurvedTextStyle
 import androidx.wear.compose.foundation.basicCurvedText
 import com.justneel.golfrangefinder.holemap.WalkMap
+import com.justneel.golfrangefinder.holemap.rememberRouteProgress
 import com.justneel.golfrangefinder.wear.R
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -25,15 +26,17 @@ import com.justneel.golfrangefinder.holemap.GolfColors
 /** After a hole: a map that leads the player to the next tee. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun NextTeeUI(nextTee: NextTeeState, imagery: HoleImagery?, onOpenMenu: () -> Unit) {
+fun NextTeeUI(nextTee: NextTeeState, imagery: HoleImagery?, backdrop: HoleImagery?, onOpenMenu: () -> Unit) {
     Box(
         Modifier
             .fillMaxSize()
             .background(GolfColors.Rough)
             .combinedClickable(onClick = {}, onLongClick = onOpenMenu),
     ) {
-        WalkMap(nextTee.scene, imagery)
-        val title = stringResource(R.string.next_hole_and_par, nextTee.holeRef, nextTee.par)
+        // The dot travels from the player to the tee, waits, and goes again.
+        WalkMap(nextTee.scene, imagery, backdrop = backdrop, routeProgress = rememberRouteProgress(active = true))
+        // The round is already on this hole, so the title names it, and the way to its tee fills the screen.
+        val title = stringResource(R.string.hole_and_par, nextTee.holeRef, nextTee.par)
         CurvedLayout(Modifier.fillMaxSize()) {
             basicCurvedText(
                 title,

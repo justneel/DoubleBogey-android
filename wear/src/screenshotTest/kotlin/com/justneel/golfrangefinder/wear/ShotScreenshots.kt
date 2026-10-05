@@ -42,5 +42,5 @@ fun HowWasTheHit() {
 @Preview(name = "On the green", device = ROUND_WATCH)
 @Composable
 fun OnTheGreen() {
-    WatchPreview { GreenUI(holeRef = 4, shots = 3, suggestedPutts = 2, onSave = {}) }
+    WatchPreview { GreenUI(holeRef = 4, par = 4, recordedShots = 3, suggestedPutts = 2, onSave = { _, _ -> }) }
 }

@@ -8,6 +8,7 @@ import com.justneel.golfrangefinder.phone.di.ApplicationScope
 import com.justneel.golfrangefinder.phone.sync.WatchLauncher
 import com.justneel.golfrangefinder.phone.sync.WatchSync
 import com.justneel.golfrangefinder.shared.geo.LatLng
+import com.justneel.golfrangefinder.shared.imagery.OVERVIEW_IMAGERY_REF
 import com.justneel.golfrangefinder.shared.round.Device
 import com.justneel.golfrangefinder.shared.round.HolePhase
 import com.justneel.golfrangefinder.shared.round.RoundEngine
@@ -126,7 +127,12 @@ class RoundSession @Inject constructor(
         // catches up when it connects, and shows the round when someone opens the app.
         scope.launch { runCatching { watchLauncher.openRound(round.roundId) } }
         scope.launch {
-            val failed = runCatching { holesInPlayOrder.drop(FIRST_HOLE_IMAGES).forEach { sendHoleImage(courseId, it) } }.isFailure
+            // The image of the whole course gives the watch's map ground between the holes. It's one big image, so it goes
+            // ahead of the holes after the first ones.
+            val failed = runCatching {
+                courseRepository.overview(courseId)?.let { watchSync.sendImagery(courseId, OVERVIEW_IMAGERY_REF, it.jpeg, it.boundsJson) }
+                holesInPlayOrder.drop(FIRST_HOLE_IMAGES).forEach { sendHoleImage(courseId, it) }
+            }.isFailure
             if (failed) stateFlow.update { it.copy(watchSyncFailed = true) }
         }
     }

@@ -22,14 +22,14 @@ private fun nextTee(headingDegrees: Double?): NextTeeState {
 @Preview(name = "Walk to the next tee, facing away", device = ROUND_WATCH)
 @Composable
 fun WalkToNextTeeTurnRight() {
-    WatchPreview { NextTeeUI(nextTee(headingDegrees = 20.0), Fixtures.imagery(2), onOpenMenu = {}) }
+    WatchPreview { NextTeeUI(nextTee(headingDegrees = 20.0), Fixtures.imagery(2), backdrop = Fixtures.imagery(1), onOpenMenu = {}) }
 }
 
 @PreviewTest
 @Preview(name = "Walk to the next tee, no compass", device = ROUND_WATCH)
 @Composable
 fun WalkToNextTeeNoCompass() {
-    WatchPreview { NextTeeUI(nextTee(headingDegrees = null), Fixtures.imagery(2), onOpenMenu = {}) }
+    WatchPreview { NextTeeUI(nextTee(headingDegrees = null), Fixtures.imagery(2), backdrop = null, onOpenMenu = {}) }
 }
 
 private val noop = {}
@@ -39,7 +39,7 @@ private val noop = {}
 @Composable
 fun MenuDuringAHole() {
     WatchPreview {
-        RoundMenuActions(onAddShot = noop, onOnGreen = noop, onEndRound = noop)
+        RoundMenuActions(onAddShot = noop, onOnGreen = noop, onNextHole = noop, onOpenScorecard = noop)
             .let { RoundMenuUI(it, onClose = {}) }
     }
 }
@@ -50,7 +50,7 @@ fun MenuDuringAHole() {
 fun MenuWithDebugControls() {
     WatchPreview {
         RoundMenuActions(
-            onAddShot = noop, onOnGreen = noop, onEndRound = noop,
+            onAddShot = noop, onOnGreen = noop, onNextHole = noop, onOpenScorecard = noop,
             simulation = SimulationActions(onHit150 = noop, onHit250 = noop, onWalkToGreen = noop, onWalkToTee = noop),
         ).let { RoundMenuUI(it, onClose = {}) }
     }

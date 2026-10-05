@@ -22,7 +22,14 @@ import com.justneel.golfrangefinder.shared.scene.WalkScene
  * them), a dashed route between them, and the distance.
  */
 @Composable
-fun WalkMap(scene: WalkScene, imagery: HoleImagery?, modifier: Modifier = Modifier.fillMaxSize()) {
+fun WalkMap(
+    scene: WalkScene,
+    imagery: HoleImagery?,
+    modifier: Modifier = Modifier.fillMaxSize(),
+    backdrop: HoleImagery? = null,
+    routeProgress: () -> Float = { 0f },
+    dimming: Float = WALK_DIMMING,
+) {
     val textMeasurer = rememberTextMeasurer()
     Canvas(modifier) {
         // The scene is laid out in a rectangle of scene.width by scene.height units. Scale it to fit the canvas and center it.
@@ -40,7 +47,7 @@ fun WalkMap(scene: WalkScene, imagery: HoleImagery?, modifier: Modifier = Modifi
         val unitsPerMeter = scene.placement.unitsPerMeter
 
         if (imagery != null) {
-            drawImageryBackdrop(scene.placement, imagery, scale, offset) { edge ->
+            drawImageryBackdrop(scene.placement, imagery, scale, offset, backdrop, dimming) { edge ->
                 // Bright: a disc around the tee, the tee boxes, and a corridor along the route.
                 val discRadius = (TEE_AREA_RADIUS_METERS * unitsPerMeter).toFloat().coerceAtLeast(MIN_TEE_AREA_UNITS) * scale
                 val corridor = ROUTE_CORRIDOR_UNITS * scale
@@ -62,12 +69,10 @@ fun WalkMap(scene: WalkScene, imagery: HoleImagery?, modifier: Modifier = Modifi
             Color.White.copy(alpha = 0.7f),
             style = Stroke(width = 1.2f * scale, cap = StrokeCap.Round, join = StrokeJoin.Round, pathEffect = PathEffect.dashPathEffect(floatArrayOf(3f * scale, 3f * scale))),
         )
-        // The way to walk.
-        drawPath(
-            route,
-            GolfColors.Accent,
-            style = Stroke(width = 1.8f * scale, cap = StrokeCap.Round, pathEffect = PathEffect.dashPathEffect(floatArrayOf(4f * scale, 3f * scale))),
-        )
+        // The way to walk: a solid line, and a dot that travels along it, over and over.
+        drawPath(route, GolfColors.Accent, style = Stroke(width = 2.2f * scale, cap = StrokeCap.Round))
+        val t = routeProgress().coerceIn(0f, 1f)
+        val dot = Offset(player.x + (tee.x - player.x) * t, player.y + (tee.y - player.y) * t)
 
         // The tee boxes, when the course maps them. Without them, the tee marker alone shows the spot.
         boxes.forEach {
@@ -102,12 +107,19 @@ fun WalkMap(scene: WalkScene, imagery: HoleImagery?, modifier: Modifier = Modifi
             drawPath(cone, GolfColors.Player.copy(alpha = 0.32f))
         }
 
+        drawCircle(Color.Black.copy(alpha = 0.35f), radius = 6.5f * scale, center = dot)
+        drawCircle(Color.White, radius = 4.6f * scale, center = dot)
+        drawCircle(GolfColors.Accent, radius = 4.6f * scale, center = dot, style = Stroke(1.8f * scale))
+
         // The player, with the GPS uncertainty around them.
         drawCircle(GolfColors.Player.copy(alpha = 0.28f), radius = scene.accuracyRadius.toFloat() * scale, center = player)
         drawCircle(Color.White, radius = 4.5f * scale, center = player)
         drawCircle(Color(0xFF2F7BD6), radius = 4.5f * scale, center = player, style = Stroke(2f * scale))
     }
 }
+
+/** How dim the map is while walking to a tee: almost not at all, because the way may not be a straight line. */
+private const val WALK_DIMMING = 0.1f
 
 /** The bright area around the tee. */
 private const val TEE_AREA_RADIUS_METERS = 18.0

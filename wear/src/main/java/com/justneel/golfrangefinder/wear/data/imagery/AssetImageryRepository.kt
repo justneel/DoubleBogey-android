@@ -92,6 +92,6 @@ class AssetImageryRepository @Inject constructor(
 
     private companion object {
         const val ASSET_DIR = "imagery"
-        const val CACHE_SIZE = 3
+        const val CACHE_SIZE = 4
     }
 }

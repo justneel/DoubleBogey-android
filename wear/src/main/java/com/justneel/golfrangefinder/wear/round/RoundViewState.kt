@@ -4,6 +4,7 @@ import com.justneel.golfrangefinder.shared.round.HolePhase
 import com.justneel.golfrangefinder.shared.scene.WalkScene
 import com.justneel.golfrangefinder.shared.scene.HoleScene
 import com.justneel.golfrangefinder.holemap.HoleImagery
+import com.justneel.golfrangefinder.holemap.ShotMarker
 
 enum class ConfirmStep { Club, Rating }
 
@@ -25,6 +26,28 @@ data class NextTeeState(
     val scene: WalkScene,
 ) {
     val yards: Int get() = scene.yardsToTee
+}
+
+enum class RowStatus {
+    /** Scored. */
+    Played,
+
+    /** An earlier hole with no score. */
+    Skipped,
+
+    /** The hole being played. */
+    Current,
+
+    /** A hole still to play. */
+    Upcoming,
+}
+
+/** One hole on the scorecard. [shots] and [putts] are null until the hole has a score. */
+data class ScorecardRow(val holeRef: Int, val par: Int, val shots: Int?, val putts: Int?, val status: RowStatus) {
+    val strokes: Int? get() = if (shots != null && putts != null) shots + putts else null
+
+    /** True for a hole whose score can be fixed or entered: an earlier hole. */
+    val editable: Boolean get() = status == RowStatus.Played || status == RowStatus.Skipped
 }
 
 data class RoundViewState(
@@ -50,6 +73,14 @@ data class RoundViewState(
     val finishedRoundId: String? = null,
     val hasGpsFix: Boolean = false,
     val simulationEnabled: Boolean = false,
+    /** Every hole of the round, for the scorecard. */
+    val scorecard: List<ScorecardRow> = emptyList(),
+    /** True when there is a hole after this one, so the player can move on to it. */
+    val canSkipHole: Boolean = false,
+    /** An image of the whole course, drawn under the hole's image so the ground between holes has a map. */
+    val backdrop: HoleImagery? = null,
+    /** The shots taken on this hole, where each was hit, for the map. */
+    val shotMarkers: List<ShotMarker> = emptyList(),
 ) {
     /** The stroke the player is about to hit. */
     val strokeNumber: Int get() = shots + 1

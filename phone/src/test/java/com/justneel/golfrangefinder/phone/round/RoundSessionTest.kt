@@ -78,6 +78,9 @@ class RoundSessionTest {
     /** Holes that have a saved image. Others have none. */
     private var holesWithImages = emptySet<Int>()
 
+    /** Whether the phone has an image of the whole course to send. */
+    private var hasOverview = false
+
     private val openedOnWatch = mutableListOf<String>()
     private var watchOpenFails = false
 
@@ -95,6 +98,9 @@ class RoundSessionTest {
         coEvery { courses.imagery(any(), any()) } answers {
             val hole = secondArg<Int>()
             if (hole in holesWithImages) StoredImagery(byteArrayOf(1), ImageBounds(0.0, 0.0, 1.0, 1.0, 1, 1), "{}") else null
+        }
+        coEvery { courses.overview(any()) } answers {
+            if (hasOverview) StoredImagery(byteArrayOf(2), ImageBounds(0.0, 0.0, 1.0, 1.0, 1, 1), "{}") else null
         }
         return RoundSession(
             scope = scope,
@@ -147,6 +153,33 @@ class RoundSessionTest {
         assertThat(events).containsExactly(
             "delete", "deleteCourse", "course:5", "imagery:3", "imagery:4", "bag", "copy", "open", "imagery:1", "imagery:2",
         ).inOrder()
+    }
+
+    @Test
+    fun theImageOfTheWholeCourseGoesToTheWatchAheadOfTheLaterHoles() = runTest(dispatcher) {
+        val fourHoles = Course(5L, "Test Course", (1..4).map { hole(it) })
+        holesWithImages = setOf(1, 2, 3, 4)
+        hasOverview = true
+        val session = createSession(backgroundScope, fourHoles)
+
+        session.start(5L, startingHole = 3)
+
+        // The first two holes go before the round. The whole-course image, which is number 0, leads the rest.
+        assertThat(events).containsExactly(
+            "delete", "deleteCourse", "course:5", "imagery:3", "imagery:4", "bag", "copy", "open", "imagery:0", "imagery:1", "imagery:2",
+        ).inOrder()
+    }
+
+    @Test
+    fun aCourseWithNoImageOfTheWholeCourseStillStarts() = runTest(dispatcher) {
+        holesWithImages = setOf(1, 2)
+        hasOverview = false
+        val session = createSession(backgroundScope)
+
+        session.start(5L, startingHole = 1)
+
+        assertThat(events.filter { it.startsWith("imagery") }).containsExactly("imagery:1", "imagery:2")
+        assertThat(session.state.value.watchSyncFailed).isFalse()
     }
 
     @Test

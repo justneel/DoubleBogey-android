@@ -54,6 +54,7 @@ import com.justneel.golfrangefinder.holemap.HoleMap
 import com.justneel.golfrangefinder.holemap.MapMeasure
 import com.justneel.golfrangefinder.holemap.ShotMarker
 import com.justneel.golfrangefinder.holemap.MapRoute
+import com.justneel.golfrangefinder.holemap.rememberRouteProgress
 import com.justneel.golfrangefinder.phone.R
 import com.justneel.golfrangefinder.shared.round.HolePhase
 import com.justneel.golfrangefinder.shared.scene.HoleLayout
@@ -329,28 +330,6 @@ class RoundUI(
     }
 }
 
-/**
- * How far along the walk to the tee the traveling dot is, from 0 to 1. The dot travels the route, waits at the tee for
- * [ROUTE_PAUSE_MS], then starts again. It's a function so the map reads it as it draws, and only the map is redrawn as
- * the dot moves.
- */
-@Composable
-private fun rememberRouteProgress(active: Boolean): () -> Float {
-    val progress = remember { Animatable(0f) }
-    LaunchedEffect(active) {
-        if (!active) {
-            progress.snapTo(0f)
-            return@LaunchedEffect
-        }
-        while (true) {
-            progress.snapTo(0f)
-            progress.animateTo(1f, tween(ROUTE_TRAVEL_MS, easing = LinearEasing))
-            delay(ROUTE_PAUSE_MS)
-        }
-    }
-    return { progress.value }
-}
-
 /** The direction that is up on the map, in compass degrees, and whether it's in the middle of turning. */
 private class TurnedBearing(val degrees: Double, val turning: Boolean)
 
@@ -402,10 +381,6 @@ private fun rememberTurnedBearing(walking: Boolean, target: Double): TurnedBeari
 
 /** How long the map takes to turn to the hole's direction once the player is at the tee. */
 private const val TURN_MS = 900
-
-/** How long the dot takes to travel from the player to the tee, and how long it waits before it starts again. */
-private const val ROUTE_TRAVEL_MS = 2_400
-private const val ROUTE_PAUSE_MS = 2_400L
 
 /** Asks for location permission if the phone doesn't have it, so the map can follow the player. */
 @Composable

@@ -1,5 +1,7 @@
 package com.justneel.golfrangefinder.wear.round
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -8,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -27,6 +30,9 @@ import com.justneel.golfrangefinder.holemap.HoleMap
 import com.justneel.golfrangefinder.holemap.GolfColors
 import kotlin.math.roundToInt
 
+/** How far past the edge of the fairways and the green the map is lit. The phone uses 15 m on a bigger screen. */
+private const val FAIRWAY_MARGIN_METERS = 12f
+
 /** The main screen during play: the hole map with the distance to the green. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -43,7 +49,17 @@ fun HoleUI(
             .combinedClickable(onClick = {}, onLongClick = onOpenMenu),
     ) {
         if (scene != null) {
-            HoleMap(scene, state.imagery)
+            // Off the fairway, more of the ground around the player and toward the green is lit, easing in and out.
+            val offFairwayLight by animateFloatAsState(if (scene.playerOffFairway) 1f else 0f, tween(600), label = "light")
+            HoleMap(
+                scene, state.imagery,
+                backdrop = state.backdrop,
+                shots = state.shotMarkers,
+                // A straight line to the green, and a route around a dogleg. The rough beside the fairways and the green is lit too.
+                straightLine = true,
+                fairwayMarginMeters = FAIRWAY_MARGIN_METERS,
+                offFairwayLight = offFairwayLight,
+            )
         } else {
             Text(
                 stringResource(if (state.hasGpsFix) R.string.loading else R.string.waiting_for_gps),

@@ -368,4 +368,99 @@ class RoundViewModelTest {
         assertThat(session.state.value.round?.shots?.single()?.rating).isEqualTo(com.justneel.golfrangefinder.shared.round.ShotRating.Good)
         assertThat(viewModel.uiState.value.confirm).isNull()
     }
+
+    @Test
+    fun theScorecardListsEveryHoleAndWhereItStands() = runTest(dispatcher) {
+        val viewModel = createViewModel(backgroundScope)
+        locations.emit(fix(tee))
+
+        assertThat(viewModel.uiState.value.scorecard.map { it.status }).containsExactly(RowStatus.Current, RowStatus.Upcoming).inOrder()
+
+        viewModel.onMarkOnGreen()
+        viewModel.onPuttsConfirmed(2)
+
+        val rows = viewModel.uiState.value.scorecard
+        assertThat(rows.map { it.status }).containsExactly(RowStatus.Played, RowStatus.Current).inOrder()
+        assertThat(rows[0].putts).isEqualTo(2)
+        assertThat(rows[0].strokes).isEqualTo(2)
+        assertThat(rows[0].editable).isTrue()
+        assertThat(rows[1].editable).isFalse()
+    }
+
+    @Test
+    fun theNextHoleCanBeSkippedToAndTheHoleLeftBehindIsMarkedSkipped() = runTest(dispatcher) {
+        val viewModel = createViewModel(backgroundScope)
+        locations.emit(fix(tee))
+        assertThat(viewModel.uiState.value.canSkipHole).isTrue()
+
+        viewModel.onNextHole()
+
+        val state = viewModel.uiState.value
+        assertThat(state.holeRef).isEqualTo(2)
+        assertThat(state.scorecard.map { it.status }).containsExactly(RowStatus.Skipped, RowStatus.Current).inOrder()
+        assertThat(state.scorecard[0].strokes).isNull()
+        assertThat(state.scorecard[0].editable).isTrue()
+        // It's the last hole, so there's nowhere further to skip to.
+        assertThat(state.canSkipHole).isFalse()
+    }
+
+    @Test
+    fun aSkippedHoleCanGetAScoreLater() = runTest(dispatcher) {
+        val viewModel = createViewModel(backgroundScope)
+        locations.emit(fix(tee))
+        viewModel.onNextHole()
+
+        viewModel.onEditScore(holeRef = 1, shots = 3, putts = 2)
+
+        val first = viewModel.uiState.value.scorecard[0]
+        assertThat(first.status).isEqualTo(RowStatus.Played)
+        assertThat(first.strokes).isEqualTo(5)
+        // The round stayed on hole 2.
+        assertThat(viewModel.uiState.value.holeRef).isEqualTo(2)
+    }
+
+    @Test
+    fun fixingAnEarlierScoreReplacesIt() = runTest(dispatcher) {
+        val viewModel = createViewModel(backgroundScope)
+        locations.emit(fix(tee))
+        viewModel.onMarkOnGreen()
+        viewModel.onPuttsConfirmed(2)
+
+        viewModel.onEditScore(holeRef = 1, shots = 4, putts = 3)
+
+        assertThat(viewModel.uiState.value.scorecard[0].strokes).isEqualTo(7)
+    }
+
+    @Test
+    fun shotsAddedOnTheGreenScreenCountAsStrokes() = runTest(dispatcher) {
+        val viewModel = createViewModel(backgroundScope)
+        locations.emit(fix(tee))
+        viewModel.onMarkOnGreen()
+
+        // The watch recorded no shots, and the player says there were 3.
+        viewModel.onPuttsConfirmed(2, strokeAdjustment = 3)
+
+        assertThat(viewModel.uiState.value.scorecard[0].strokes).isEqualTo(5)
+    }
+
+    @Test
+    fun theImageOfTheWholeCourseTheWatchGotIsUsedAsABackdrop() = runTest(dispatcher) {
+        val whole = imagery()
+        holeImages[7L to com.justneel.golfrangefinder.shared.imagery.OVERVIEW_IMAGERY_REF] = whole
+        val viewModel = createViewModel(backgroundScope)
+        locations.emit(fix(tee))
+
+        assertThat(viewModel.uiState.value.backdrop).isSameInstanceAs(whole)
+    }
+
+    @Test
+    fun aShotTakenShowsOnTheMapWithItsClub() = runTest(dispatcher) {
+        val viewModel = createViewModel(backgroundScope)
+        locations.emit(fix(tee))
+        swings.emit(SwingEvent(System.currentTimeMillis(), 900.0, 700))
+        viewModel.onClubSelected("driver")
+        viewModel.onShotRated(ShotRating.Good)
+
+        assertThat(viewModel.uiState.value.shotMarkers.map { it.label }).containsExactly("Dr")
+    }
 }
