@@ -41,6 +41,11 @@ data class RoundViewState(
     val par: Int = 4,
     val lengthYards: Int = 0,
     val isCurrentHole: Boolean = true,
+    /**
+     * True when the hole on the map is an earlier hole than the one being played. The screen then shows its score to fix,
+     * or to fill in if it was skipped, in place of the buttons for playing the hole.
+     */
+    val editingPastHole: Boolean = false,
     /** The hole being played, for the way back after looking at another hole. */
     val currentHoleRef: Int = 1,
     val canGoToPreviousHole: Boolean = false,

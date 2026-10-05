@@ -176,6 +176,17 @@ fun RoundOffTheFairway() {
 }
 
 @PreviewTest
+@Preview(name = "Round, fixing an earlier hole's score", device = PHONE)
+@Composable
+fun RoundFixingAnEarlierHole() = Round(
+    // Hole 4 is being played. The player went back to hole 2, which was scored with 3 shots and 2 putts.
+    playing(2).copy(
+        currentHoleRef = 4, isCurrentHole = false, editingPastHole = true, canGoToNextHole = true,
+        shotsOnHole = 0, strokeAdjustment = 3, putts = 2, shots = emptyList(),
+    ),
+)
+
+@PreviewTest
 @Preview(name = "Round, debug button", device = PHONE)
 @Composable
 fun RoundDebugButton() = Round(playing(1).copy(simulating = true))

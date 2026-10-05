@@ -173,6 +173,12 @@ class RoundSession @Inject constructor(
 
     fun markOnGreen() = change { RoundEngine.markOnGreen(it) }
 
+    /** Moves the round on to a later hole, leaving the holes in between unscored. */
+    fun goToHole(holeRef: Int) = change { RoundEngine.goToHole(it, holeRef) }
+
+    /** Sets the score of a hole other than the one being played, replacing it or adding one that was skipped. */
+    fun editHoleScore(holeRef: Int, shotCount: Int, putts: Int) = change { RoundEngine.editHoleScore(it, holeRef, shotCount, putts) }
+
     fun finishHole(putts: Int, strokeAdjustment: Int = 0) = change { RoundEngine.finishHole(it, putts, strokeAdjustment) }
 
     /** Ends the round and saves it to the round history. Holes already scored are kept. */

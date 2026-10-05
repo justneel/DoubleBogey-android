@@ -1,6 +1,8 @@
 package com.justneel.golfrangefinder.holemap
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,6 +16,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
@@ -62,7 +65,8 @@ class ShotMarker(val at: ScreenPoint, val label: String)
  * Draws a [HoleScene]: the hole from the player's position, with distance labels.
  *
  * The phone lets the player move around the map. [view] is how far it's zoomed and moved, and [onViewChange] is called
- * as the player pinches and drags. [onTap] gets the tapped point of the scene. [measure] draws a line from the player
+ * as the player pinches and drags. [onTap] gets the tapped point of the scene. Pressing on the [measure] target and
+ * dragging moves it: [onTargetDrag] gets the point of the scene under the finger as it moves, and the map doesn't pan. [measure] draws a line from the player
  * to a tapped spot and on to the green, fading with [measureAlpha], and [shots] marks where the shots were hit, joined
  * by a faint trail that runs on to the player when [trailToPlayer] is true. Labels and lines keep their size as the map
  * zooms, and the map zooms around the player. [backdrop] is an image of the whole course drawn under [imagery]. [route]
@@ -83,6 +87,7 @@ fun HoleMap(
     view: MapView = MapView(),
     onViewChange: ((MapView) -> Unit)? = null,
     onTap: ((ScreenPoint) -> Unit)? = null,
+    onTargetDrag: ((ScreenPoint) -> Unit)? = null,
     measure: MapMeasure? = null,
     measureAlpha: Float = 1f,
     shots: List<ShotMarker> = emptyList(),
@@ -101,6 +106,8 @@ fun HoleMap(
     val currentScene by rememberUpdatedState(scene)
     val currentOnViewChange by rememberUpdatedState(onViewChange)
     val currentOnTap by rememberUpdatedState(onTap)
+    val currentMeasure by rememberUpdatedState(measure)
+    val currentOnTargetDrag by rememberUpdatedState(onTargetDrag)
     val gestures = modifier
         .then(
             if (onViewChange == null) Modifier else Modifier.pointerInput(scene) {
@@ -120,6 +127,35 @@ fun HoleMap(
                 detectTapGestures { tap ->
                     val frame = MapFrame(Size(size.width.toFloat(), size.height.toFloat()), currentScene, currentView)
                     currentOnTap?.invoke(frame.scenePoint(tap))
+                }
+            },
+        )
+        // Last, so it's first to see a touch: a press on the target and a drag from it move the target, and nothing else reacts.
+        .then(
+            if (onTargetDrag == null) Modifier else Modifier.pointerInput(scene) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    val target = currentMeasure?.target ?: return@awaitEachGesture
+                    val frame = MapFrame(Size(size.width.toFloat(), size.height.toFloat()), currentScene, currentView)
+                    val targetPixel = Offset(
+                        frame.zoomedOffset.x + target.x.toFloat() * frame.zoomedScale,
+                        frame.zoomedOffset.y + target.y.toFloat() * frame.zoomedScale,
+                    )
+                    if ((down.position - targetPixel).getDistance() > TARGET_GRAB_UNITS * frame.scale) return@awaitEachGesture
+                    var dragging = false
+                    while (true) {
+                        val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                        if (change.changedToUp()) {
+                            // A drag that ends here isn't a tap, so the tap that would take the target away is held back.
+                            if (dragging) change.consume()
+                            break
+                        }
+                        if (!dragging && (change.position - down.position).getDistance() > viewConfiguration.touchSlop) dragging = true
+                        if (dragging) {
+                            change.consume()
+                            currentOnTargetDrag?.invoke(frame.scenePoint(change.position))
+                        }
+                    }
                 }
             },
         )
@@ -294,9 +330,11 @@ fun HoleMap(
                     Offset(middle.x - gap, middle.y + step), Offset(middle.x + gap, middle.y + step),
                 )
                 fun rect(c: Offset) = Rect(Offset(c.x - size.width / 2, c.y - size.height / 2), size)
+                // The target itself is in the way too, which a short leg's pill would otherwise sit on.
+                val targetArea = Rect(Offset(target.x - 11f * scale, target.y - 11f * scale), Size(22f * scale, 22f * scale))
                 val center = candidates.firstOrNull { c ->
                     val r = rect(c)
-                    r.left >= 0f && r.right <= this.size.width && labels.none { it.rect.overlaps(r) }
+                    r.left >= 0f && r.right <= this.size.width && labels.none { it.rect.overlaps(r) } && !targetArea.overlaps(r)
                 } ?: candidates.first()
                 drawPill(textMeasurer, PlacedLabel(text, Color.White, rect(center)), scale, density, textUnits = 12f)
             }
@@ -469,6 +507,9 @@ private fun DrawScope.drawDiamond(center: Offset, radius: Float) {
     drawPath(diamond, GolfColors.Accent)
     drawPath(diamond, Color.Black, style = Stroke(width = radius / 5.5f))
 }
+
+/** How close to the measuring target a press has to be to grab it, in scene units: a good deal more than the marker's size. */
+private const val TARGET_GRAB_UNITS = 14f
 
 /** A distance label and where it sits on the canvas, in pixels. */
 class PlacedLabel(val text: String, val color: Color, val rect: Rect)

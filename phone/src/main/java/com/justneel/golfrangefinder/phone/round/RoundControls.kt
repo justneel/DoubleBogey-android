@@ -167,6 +167,8 @@ internal fun HoleBar(state: RoundViewState, onPrevious: () -> Unit, onNext: () -
             Text(
                 if (state.walkingToTee) {
                     stringResource(R.string.walk_to_tee)
+                } else if (state.editingPastHole) {
+                    stringResource(R.string.edit_score)
                 } else if (state.isCurrentHole) {
                     stringResource(R.string.next_shot_and_strokes, state.strokeNumber, state.shotsOnHole)
                 } else {

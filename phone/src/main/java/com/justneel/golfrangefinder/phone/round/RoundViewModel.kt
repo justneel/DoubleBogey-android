@@ -68,6 +68,8 @@ class RoundViewModel @Inject constructor(
     private var confirmDismissed = false
     private var putts: Int? = null
     private var strokeAdjustment = 0
+    private var editShots = 0
+    private var editPutts = 2
     private var greenPanelHidden = false
     private var lastPhase: HolePhase? = null
     private var arrivedAtTeeOf: Int? = null
@@ -185,9 +187,22 @@ class RoundViewModel @Inject constructor(
 
     // --- Moving around the course ---
 
+    /** Looks at the hole before the one on the map, where its score can be fixed. */
     fun onPreviousHole() = moveViewedHole(-1)
 
-    fun onNextHole() = moveViewedHole(1)
+    /**
+     * On the hole being played, moves the round on to the next hole, as if the player were there, which is for a player who
+     * didn't score the hole they left. Looking at an earlier hole, it goes on to the one after it.
+     */
+    fun onNextHole() {
+        val round = session.state.value.round ?: return
+        if (viewedHoleRef == null) {
+            val next = round.nextHole ?: return
+            session.goToHole(next.ref)
+        } else {
+            moveViewedHole(1)
+        }
+    }
 
     /** Goes back to the hole being played. */
     fun onBackToCurrentHole() {
@@ -200,7 +215,16 @@ class RoundViewModel @Inject constructor(
         val current = round.holes.indexOfFirst { it.ref == (viewedHoleRef ?: round.currentHole.ref) }
         val target = round.holes.getOrNull(current + delta) ?: return
         viewedHoleRef = target.ref.takeIf { it != round.currentHole.ref }
+        startEditing(round)
         publish()
+    }
+
+    /** Starts the score of the earlier hole on the map from the one it has, or from nothing if it was skipped. */
+    private fun startEditing(round: RoundState) {
+        val ref = viewedHoleRef ?: return
+        val saved = round.completedHoles.firstOrNull { it.holeRef == ref }
+        editShots = saved?.let { it.shots.size + it.strokeAdjustment } ?: 0
+        editPutts = saved?.putts ?: round.puttSuggestion
     }
 
     // --- Shots ---
@@ -264,7 +288,11 @@ class RoundViewModel @Inject constructor(
     fun onMarkOnGreen() = session.markOnGreen()
 
     fun onPuttsChanged(delta: Int) {
-        putts = ((putts ?: uiStateFlow.value.putts) + delta).coerceIn(0, MAX_PUTTS)
+        if (uiStateFlow.value.editingPastHole) {
+            editPutts = (editPutts + delta).coerceIn(0, MAX_PUTTS)
+        } else {
+            putts = ((putts ?: uiStateFlow.value.putts) + delta).coerceIn(0, MAX_PUTTS)
+        }
         publish()
     }
 
@@ -282,12 +310,26 @@ class RoundViewModel @Inject constructor(
 
     /** Changes the shots to the green on the stepper, for a shot the watch missed or recorded by mistake. It can't go below zero. */
     fun onShotsChanged(delta: Int) {
-        val recorded = uiStateFlow.value.shotsOnHole
-        strokeAdjustment = (strokeAdjustment + delta).coerceIn(-recorded, MAX_SHOT_ADJUSTMENT)
+        if (uiStateFlow.value.editingPastHole) {
+            editShots = (editShots + delta).coerceIn(0, MAX_EDITED_SHOTS)
+        } else {
+            val recorded = uiStateFlow.value.shotsOnHole
+            strokeAdjustment = (strokeAdjustment + delta).coerceIn(-recorded, MAX_SHOT_ADJUSTMENT)
+        }
         publish()
     }
 
-    fun onSaveHole() = session.finishHole(uiStateFlow.value.putts, strokeAdjustment)
+    /** Scores the hole being played, or, looking at an earlier hole, saves its fixed score and goes back to the hole being played. */
+    fun onSaveHole() {
+        val state = uiStateFlow.value
+        if (state.editingPastHole) {
+            session.editHoleScore(state.holeRef, editShots, editPutts)
+            viewedHoleRef = null
+            publish()
+        } else {
+            session.finishHole(state.putts, strokeAdjustment)
+        }
+    }
 
 
     fun onEndRound() = session.endRound()
@@ -336,6 +378,7 @@ class RoundViewModel @Inject constructor(
         }
         val viewed = round.holes.firstOrNull { it.ref == viewedHoleRef } ?: playing
         val viewedIndex = round.holes.indexOfFirst { it.ref == viewed.ref }
+        val editing = viewed.ref != playing.ref && viewedIndex < round.holeIndex
         loadImagery(round.course.osmId, viewed.ref)
         loadBackdrop(round.course.osmId)
 
@@ -347,12 +390,13 @@ class RoundViewModel @Inject constructor(
             par = viewed.effectivePar,
             lengthYards = viewed.lengthYards.roundToInt(),
             isCurrentHole = viewed.ref == playing.ref,
+            editingPastHole = editing,
             currentHoleRef = playing.ref,
             canGoToPreviousHole = viewedIndex > 0,
             canGoToNextHole = viewedIndex < round.holes.lastIndex,
             phase = round.phase,
             walkingToTee = walking && viewed.ref == playing.ref,
-            shotsOnHole = round.shots.size,
+            shotsOnHole = if (editing) 0 else round.shots.size,
             lastShotYards = lastShotYards(round),
             position = round.position,
             accuracyMeters = accuracyMeters,
@@ -360,8 +404,8 @@ class RoundViewModel @Inject constructor(
             backdrop = backdrop.takeIf { backdropFor == round.course.osmId },
             watchConnected = watchConnected,
             watchEnabled = watchEnabled,
-            putts = putts ?: round.puttSuggestion,
-            strokeAdjustment = strokeAdjustment,
+            putts = if (editing) editPutts else putts ?: round.puttSuggestion,
+            strokeAdjustment = if (editing) editShots else strokeAdjustment,
             greenPanelHidden = greenPanelHidden,
             confirm = buildConfirmState(round),
             nextHoleRef = round.holes.getOrNull(viewedIndex + 1)?.ref,
@@ -447,6 +491,9 @@ class RoundViewModel @Inject constructor(
 
         /** A tap farther than this behind the player, away from the green, isn't a place to measure to. */
         const val MEASURE_MAX_BEHIND_METERS = 30.0
+
+        /** The most shots the stepper takes for an earlier hole. */
+        const val MAX_EDITED_SHOTS = 30
 
         /** How many strokes the shots stepper can add to the ones recorded. */
         const val MAX_SHOT_ADJUSTMENT = 20

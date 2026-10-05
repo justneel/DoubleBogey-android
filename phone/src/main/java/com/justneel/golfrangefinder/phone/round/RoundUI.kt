@@ -137,6 +137,8 @@ class RoundUI(
             }
         }
 
+        // A back swipe while fixing an earlier hole's score goes back to the hole being played.
+        BackHandler(enabled = state.editingPastHole, onBack = viewModel::onBackToCurrentHole)
         // A back swipe from the panel that saves the hole hides it, instead of leaving the round.
         BackHandler(enabled = state.phase == HolePhase.OnGreen && !state.greenPanelHidden && state.isCurrentHole, onBack = viewModel::onGreenPanelHidden)
 
@@ -197,6 +199,8 @@ class RoundUI(
                         val onTarget = current != null && hypot(point.x - current.x, point.y - current.y) <= TARGET_TAP_UNITS / mapView.zoom
                         viewModel.onTargetChanged(if (onTarget) null else placement.toLatLng(point))
                     },
+                    // Dragging the target moves it, and the distances follow the finger. A spot the view model won't measure to leaves the target where it was.
+                    onTargetDrag = { point -> viewModel.onTargetChanged(placement.toLatLng(point)) },
                     measure = measure, measureAlpha = measureFade.value, shots = shotMarkers,
                     // On another hole the map starts at the tee, so the trail stops at the last shot.
                     trailToPlayer = state.isCurrentHole,
@@ -262,6 +266,8 @@ class RoundUI(
                 when {
                     !state.isCurrentHole -> {
                         InfoChip(stringResource(R.string.back_to_hole, state.currentHoleRef), onClick = viewModel::onBackToCurrentHole)
+                        // An earlier hole: its score is here to fix, or to fill in if the hole was skipped.
+                        if (state.editingPastHole) PuttsPanel(state, viewModel::onShotsChanged, viewModel::onPuttsChanged, viewModel::onSaveHole)
                         HoleBar(state, viewModel::onPreviousHole, viewModel::onNextHole)
                     }
                     state.phase == HolePhase.OnGreen && !state.greenPanelHidden ->

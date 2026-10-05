@@ -158,61 +158,65 @@ class RoundViewModelTest {
     }
 
     @Test
-    fun theMapCanLookAtOtherHolesAndComeBack() = runTest(dispatcher) {
+    fun theMapCanLookAtEarlierHolesAndComeBack() = runTest(dispatcher) {
         startRound()
+        update { it.copy(holeIndex = 2) }
         val viewModel = createViewModel()
-
-        viewModel.onNextHole()
-        assertThat(viewModel.uiState.value.holeRef).isEqualTo(2)
-        assertThat(viewModel.uiState.value.isCurrentHole).isFalse()
-        assertThat(viewModel.uiState.value.currentHoleRef).isEqualTo(1)
-        assertThat(viewModel.uiState.value.canGoToPreviousHole).isTrue()
-
-        viewModel.onNextHole()
-        assertThat(viewModel.uiState.value.holeRef).isEqualTo(3)
-        assertThat(viewModel.uiState.value.canGoToNextHole).isFalse()
-
-        viewModel.onBackToCurrentHole()
-        assertThat(viewModel.uiState.value.holeRef).isEqualTo(1)
-        assertThat(viewModel.uiState.value.isCurrentHole).isTrue()
-    }
-
-    @Test
-    fun lookingBackToThePlayedHoleCountsAsFollowingIt() = runTest(dispatcher) {
-        startRound()
-        val viewModel = createViewModel()
-        viewModel.onNextHole()
 
         viewModel.onPreviousHole()
+        assertThat(viewModel.uiState.value.holeRef).isEqualTo(2)
+        assertThat(viewModel.uiState.value.isCurrentHole).isFalse()
+        assertThat(viewModel.uiState.value.editingPastHole).isTrue()
+        assertThat(viewModel.uiState.value.currentHoleRef).isEqualTo(3)
+        assertThat(viewModel.uiState.value.canGoToPreviousHole).isTrue()
+
+        viewModel.onPreviousHole()
+        assertThat(viewModel.uiState.value.holeRef).isEqualTo(1)
+        assertThat(viewModel.uiState.value.canGoToPreviousHole).isFalse()
+
+        viewModel.onBackToCurrentHole()
+        assertThat(viewModel.uiState.value.holeRef).isEqualTo(3)
+        assertThat(viewModel.uiState.value.isCurrentHole).isTrue()
+        assertThat(viewModel.uiState.value.editingPastHole).isFalse()
+    }
+    @Test
+    fun goingForwardFromAnEarlierHoleBackToTheCurrentOneFollowsItAgain() = runTest(dispatcher) {
+        startRound()
+        update { it.copy(holeIndex = 1) }
+        val viewModel = createViewModel()
+        viewModel.onPreviousHole()
+        assertThat(viewModel.uiState.value.isCurrentHole).isFalse()
+
+        viewModel.onNextHole()
 
         assertThat(viewModel.uiState.value.isCurrentHole).isTrue()
+        verify(exactly = 0) { session.goToHole(any()) }
     }
-
     @Test
     fun theMapFollowsThePlayerToTheNextHole() = runTest(dispatcher) {
         startRound()
+        update { it.copy(holeIndex = 1) }
         val viewModel = createViewModel()
-        viewModel.onNextHole()
+        viewModel.onPreviousHole()
 
         update { RoundEngine.finishHole(RoundEngine.markOnGreen(it), putts = 2) }
 
-        assertThat(viewModel.uiState.value.holeRef).isEqualTo(2)
+        assertThat(viewModel.uiState.value.holeRef).isEqualTo(3)
         assertThat(viewModel.uiState.value.isCurrentHole).isTrue()
     }
-
     @Test
     fun theImageOfTheHoleOnTheMapIsLoaded() = runTest(dispatcher) {
         val first = imagery().also { images[5L to 1] = it }
         val second = imagery().also { images[5L to 2] = it }
         startRound()
+        update { it.copy(holeIndex = 1) }
         val viewModel = createViewModel()
-        assertThat(viewModel.uiState.value.imagery).isSameInstanceAs(first)
-
-        viewModel.onNextHole()
-
         assertThat(viewModel.uiState.value.imagery).isSameInstanceAs(second)
-    }
 
+        viewModel.onPreviousHole()
+
+        assertThat(viewModel.uiState.value.imagery).isSameInstanceAs(first)
+    }
     @Test
     fun aHoleWithoutAnImageHasNone() = runTest(dispatcher) {
         startRound()
@@ -398,17 +402,17 @@ class RoundViewModelTest {
     }
 
     @Test
-    fun theHoleAfterTheLastOneIsNull() = runTest(dispatcher) {
+    fun thereIsNoHoleAfterTheLastOne() = runTest(dispatcher) {
         startRound(startingHole = 3)
         // Starting on 3 plays 3, 1, 2. Hole 2 is last.
+        update { it.copy(holeIndex = 2) }
         val viewModel = createViewModel()
-        viewModel.onNextHole()
-        viewModel.onNextHole()
 
         assertThat(viewModel.uiState.value.holeRef).isEqualTo(2)
         assertThat(viewModel.uiState.value.canGoToNextHole).isFalse()
+        viewModel.onNextHole()
+        verify(exactly = 0) { session.goToHole(any()) }
     }
-
     @Test
     fun endingTheRoundAsksTheSession() = runTest(dispatcher) {
         startRound()
@@ -701,19 +705,19 @@ class RoundViewModelTest {
     @Test
     fun aTappedSpotIsKeptForThatHoleOnly() = runTest(dispatcher) {
         startRound()
+        update { it.copy(holeIndex = 1) }
         val viewModel = createViewModel()
-        val spot = north(course.holes[0].tee, 100.0)
+        val spot = north(course.holes[1].tee, 100.0)
 
         viewModel.onTargetChanged(spot)
         assertThat(viewModel.uiState.value.measureTarget).isEqualTo(spot)
 
-        viewModel.onNextHole()
+        viewModel.onPreviousHole()
         assertThat(viewModel.uiState.value.measureTarget).isNull()
 
-        viewModel.onPreviousHole()
+        viewModel.onNextHole()
         assertThat(viewModel.uiState.value.measureTarget).isEqualTo(spot)
     }
-
     @Test
     fun tappingTheTargetAgainTakesItAway() = runTest(dispatcher) {
         startRound()
@@ -935,5 +939,95 @@ class RoundViewModelTest {
         viewModel.onTargetChanged(beside)
 
         assertThat(viewModel.uiState.value.measureTarget).isEqualTo(beside)
+    }
+
+    @Test
+    fun nextOnTheHoleBeingPlayedMovesTheRoundToTheNextHole() = runTest(dispatcher) {
+        startRound()
+        val viewModel = createViewModel()
+
+        viewModel.onNextHole()
+
+        verify { session.goToHole(2) }
+    }
+
+    private fun onHole2WithHole1Scored(shots: Int = 1, putts: Int = 2) {
+        startRound()
+        val recorded = (1..shots).map { com.justneel.golfrangefinder.shared.round.Shot(1, it, "7i", ShotRating.Good, course.holes[0].tee, 0L, 150) }
+        update { it.copy(holeIndex = 1, completedHoles = listOf(com.justneel.golfrangefinder.shared.round.HoleScore(1, recorded, putts))) }
+    }
+
+    @Test
+    fun anEarlierHoleShowsItsSavedScoreToFix() = runTest(dispatcher) {
+        onHole2WithHole1Scored(shots = 2, putts = 2)
+        val viewModel = createViewModel()
+        assertThat(viewModel.uiState.value.editingPastHole).isFalse()
+
+        viewModel.onPreviousHole()
+
+        val state = viewModel.uiState.value
+        assertThat(state.editingPastHole).isTrue()
+        assertThat(state.shotsToGreen).isEqualTo(2)
+        assertThat(state.putts).isEqualTo(2)
+        assertThat(state.holeStrokes).isEqualTo(4)
+    }
+
+    @Test
+    fun aSkippedHoleStartsWithNoShotsAndTheSuggestedPutts() = runTest(dispatcher) {
+        startRound()
+        update { it.copy(holeIndex = 1) }
+        val viewModel = createViewModel()
+
+        viewModel.onPreviousHole()
+
+        assertThat(viewModel.uiState.value.editingPastHole).isTrue()
+        assertThat(viewModel.uiState.value.shotsToGreen).isEqualTo(0)
+        assertThat(viewModel.uiState.value.putts).isEqualTo(2)
+    }
+
+    @Test
+    fun theSteppersChangeTheEarlierHolesScoreAndSaveSendsIt() = runTest(dispatcher) {
+        onHole2WithHole1Scored(shots = 1, putts = 2)
+        val viewModel = createViewModel()
+        viewModel.onPreviousHole()
+
+        viewModel.onShotsChanged(2)
+        viewModel.onPuttsChanged(1)
+        assertThat(viewModel.uiState.value.shotsToGreen).isEqualTo(3)
+        assertThat(viewModel.uiState.value.putts).isEqualTo(3)
+        assertThat(viewModel.uiState.value.holeStrokes).isEqualTo(6)
+
+        viewModel.onSaveHole()
+
+        verify { session.editHoleScore(1, 3, 3) }
+        verify(exactly = 0) { session.finishHole(any(), any()) }
+        // Saving goes back to the hole being played.
+        assertThat(viewModel.uiState.value.isCurrentHole).isTrue()
+        assertThat(viewModel.uiState.value.editingPastHole).isFalse()
+    }
+
+    @Test
+    fun fixingAnEarlierHoleDoesNotChangeTheCountersForTheHoleBeingPlayed() = runTest(dispatcher) {
+        onHole2WithHole1Scored()
+        val viewModel = createViewModel()
+        viewModel.onPuttsChanged(1)
+        val playingPutts = viewModel.uiState.value.putts
+
+        viewModel.onPreviousHole()
+        viewModel.onPuttsChanged(-1)
+        viewModel.onBackToCurrentHole()
+
+        assertThat(viewModel.uiState.value.putts).isEqualTo(playingPutts)
+    }
+
+    @Test
+    fun theShotsOfAnEarlierHoleCantGoBelowZero() = runTest(dispatcher) {
+        onHole2WithHole1Scored(shots = 1)
+        val viewModel = createViewModel()
+        viewModel.onPreviousHole()
+
+        repeat(4) { viewModel.onShotsChanged(-1) }
+
+        assertThat(viewModel.uiState.value.shotsToGreen).isEqualTo(0)
     }
 }
