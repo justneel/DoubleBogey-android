@@ -5,6 +5,9 @@ import com.justneel.golfrangefinder.shared.geo.Geo
 import com.justneel.golfrangefinder.shared.geo.LatLng
 import com.justneel.golfrangefinder.shared.geo.PositionHistory
 import com.justneel.golfrangefinder.shared.round.Device
+import com.justneel.golfrangefinder.shared.round.HoleTracker
+import com.justneel.golfrangefinder.shared.round.HoleTracking
+import com.justneel.golfrangefinder.shared.round.LiveRound
 import com.justneel.golfrangefinder.shared.round.RoundEngine
 import com.justneel.golfrangefinder.shared.round.RoundMerge
 import com.justneel.golfrangefinder.shared.round.RoundSnapshot
@@ -42,6 +45,8 @@ import javax.inject.Singleton
 
 /** What the session knows, for screens to show. */
 data class SessionState(
+    /** What the watch knows about the player on the hole being played. It isn't part of the round, so it isn't saved or sent. */
+    val tracking: HoleTracking = HoleTracking(),
     val round: RoundState? = null,
     val loading: Boolean = false,
     val error: String? = null,
@@ -207,7 +212,13 @@ class RoundSession @Inject constructor(
 
     private fun merge(copy: RoundSnapshot) {
         val before = stateFlow.value.round ?: return
-        stateFlow.update { s -> s.round?.let { s.copy(round = RoundMerge.applyRemote(it, copy)) } ?: s }
+        stateFlow.update { s ->
+            val round = s.round ?: return@update s
+            val merged = RoundMerge.applyRemote(round, copy)
+            // What the watch tracked belongs to the hole it was on, so a copy that moved the round to another hole starts fresh.
+            val tracking = if (merged.currentHole.ref == round.currentHole.ref) s.tracking else s.tracking.forNextHole()
+            s.copy(round = merged, tracking = tracking)
+        }
         val merged = stateFlow.value.round ?: return
         if (merged !== before) {
             // The phone's copy won, so the phone already has this state.
@@ -219,28 +230,30 @@ class RoundSession @Inject constructor(
 
     // --- Actions ---
 
-    fun confirmShot(clubId: String, rating: ShotRating) = change { RoundEngine.confirmShot(it, clubId, rating) }
+    fun confirmShot(clubId: String, rating: ShotRating) = change { HoleTracker.confirmShot(it, clubId, rating) }
 
-    fun discardPending() = change { RoundEngine.discardPending(it) }
+    fun discardPending() = change { HoleTracker.discardPending(it) }
 
-    fun addManualShot() = change { RoundEngine.addManualShot(it, System.currentTimeMillis()) }
+    /** Adds a shot the player hit that wasn't detected, once they've picked its club. */
+    fun addShot(clubId: String, rating: ShotRating, position: LatLng, timestampMs: Long) =
+        change { HoleTracker.addShot(it, clubId, rating, position, timestampMs) }
 
-    fun markOnGreen() = change { RoundEngine.markOnGreen(it) }
+    fun markOnGreen() = change { HoleTracker.markOnGreen(it) }
 
     /** Says the last shot ended where the player stands. */
-    fun markBallHere() = change { RoundEngine.markBallHere(it) }
+    fun markBallHere() = change { HoleTracker.markBallHere(it) }
 
-    fun deleteShot(strokeNumber: Int) = change { RoundEngine.deleteShot(it, strokeNumber) }
+    fun deleteShot(strokeNumber: Int) = change { HoleTracker.deleteShot(it, strokeNumber) }
 
-    fun deletePendingSwing(index: Int) = change { RoundEngine.deletePendingSwing(it, index) }
+    fun deletePendingSwing(index: Int) = change { HoleTracker.deletePendingSwing(it, index) }
 
-    fun finishHole(putts: Int, strokeAdjustment: Int = 0) = change { RoundEngine.finishHole(it, putts, strokeAdjustment) }
+    fun finishHole(putts: Int, strokeAdjustment: Int = 0) = change { HoleTracker.finishHole(it, putts, strokeAdjustment) }
 
     /** Moves the round on to a later hole, leaving the holes in between unscored. */
-    fun goToHole(holeRef: Int) = change { RoundEngine.goToHole(it, holeRef) }
+    fun goToHole(holeRef: Int) = change { HoleTracker.goToHole(it, holeRef) }
 
     /** Sets the score of a hole other than the one being played, replacing it or adding one that was skipped. */
-    fun editHoleScore(holeRef: Int, shotCount: Int, putts: Int) = change { RoundEngine.editHoleScore(it, holeRef, shotCount, putts) }
+    fun editHoleScore(holeRef: Int, shotCount: Int, putts: Int) = change { HoleTracker.editHoleScore(it, holeRef, shotCount, putts) }
 
     /** Clears the finished round, once the summary has been shown. */
     fun acknowledgeFinished() {
@@ -281,7 +294,7 @@ class RoundSession @Inject constructor(
             .onEach { fix ->
                 positionHistory.add(fix.timestampMs, fix.position)
                 stateFlow.update { it.copy(hasGpsFix = true, accuracyMeters = fix.accuracyMeters) }
-                change { RoundEngine.onPosition(it, fix.position) }
+                change { HoleTracker.onPosition(it, fix.position) }
             }
             .catch { error -> stateFlow.update { it.copy(error = error.message) } }
             .launchIn(scope)
@@ -289,10 +302,10 @@ class RoundSession @Inject constructor(
         val swings = swingSource.swings()
             .onEach { swing ->
                 val current = stateFlow.value.round ?: return@onEach
-                val position = positionHistory.nearest(swing.timestampMs) ?: current.position ?: return@onEach
-                val before = current.pendingSwings.size
-                change { RoundEngine.onSwingDetected(it, position, swing.timestampMs) }
-                if ((stateFlow.value.round?.pendingSwings?.size ?: 0) > before) haptics.swingDetected()
+                val position = positionHistory.nearest(swing.timestampMs) ?: stateFlow.value.tracking.position ?: return@onEach
+                val before = stateFlow.value.tracking.pendingSwings.size
+                change { HoleTracker.onSwingDetected(it, position, swing.timestampMs) }
+                if (stateFlow.value.tracking.pendingSwings.size > before) haptics.swingDetected()
             }
             .launchIn(scope)
 
@@ -318,11 +331,12 @@ class RoundSession @Inject constructor(
     // --- State plumbing ---
 
     /** Applies [transform] to the round. A change to the round is saved, sent to the phone, and marked as a new revision. */
-    private fun change(transform: (RoundState) -> RoundState) {
+    private fun change(transform: (LiveRound) -> LiveRound) {
         stateFlow.update { current ->
             val round = current.round ?: return@update current
-            val next = RoundMerge.revisedIfChanged(round, transform(round), Device.Watch, System.currentTimeMillis(), seenRevision)
-            current.copy(round = next)
+            val after = transform(LiveRound(round, current.tracking))
+            val next = RoundMerge.revisedIfChanged(round, after.round, Device.Watch, System.currentTimeMillis(), seenRevision)
+            current.copy(round = next, tracking = after.tracking)
         }
         persist()
         publishCopy()

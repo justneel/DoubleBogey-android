@@ -21,6 +21,9 @@ import com.justneel.golfrangefinder.shared.imagery.ImageBounds
 import com.justneel.golfrangefinder.shared.model.Course
 import com.justneel.golfrangefinder.shared.model.Hole
 import com.justneel.golfrangefinder.shared.round.Round
+import com.justneel.golfrangefinder.shared.round.HoleTracker
+import com.justneel.golfrangefinder.shared.round.HoleTracking
+import com.justneel.golfrangefinder.shared.round.LiveRound
 import com.justneel.golfrangefinder.shared.round.RoundEngine
 import com.justneel.golfrangefinder.shared.round.RoundState
 import com.justneel.golfrangefinder.shared.round.ShotRating
@@ -109,12 +112,27 @@ class RoundViewModelTest {
         },
     )
 
-    private fun startRound(startingHole: Int = 1): RoundState =
-        RoundEngine.start(course, startingHole, "r1", 0L).also { sessionState.value = SessionState(round = it) }
+    private fun startRound(startingHole: Int = 1): LiveRound =
+        LiveRound(RoundEngine.start(course, startingHole, "r1", 0L)).also { sessionState.value = SessionState(round = it.round) }
 
+    /** Changes the round itself. */
     private fun update(change: (RoundState) -> RoundState) {
-        sessionState.value = SessionState(round = change(sessionState.value.round!!))
+        sessionState.value = sessionState.value.copy(round = change(sessionState.value.round!!))
     }
+
+    /** Changes what the phone knows about the player. */
+    private fun track(change: (HoleTracking) -> HoleTracking) {
+        sessionState.value = sessionState.value.copy(tracking = change(sessionState.value.tracking))
+    }
+
+    /** Changes the round and what the phone knows about the player together. */
+    private fun updateLive(change: (LiveRound) -> LiveRound) {
+        val current = sessionState.value
+        val next = change(LiveRound(current.round!!, current.tracking))
+        sessionState.value = current.copy(round = next.round, tracking = next.tracking)
+    }
+
+    private fun LiveRound.at(position: LatLng) = copy(tracking = tracking.copy(position = position))
 
     private fun imagery() = HoleImagery(mockk(relaxed = true), ImageBounds(0.0, 0.0, 1.0, 1.0, 1, 1))
 
@@ -220,7 +238,7 @@ class RoundViewModelTest {
         val viewModel = createViewModel()
         viewModel.onPreviousHole()
 
-        update { RoundEngine.finishHole(RoundEngine.markOnGreen(it), putts = 2) }
+        updateLive { HoleTracker.finishHole(HoleTracker.markOnGreen(it), putts = 2) }
 
         assertThat(viewModel.uiState.value.holeRef).isEqualTo(3)
         assertThat(viewModel.uiState.value.isCurrentHole).isTrue()
@@ -251,7 +269,7 @@ class RoundViewModelTest {
         val viewModel = createViewModel()
         assertThat(viewModel.uiState.value.confirm).isNull()
 
-        update { RoundEngine.onSwingDetected(it, tee, 1_000L) }
+        updateLive { HoleTracker.onSwingDetected(it, tee, 1_000L) }
         val club = viewModel.uiState.value.confirm!!
         assertThat(club.step).isEqualTo(ConfirmStep.Club)
         assertThat(club.strokeNumber).isEqualTo(1)
@@ -272,7 +290,7 @@ class RoundViewModelTest {
     fun ratingUsesTheSuggestedClubWhenNoneWasPicked() = runTest(dispatcher) {
         startRound()
         val viewModel = createViewModel()
-        update { RoundEngine.onSwingDetected(it, north(tee.copy(lon = tee.lon + 0.01), 170.0), 1_000L) }
+        updateLive { HoleTracker.onSwingDetected(it, north(tee.copy(lon = tee.lon + 0.01), 170.0), 1_000L) }
 
         viewModel.onShotRated(ShotRating.Good)
 
@@ -283,7 +301,7 @@ class RoundViewModelTest {
     fun aPickedClubWinsOverTheSuggestion() = runTest(dispatcher) {
         startRound()
         val viewModel = createViewModel()
-        update { RoundEngine.onSwingDetected(it, north(tee.copy(lon = tee.lon + 0.01), 170.0), 1_000L) }
+        updateLive { HoleTracker.onSwingDetected(it, north(tee.copy(lon = tee.lon + 0.01), 170.0), 1_000L) }
         viewModel.onClubSelected("pw")
 
         viewModel.onShotRated(ShotRating.Bad)
@@ -305,7 +323,7 @@ class RoundViewModelTest {
         startRound()
         val viewModel = createViewModel()
         // The green's center is about 7.5 m past the hole's end. A swing 137.5 m short of it is about 150 yards out.
-        update { RoundEngine.onSwingDetected(it, north(tee.copy(lon = tee.lon + 0.01), 170.0), 1_000L) }
+        updateLive { HoleTracker.onSwingDetected(it, north(tee.copy(lon = tee.lon + 0.01), 170.0), 1_000L) }
 
         assertThat(viewModel.uiState.value.confirm?.suggestedClubId).isEqualTo("7i")
     }
@@ -314,7 +332,7 @@ class RoundViewModelTest {
     fun aSwingCanBeSetAsideAndConfirmedLater() = runTest(dispatcher) {
         startRound()
         val viewModel = createViewModel()
-        update { RoundEngine.onSwingDetected(it, tee, 1_000L) }
+        updateLive { HoleTracker.onSwingDetected(it, tee, 1_000L) }
 
         viewModel.onConfirmDismissed()
         assertThat(viewModel.uiState.value.confirm?.dismissed).isTrue()
@@ -327,7 +345,7 @@ class RoundViewModelTest {
     fun notAShotDiscardsTheSwing() = runTest(dispatcher) {
         startRound()
         val viewModel = createViewModel()
-        update { RoundEngine.onSwingDetected(it, tee, 1_000L) }
+        updateLive { HoleTracker.onSwingDetected(it, tee, 1_000L) }
         viewModel.onClubSelected("7i")
 
         viewModel.onNotAShot()
@@ -337,18 +355,53 @@ class RoundViewModelTest {
     }
 
     @Test
-    fun anAddedShotAsksTheSession() = runTest(dispatcher) {
+    fun addingAShotOpensTheClubSheetWithoutChangingTheRound() = runTest(dispatcher) {
         startRound()
-        createViewModel().onAddShot()
+        track { it.copy(position = tee) }
+        val viewModel = createViewModel()
 
-        verify { session.addManualShot() }
+        viewModel.onAddShot()
+
+        assertThat(viewModel.uiState.value.confirm).isNotNull()
+        verify(exactly = 0) { session.addShot(any(), any(), any(), any()) }
+        verify(exactly = 0) { session.confirmShot(any(), any()) }
+    }
+
+    @Test
+    fun anAddedShotReachesTheRoundOnceTheClubAndRatingArePicked() = runTest(dispatcher) {
+        startRound()
+        track { it.copy(position = tee) }
+        val viewModel = createViewModel()
+        viewModel.onAddShot()
+
+        viewModel.onClubSelected("7i")
+        verify(exactly = 0) { session.addShot(any(), any(), any(), any()) }
+        viewModel.onShotRated(ShotRating.Good)
+
+        verify { session.addShot("7i", ShotRating.Good, tee, any()) }
+        verify(exactly = 0) { session.confirmShot(any(), any()) }
+        assertThat(viewModel.uiState.value.confirm).isNull()
+    }
+
+    @Test
+    fun closingTheSheetForAnAddedShotLeavesNothingBehind() = runTest(dispatcher) {
+        startRound()
+        track { it.copy(position = tee) }
+        val viewModel = createViewModel()
+        viewModel.onAddShot()
+
+        viewModel.onConfirmDismissed()
+
+        assertThat(viewModel.uiState.value.confirm).isNull()
+        verify(exactly = 0) { session.addShot(any(), any(), any(), any()) }
+        verify(exactly = 0) { session.discardPending() }
     }
 
     @Test
     fun onTheGreenTheStepperStartsAtTheSuggestionAndStaysBetweenZeroAndNine() = runTest(dispatcher) {
         startRound()
         val viewModel = createViewModel()
-        update { RoundEngine.markOnGreen(it) }
+        updateLive { HoleTracker.markOnGreen(it) }
         assertThat(viewModel.uiState.value.onGreen).isTrue()
         assertThat(viewModel.uiState.value.putts).isEqualTo(2)
 
@@ -365,7 +418,7 @@ class RoundViewModelTest {
     fun savingTheHoleScoresTheShownPutts() = runTest(dispatcher) {
         startRound()
         val viewModel = createViewModel()
-        update { RoundEngine.markOnGreen(it) }
+        updateLive { HoleTracker.markOnGreen(it) }
         viewModel.onPuttsChanged(1)
 
         viewModel.onSaveHole()
@@ -377,8 +430,8 @@ class RoundViewModelTest {
     fun theScoreIncludesTheConfirmedShots() = runTest(dispatcher) {
         startRound()
         val viewModel = createViewModel()
-        update { RoundEngine.confirmShot(RoundEngine.onSwingDetected(it, tee, 1_000L), "driver", ShotRating.Good) }
-        update { RoundEngine.markOnGreen(it) }
+        updateLive { HoleTracker.confirmShot(HoleTracker.onSwingDetected(it, tee, 1_000L), "driver", ShotRating.Good) }
+        updateLive { HoleTracker.markOnGreen(it) }
 
         assertThat(viewModel.uiState.value.shotsOnHole).isEqualTo(1)
         assertThat(viewModel.uiState.value.holeStrokes).isEqualTo(3)
@@ -389,10 +442,10 @@ class RoundViewModelTest {
     fun puttsStartOverOnTheNextHole() = runTest(dispatcher) {
         startRound()
         val viewModel = createViewModel()
-        update { RoundEngine.markOnGreen(it) }
+        updateLive { HoleTracker.markOnGreen(it) }
         viewModel.onPuttsChanged(3)
 
-        update { RoundEngine.finishHole(it, putts = 6) }
+        updateLive { HoleTracker.finishHole(it, putts = 6) }
 
         // The suggestion is the round's average, and never more than 4.
         assertThat(viewModel.uiState.value.putts).isEqualTo(4)
@@ -402,10 +455,10 @@ class RoundViewModelTest {
     fun theLastShotGrowsAsThePlayerWalksToTheBall() = runTest(dispatcher) {
         startRound()
         val viewModel = createViewModel()
-        update { RoundEngine.confirmShot(RoundEngine.onSwingDetected(it, tee.copy(lon = tee.lon + 0.01), 1_000L), "driver", ShotRating.Good) }
+        updateLive { HoleTracker.confirmShot(HoleTracker.onSwingDetected(it, tee.copy(lon = tee.lon + 0.01), 1_000L), "driver", ShotRating.Good) }
         assertThat(viewModel.uiState.value.lastShotYards).isNull()
 
-        update { RoundEngine.onPosition(it, north(tee.copy(lon = tee.lon + 0.01), 200.0)) }
+        updateLive { HoleTracker.onPosition(it, north(tee.copy(lon = tee.lon + 0.01), 200.0)) }
 
         assertThat(viewModel.uiState.value.lastShotYards).isEqualTo(219)
     }
@@ -415,9 +468,9 @@ class RoundViewModelTest {
         startRound()
         val viewModel = createViewModel()
         // A shot added by hand where the player stands, then the player marks the green in the same spot.
-        update { RoundEngine.confirmShot(RoundEngine.onSwingDetected(it, tee, 1_000L), "driver", ShotRating.Good) }
-        update { RoundEngine.onPosition(it, tee) }
-        update { RoundEngine.markOnGreen(it) }
+        updateLive { HoleTracker.confirmShot(HoleTracker.onSwingDetected(it, tee, 1_000L), "driver", ShotRating.Good) }
+        updateLive { HoleTracker.onPosition(it, tee) }
+        updateLive { HoleTracker.markOnGreen(it) }
 
         assertThat(viewModel.uiState.value.lastShotYards).isNull()
     }
@@ -486,7 +539,7 @@ class RoundViewModelTest {
         val moved = simulator.position.value
         sentPositions.clear()
 
-        update { it.copy(position = moved) }
+        track { it.copy(position = moved) }
 
         assertThat(simulator.position.value).isEqualTo(moved)
         assertThat(sentPositions).isEmpty()
@@ -556,7 +609,7 @@ class RoundViewModelTest {
         val viewModel = createViewModel()
         val before = simulator.position.value!!
         // Hole 1 is saved with the player at its tee. The round moves to hole 2, whose tee is far away.
-        update { RoundEngine.finishHole(RoundEngine.markOnGreen(it.copy(position = before)), putts = 2) }
+        updateLive { HoleTracker.finishHole(HoleTracker.markOnGreen(it.at(before)), putts = 2) }
 
         viewModel.onSimulateStep(SimulationDirection.Up)
 
@@ -569,7 +622,7 @@ class RoundViewModelTest {
     fun savingAHoleStartsTheWalkToTheNextTee() = runTest(dispatcher) {
         startRound()
         // The player saves hole 1 from its green, a long way from the tee of hole 2.
-        update { RoundEngine.finishHole(RoundEngine.markOnGreen(it.copy(position = course.holes[0].line.last())), putts = 2) }
+        updateLive { HoleTracker.finishHole(HoleTracker.markOnGreen(it.at(course.holes[0].line.last())), putts = 2) }
 
         val state = createViewModel().uiState.value
 
@@ -585,8 +638,8 @@ class RoundViewModelTest {
     fun whileWalkingTheNextHoleStartsWithNoShots() = runTest(dispatcher) {
         val shot = com.justneel.golfrangefinder.shared.round.Shot(1, 1, "7i", ShotRating.Good, course.holes[0].tee, 0L, 150)
         startRound()
-        update { RoundEngine.markOnGreen(it.copy(shots = listOf(shot), position = course.holes[0].line.last())) }
-        update { RoundEngine.finishHole(it, putts = 2) }
+        update { it.copy(shots = listOf(shot)) }
+        updateLive { HoleTracker.finishHole(HoleTracker.markOnGreen(it.at(course.holes[0].line.last())), putts = 2) }
 
         val state = createViewModel().uiState.value
 
@@ -601,8 +654,8 @@ class RoundViewModelTest {
     fun whileWalkingTheMapShowsTheNextHolesImage() = runTest(dispatcher) {
         val second = imagery()
         images[course.osmId to 2] = second
-        val onGreen = RoundEngine.markOnGreen(startRound())
-        update { RoundEngine.finishHole(onGreen, putts = 2) }
+        startRound()
+        updateLive { HoleTracker.finishHole(HoleTracker.markOnGreen(it), putts = 2) }
 
         assertThat(createViewModel().uiState.value.imagery).isSameInstanceAs(second)
     }
@@ -610,16 +663,16 @@ class RoundViewModelTest {
     @Test
     fun gettingToTheTeeEndsTheWalkAndAWanderingFixDoesNotBringItBack() = runTest(dispatcher) {
         startRound()
-        update { RoundEngine.finishHole(RoundEngine.markOnGreen(it.copy(position = course.holes[0].line.last())), putts = 2) }
+        updateLive { HoleTracker.finishHole(HoleTracker.markOnGreen(it.at(course.holes[0].line.last())), putts = 2) }
         val viewModel = createViewModel()
         assertThat(viewModel.uiState.value.walkingToTee).isTrue()
 
-        update { it.copy(position = course.holes[1].tee) }
+        track { it.copy(position = course.holes[1].tee) }
         assertThat(viewModel.uiState.value.walkingToTee).isFalse()
         assertThat(viewModel.uiState.value.holeRef).isEqualTo(2)
 
         // GPS wanders 40 m off. The player has been at the tee, so the way to it doesn't come back.
-        update { it.copy(position = north(course.holes[1].tee, 40.0)) }
+        track { it.copy(position = north(course.holes[1].tee, 40.0)) }
         assertThat(viewModel.uiState.value.walkingToTee).isFalse()
     }
 
@@ -642,8 +695,8 @@ class RoundViewModelTest {
     @Test
     fun movingToTheNextHoleDoesNotMoveAVirtualPlayer() = runTest(dispatcher) {
         simulate()
-        val onGreen = RoundEngine.markOnGreen(startRound())
-        update { RoundEngine.finishHole(onGreen, putts = 2) }
+        startRound()
+        updateLive { HoleTracker.finishHole(HoleTracker.markOnGreen(it), putts = 2) }
         val viewModel = createViewModel()
         val where = simulator.position.value
         sentPositions.clear()
@@ -670,7 +723,7 @@ class RoundViewModelTest {
     @Test
     fun withRatingOffPickingAClubConfirmsAGoodHit() = runTest(dispatcher) {
         startRound()
-        update { it.copy(pendingSwings = listOf(com.justneel.golfrangefinder.shared.round.PendingSwing(tee, 0L))) }
+        track { it.copy(pendingSwings = listOf(com.justneel.golfrangefinder.shared.round.PendingSwing(tee, 0L))) }
         appSettings.value = AppSettings(rateHits = false)
         val viewModel = createViewModel()
 
@@ -683,7 +736,7 @@ class RoundViewModelTest {
     @Test
     fun withRatingOnPickingAClubMovesToTheRatingStep() = runTest(dispatcher) {
         startRound()
-        update { it.copy(pendingSwings = listOf(com.justneel.golfrangefinder.shared.round.PendingSwing(tee, 0L))) }
+        track { it.copy(pendingSwings = listOf(com.justneel.golfrangefinder.shared.round.PendingSwing(tee, 0L))) }
         val viewModel = createViewModel()
 
         viewModel.onClubSelected("7i")
@@ -741,7 +794,7 @@ class RoundViewModelTest {
     @Test
     fun aSwingWaitingForAClubIsOnTheMapAndCanBeDeleted() = runTest(dispatcher) {
         startRound()
-        update { RoundEngine.onSwingDetected(it, course.holes[0].tee, 1_000L) }
+        updateLive { HoleTracker.onSwingDetected(it, course.holes[0].tee, 1_000L) }
         val viewModel = createViewModel()
         val waiting = viewModel.uiState.value.shots.single()
         assertThat(waiting.club).isEqualTo("?")
@@ -769,16 +822,17 @@ class RoundViewModelTest {
     fun theBallButtonShowsNearTheGreenAfterAShotAndAsksTheRoundToMarkIt() = runTest(dispatcher) {
         startRound()
         val green = course.holes[0].line.last()
-        update { it.copy(shots = listOf(com.justneel.golfrangefinder.shared.round.Shot(1, 1, "driver", ShotRating.Good, course.holes[0].tee, 0L)), position = north(green, -20.0)) }
+        update { it.copy(shots = listOf(com.justneel.golfrangefinder.shared.round.Shot(1, 1, "driver", ShotRating.Good, course.holes[0].tee, 0L))) }
+        track { it.copy(position = north(green, -20.0)) }
         val viewModel = createViewModel()
         assertThat(viewModel.uiState.value.canMarkBall).isTrue()
 
         viewModel.onBallHere()
         verify { session.markBallHere() }
 
-        update { it.copy(position = north(green, -200.0)) }
+        track { it.copy(position = north(green, -200.0)) }
         assertThat(viewModel.uiState.value.canMarkBall).isFalse()
-        update { it.copy(position = north(green, -20.0), ballAt = north(green, -20.0)) }
+        track { it.copy(position = north(green, -20.0), ballAt = north(green, -20.0)) }
         assertThat(viewModel.uiState.value.canMarkBall).isFalse()
     }
 
@@ -786,11 +840,11 @@ class RoundViewModelTest {
     fun theDistancesAreLeftOffWithinTenYardsOfTheGreen() = runTest(dispatcher) {
         startRound()
         val green = course.holes[0].line.last()
-        update { it.copy(position = north(green, -30.0)) }
+        track { it.copy(position = north(green, -30.0)) }
         val viewModel = createViewModel()
         assertThat(viewModel.uiState.value.closeToGreen).isFalse()
 
-        update { it.copy(position = north(green, -6.0)) }
+        track { it.copy(position = north(green, -6.0)) }
         assertThat(viewModel.uiState.value.closeToGreen).isTrue()
     }
 
@@ -839,7 +893,7 @@ class RoundViewModelTest {
         val shots = (1..2).map {
             com.justneel.golfrangefinder.shared.round.Shot(1, it, "7i", ShotRating.Good, course.holes[0].tee, 0L, 150)
         }
-        update { RoundEngine.markOnGreen(it.copy(shots = shots)) }
+        updateLive { HoleTracker.markOnGreen(it.copy(round = it.round.copy(shots = shots))) }
     }
 
     @Test
@@ -882,7 +936,7 @@ class RoundViewModelTest {
         val viewModel = createViewModel()
         viewModel.onShotsChanged(2)
 
-        update { RoundEngine.finishHole(it, putts = 2, strokeAdjustment = 2) }
+        updateLive { HoleTracker.finishHole(it, putts = 2, strokeAdjustment = 2) }
 
         assertThat(viewModel.uiState.value.strokeAdjustment).isEqualTo(0)
     }
@@ -907,8 +961,8 @@ class RoundViewModelTest {
         viewModel.onGreenPanelHidden()
 
         // The hole is saved and the next one starts, then the player gets to its green.
-        update { RoundEngine.finishHole(it, putts = 2) }
-        update { RoundEngine.markOnGreen(it) }
+        updateLive { HoleTracker.finishHole(it, putts = 2) }
+        updateLive { HoleTracker.markOnGreen(it) }
 
         assertThat(viewModel.uiState.value.onGreen).isTrue()
         assertThat(viewModel.uiState.value.greenPanelHidden).isFalse()
@@ -996,7 +1050,7 @@ class RoundViewModelTest {
 
     private fun playerHalfwayUpHole1() {
         startRound()
-        update { it.copy(position = north(course.holes[0].tee, 150.0)) }
+        track { it.copy(position = north(course.holes[0].tee, 150.0)) }
     }
 
     @Test

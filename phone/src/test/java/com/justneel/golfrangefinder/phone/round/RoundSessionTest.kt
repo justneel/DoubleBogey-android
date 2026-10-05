@@ -251,9 +251,9 @@ class RoundSessionTest {
         session.start(5L, 1)
         val firstRevision = sentCopies.last().revisionInfo.revision
 
-        session.markOnGreen()
+        session.addShot("7i", com.justneel.golfrangefinder.shared.round.ShotRating.Good, tee, 1_000L)
 
-        assertThat(sentCopies.last().greenEntry).isNotNull()
+        assertThat(sentCopies.last().shots).hasSize(1)
         assertThat(sentCopies.last().revisionInfo.revision).isGreaterThan(firstRevision)
     }
 
@@ -263,10 +263,10 @@ class RoundSessionTest {
         session.start(5L, 1)
         val sentBefore = sentCopies.size
 
-        val onTheWatch = watchChange(session.state.value.round!!) { RoundEngine.markOnGreen(it) }
+        val onTheWatch = watchChange(session.state.value.round!!) { RoundEngine.finishHole(it, putts = 2) }
         session.onWatchCopy(copyOf(onTheWatch))
 
-        assertThat(session.state.value.round?.onGreen).isTrue()
+        assertThat(session.state.value.round?.currentHole?.ref).isEqualTo(2)
         assertThat(sentCopies).hasSize(sentBefore)
     }
 
@@ -276,10 +276,10 @@ class RoundSessionTest {
         session.start(5L, 1)
         val started = session.state.value.round!!
         // The phone moves ahead. The watch's copy is behind but has a high revision, so the phone keeps its own state.
-        session.markOnGreen()
+        session.finishHole(putts = 2)
         val watchBehindWithHighRevision = RoundMerge.revised(started, Device.Watch, nowMs = 3_000L, seenRevision = 39)
         session.onWatchCopy(copyOf(watchBehindWithHighRevision))
-        assertThat(session.state.value.round?.onGreen).isTrue()
+        assertThat(session.state.value.round?.currentHole?.ref).isEqualTo(2)
 
         session.finishHole(putts = 2)
 
@@ -295,20 +295,39 @@ class RoundSessionTest {
 
         session.onPosition(tee)
 
-        assertThat(session.state.value.round?.position).isEqualTo(tee)
+        assertThat(session.state.value.tracking.position).isEqualTo(tee)
         assertThat(sentCopies).hasSize(sentBefore)
         assertThat(inProgress.snapshot).isEqualTo(savedBefore)
     }
 
     @Test
-    fun aShotAddedByHandStartsWhereThePlayerStands() = runTest(dispatcher) {
+    fun thePhoneNoticesTheGreenFromItsOwnGpsWithoutChangingTheRound() = runTest(dispatcher) {
+        val session = createSession(backgroundScope)
+        session.start(5L, 1)
+        session.addShot("7i", com.justneel.golfrangefinder.shared.round.ShotRating.Good, tee, 1_000L)
+        val sentBefore = sentCopies.size
+        val green = session.state.value.round!!.currentHole.line.last()
+
+        session.onPosition(green)
+
+        assertThat(session.state.value.tracking.onGreen).isTrue()
+        // What the phone tracks stays on the phone, so nothing about the green is sent.
+        assertThat(sentCopies.last().shots.single().distanceYards).isNotNull()
+        assertThat(sentCopies.size).isAtMost(sentBefore + 1)
+    }
+
+    @Test
+    fun aShotAddedByHandIsASavedShotWithItsClub() = runTest(dispatcher) {
         val session = createSession(backgroundScope)
         session.start(5L, 1)
         session.onPosition(tee)
 
-        session.addManualShot()
+        session.addShot("7i", com.justneel.golfrangefinder.shared.round.ShotRating.Good, tee, 1_000L)
 
-        assertThat(session.state.value.round?.pendingSwings?.single()?.position).isEqualTo(tee)
+        val round = session.state.value.round
+        assertThat(session.state.value.tracking.pendingSwings).isEmpty()
+        assertThat(round?.shots?.single()?.from).isEqualTo(tee)
+        assertThat(round?.shots?.single()?.clubId).isEqualTo("7i")
     }
 
     @Test
@@ -441,7 +460,7 @@ class RoundSessionTest {
         session.markOnGreen()
         session.finishHole(putts = 2)
 
-        assertThat(session.state.value.round?.onGreen).isFalse()
+        assertThat(session.state.value.tracking.onGreen).isFalse()
         assertThat(session.state.value.round?.currentHole?.ref).isEqualTo(2)
         assertThat(sentCopies.last().holeIndex).isEqualTo(1)
         assertThat(sentCopies.last().completedHoles).hasSize(1)

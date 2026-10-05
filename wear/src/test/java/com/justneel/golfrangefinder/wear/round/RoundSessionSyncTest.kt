@@ -151,10 +151,10 @@ class RoundSessionSyncTest {
         val started = phoneRound()
         session.onPhoneCopy(copyOf(started))
 
-        val onTheGreen = phoneChange(started) { RoundEngine.markOnGreen(it) }
-        session.onPhoneCopy(copyOf(onTheGreen))
+        val nextHole = phoneChange(started) { RoundEngine.finishHole(it, putts = 2) }
+        session.onPhoneCopy(copyOf(nextHole))
 
-        assertThat(session.state.value.round?.onGreen).isTrue()
+        assertThat(session.state.value.round?.currentHole?.ref).isEqualTo(2)
     }
 
     @Test
@@ -181,7 +181,7 @@ class RoundSessionSyncTest {
         session.onPhoneCopy(copyOf(started))
         locations.emit(fix(tee))
 
-        session.markOnGreen()
+        session.finishHole(putts = 2)
 
         assertThat(sentToPhone.last().revisionInfo.revision).isGreaterThan(40)
     }
@@ -195,7 +195,7 @@ class RoundSessionSyncTest {
         locations.emit(fix(north(tee, 20.0)))
 
         assertThat(sentToPhone).isEmpty()
-        assertThat(session.state.value.round?.position).isEqualTo(north(tee, 20.0))
+        assertThat(session.state.value.tracking.position).isEqualTo(north(tee, 20.0))
     }
 
     @Test

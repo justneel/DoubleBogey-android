@@ -58,8 +58,8 @@ class ScorecardViewModelTest {
     /** Plays the current hole with [shots] shots and [putts] putts, leaving it saved. */
     private fun saveHole(shots: Int, putts: Int) = update { state ->
         var s = state
-        repeat(shots) { n -> s = RoundEngine.confirmShot(RoundEngine.onSwingDetected(s, tee, 1_000L + n), "driver", ShotRating.Good) }
-        RoundEngine.finishHole(RoundEngine.markOnGreen(s), putts)
+        repeat(shots) { n -> s = RoundEngine.addShot(s, "driver", ShotRating.Good, tee, 1_000L + n) }
+        RoundEngine.finishHole(s, putts)
     }
 
     @Test

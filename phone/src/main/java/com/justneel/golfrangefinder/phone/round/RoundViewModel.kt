@@ -19,6 +19,10 @@ import com.justneel.golfrangefinder.shared.scene.HoleLayout
 import com.justneel.golfrangefinder.shared.scene.WalkLayout
 import com.justneel.golfrangefinder.shared.round.ClubStats
 import com.justneel.golfrangefinder.shared.round.ClubSuggester
+import com.justneel.golfrangefinder.shared.round.HoleTracker
+import com.justneel.golfrangefinder.shared.round.HoleTracking
+import com.justneel.golfrangefinder.shared.round.LiveRound
+import com.justneel.golfrangefinder.shared.round.PendingSwing
 import com.justneel.golfrangefinder.shared.round.RoundEngine
 import com.justneel.golfrangefinder.shared.round.RoundState
 import com.justneel.golfrangefinder.shared.round.Shot
@@ -66,6 +70,8 @@ class RoundViewModel @Inject constructor(
     private var confirmStep = ConfirmStep.Club
     private var selectedClubId: String? = null
     private var confirmDismissed = false
+    /** A shot the player is adding by hand. It lives here until they pick its club, so the round doesn't change before then. */
+    private var manualSwing: PendingSwing? = null
     private var putts: Int? = null
     private var strokeAdjustment = 0
     private var editShots = 0
@@ -126,9 +132,10 @@ class RoundViewModel @Inject constructor(
 
     /** Moves the virtual player [meters] in [direction] on the screen. Call it repeatedly while the arrow is held. */
     fun onSimulateStep(direction: SimulationDirection, meters: Double = SimulationSpeed.START_METERS) {
-        val round = session.state.value.round ?: return
-        val from = simulator.position.value ?: round.position ?: return
-        val up = upBearing(round, from)
+        val sessionState = session.state.value
+        val round = sessionState.round ?: return
+        val from = simulator.position.value ?: sessionState.tracking.position ?: return
+        val up = upBearing(round, sessionState.tracking, from)
         val bearing = when (direction) {
             SimulationDirection.Up -> up
             SimulationDirection.Right -> up + 90.0
@@ -145,8 +152,8 @@ class RoundViewModel @Inject constructor(
     }
 
     /** The compass bearing that is straight up on the map: toward the tee while walking to it, otherwise toward the target on the hole, or the hole's own direction near the green. */
-    private fun upBearing(round: RoundState, from: LatLng): Double =
-        if (isWalkingToTee(round)) {
+    private fun upBearing(round: RoundState, tracking: HoleTracking, from: LatLng): Double =
+        if (isWalkingToTee(round, tracking)) {
             Geo.bearingDegrees(from, WalkLayout.teePoint(round.currentHole, from))
         } else {
             HoleLayout.upBearing(round.currentHole, from, holdDirectionNearGreen = true)
@@ -156,7 +163,8 @@ class RoundViewModel @Inject constructor(
      * True while the player is on the way to the tee of the hole being played. Once the player has been at the tee,
      * GPS that wanders a little farther doesn't bring the way back.
      */
-    private fun isWalkingToTee(round: RoundState): Boolean = arrivedAtTeeOf != round.currentHole.ref && RoundEngine.isWalkingToTee(round)
+    private fun isWalkingToTee(round: RoundState, tracking: HoleTracking): Boolean =
+        arrivedAtTeeOf != round.currentHole.ref && HoleTracker.isWalkingToTee(LiveRound(round, tracking))
 
     // --- Measuring on the map ---
 
@@ -244,17 +252,28 @@ class RoundViewModel @Inject constructor(
 
     // --- Shots ---
 
-    /** For a swing the watch missed. */
+    /** For a swing the watch missed. The round only changes once the player picks a club. */
     fun onAddShot() {
+        val position = session.state.value.tracking.position ?: return
+        manualSwing = PendingSwing(position, System.currentTimeMillis())
+        confirmStep = ConfirmStep.Club
+        selectedClubId = null
         confirmDismissed = false
-        session.addManualShot()
+        publish()
+    }
+
+    /** Adds the shot the player picked a club for: the one added by hand, or else the oldest swing waiting. */
+    private fun confirm(clubId: String, rating: ShotRating) {
+        val manual = manualSwing
+        manualSwing = null
+        if (manual != null) session.addShot(clubId, rating, manual.position, manual.timestampMs) else session.confirmShot(clubId, rating)
+        resetConfirmation()
     }
 
     /** Moves on to rating the hit, or, when rating is off in Settings, confirms the shot as a good hit. */
     fun onClubSelected(clubId: String) {
         if (!rateHits) {
-            session.confirmShot(clubId, ShotRating.Good)
-            resetConfirmation()
+            confirm(clubId, ShotRating.Good)
             return
         }
         selectedClubId = clubId
@@ -265,8 +284,7 @@ class RoundViewModel @Inject constructor(
     /** Confirms the swing as a shot with the club the player picked, or with the suggested club if they picked none. */
     fun onShotRated(rating: ShotRating) {
         val clubId = selectedClubId ?: uiStateFlow.value.confirm?.suggestedClubId ?: return
-        session.confirmShot(clubId, rating)
-        resetConfirmation()
+        confirm(clubId, rating)
     }
 
     /** Backs out of rating to choose a different club. */
@@ -276,12 +294,17 @@ class RoundViewModel @Inject constructor(
     }
 
     fun onNotAShot() {
-        session.discardPending()
+        if (manualSwing != null) manualSwing = null else session.discardPending()
         resetConfirmation()
     }
 
-    /** Closes the sheet and leaves the swing waiting. */
+    /** Closes the sheet and leaves a detected swing waiting. A shot being added by hand is dropped, since nothing was saved. */
     fun onConfirmDismissed() {
+        if (manualSwing != null) {
+            manualSwing = null
+            resetConfirmation()
+            return
+        }
         confirmDismissed = true
         publish()
     }
@@ -379,18 +402,20 @@ class RoundViewModel @Inject constructor(
             confirmStep = ConfirmStep.Club
             selectedClubId = null
             confirmDismissed = false
+            manualSwing = null
         }
         // Standing at the tee ends the walk to it for this hole.
-        val position = round.position
-        if (position != null && !round.complete && !round.onGreen &&
-            Geo.distanceMeters(position, WalkLayout.teePoint(playing, position)) <= RoundEngine.ARRIVE_AT_TEE_METERS
+        val tracking = sessionState.tracking
+        val position = tracking.position
+        if (position != null && !round.complete && !tracking.onGreen &&
+            Geo.distanceMeters(position, WalkLayout.teePoint(playing, position)) <= HoleTracker.ARRIVE_AT_TEE_METERS
         ) {
             arrivedAtTeeOf = playing.ref
         }
-        val walking = isWalkingToTee(round)
+        val walking = isWalkingToTee(round, tracking)
         // The panel is shown again each time the player gets to the green.
-        if (round.onGreen != lastOnGreen) {
-            lastOnGreen = round.onGreen
+        if (tracking.onGreen != lastOnGreen) {
+            lastOnGreen = tracking.onGreen
             greenPanelHidden = false
         }
         val viewed = round.holes.firstOrNull { it.ref == viewedHoleRef } ?: playing
@@ -411,14 +436,14 @@ class RoundViewModel @Inject constructor(
             currentHoleRef = playing.ref,
             canGoToPreviousHole = viewedIndex > 0,
             canGoToNextHole = viewedIndex < round.holes.lastIndex,
-            onGreen = round.onGreen,
+            onGreen = tracking.onGreen,
             walkingToTee = walking && viewed.ref == playing.ref,
             shotsOnHole = if (editing) 0 else round.shots.size,
-            lastShotYards = lastShotYards(round),
-            selectedShot = shotsOnMap(round, viewed.ref).firstOrNull { it.canDelete && (it.strokeNumber to it.pendingIndex) == selectedShot },
+            lastShotYards = lastShotYards(round, tracking),
+            selectedShot = shotsOnMap(round, tracking, viewed.ref).firstOrNull { it.canDelete && (it.strokeNumber to it.pendingIndex) == selectedShot },
             closeToGreen = position != null && playing.distanceToGreenMeters(position) <= CLOSE_TO_GREEN_METERS,
-            canMarkBall = canMarkBall(round),
-            position = round.position,
+            canMarkBall = canMarkBall(round, tracking),
+            position = tracking.position,
             accuracyMeters = accuracyMeters,
             imagery = imagery.takeIf { imageryFor == round.course.osmId to viewed.ref },
             backdrop = backdrop.takeIf { backdropFor == round.course.osmId },
@@ -427,9 +452,9 @@ class RoundViewModel @Inject constructor(
             putts = if (editing) editPutts else putts ?: round.puttSuggestion,
             strokeAdjustment = if (editing) editShots else strokeAdjustment,
             greenPanelHidden = greenPanelHidden,
-            confirm = buildConfirmState(round),
+            confirm = buildConfirmState(round, tracking),
             nextHoleRef = round.holes.getOrNull(viewedIndex + 1)?.ref,
-            shots = shotsOnMap(round, viewed.ref),
+            shots = shotsOnMap(round, tracking, viewed.ref),
             measureTarget = target.takeIf { targetHoleRef == viewed.ref },
             simulating = simulating,
             finishedRoundId = sessionState.finishedRoundId,
@@ -470,21 +495,21 @@ class RoundViewModel @Inject constructor(
      * player hit to where they stand now, which grows as they walk to the ball.
      */
     /** The shots taken on [holeRef], where each was hit. */
-    private fun shotsOnMap(round: RoundState, holeRef: Int): List<ShotOnMap> {
+    private fun shotsOnMap(round: RoundState, tracking: HoleTracking, holeRef: Int): List<ShotOnMap> {
         val shots = if (holeRef == round.currentHole.ref) round.shots else round.completedHoles.firstOrNull { it.holeRef == holeRef }?.shots.orEmpty()
         val current = holeRef == round.currentHole.ref
         val taken = shots.map {
             ShotOnMap(it.from, bag.find(it.clubId)?.shortName ?: it.clubId, strokeNumber = if (current) it.strokeNumber else 0, yards = it.distanceYards)
         }
         // A swing still waiting for a club is on the map too, so it can be taken away without picking a club.
-        val waiting = if (current) round.pendingSwings.mapIndexed { i, swing -> ShotOnMap(swing.position, "?", pendingIndex = i) } else emptyList()
+        val waiting = if (current) tracking.pendingSwings.mapIndexed { i, swing -> ShotOnMap(swing.position, "?", pendingIndex = i) } else emptyList()
         return taken + waiting
     }
 
     /** The player is at the green, the last shot has no end yet, and no swing is waiting after it. */
-    private fun canMarkBall(round: RoundState): Boolean {
-        val position = round.position ?: return false
-        return !round.complete && round.shots.isNotEmpty() && round.pendingSwings.isEmpty() && round.ballAt == null &&
+    private fun canMarkBall(round: RoundState, tracking: HoleTracking): Boolean {
+        val position = tracking.position ?: return false
+        return !round.complete && round.shots.isNotEmpty() && tracking.pendingSwings.isEmpty() && tracking.ballAt == null &&
             round.currentHole.distanceToGreenMeters(position) <= BALL_BUTTON_METERS
     }
 
@@ -514,16 +539,16 @@ class RoundViewModel @Inject constructor(
     /** Says the last shot ended here. */
     fun onBallHere() = session.markBallHere()
 
-    private fun lastShotYards(round: RoundState): Int? {
+    private fun lastShotYards(round: RoundState, tracking: HoleTracking): Int? {
         val last = round.shots.lastOrNull() ?: return null
         // A shot that went almost nowhere, such as one added by hand where the player stood, has nothing to report.
         if (last.distanceYards != null) return last.measuredDistanceYards
-        val position = round.position ?: return null
+        val position = tracking.position ?: return null
         return Geo.distanceYards(last.from, position).roundToInt().takeIf { it >= Shot.MIN_MEASURED_YARDS }
     }
 
-    private fun buildConfirmState(round: RoundState): ConfirmState? {
-        val swing = round.pendingSwings.firstOrNull() ?: return null
+    private fun buildConfirmState(round: RoundState, tracking: HoleTracking): ConfirmState? {
+        val swing = manualSwing ?: tracking.pendingSwings.firstOrNull() ?: return null
         val hole = round.currentHole
         val yardsToPin = Geo.distanceYards(swing.position, hole.green?.let(Geo::centroid) ?: hole.line.last()).roundToInt()
         fun option(id: String) = bag.find(id)?.let { ClubOption(it.id, it.name, it.shortName) }
@@ -534,7 +559,7 @@ class RoundViewModel @Inject constructor(
             selectedClub = selectedClubId?.let(::option),
             strokeNumber = round.nextStrokeNumber,
             yardsToPin = yardsToPin,
-            pendingCount = round.pendingSwings.size,
+            pendingCount = tracking.pendingSwings.size + if (manualSwing != null) 1 else 0,
             dismissed = confirmDismissed,
         )
     }

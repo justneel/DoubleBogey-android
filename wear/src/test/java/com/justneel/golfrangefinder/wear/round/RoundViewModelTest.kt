@@ -379,12 +379,29 @@ class RoundViewModelTest {
         val session = createSession(backgroundScope)
         val viewModel = createViewModel(backgroundScope, session)
         locations.emit(fix(tee))
-        session.addManualShot()
+        viewModel.onAddShot()
 
         viewModel.onClubSelected("7i")
 
         assertThat(session.state.value.round?.shots?.single()?.rating).isEqualTo(com.justneel.golfrangefinder.shared.round.ShotRating.Good)
         assertThat(viewModel.uiState.value.confirm).isNull()
+    }
+
+    @Test
+    fun addingAShotLeavesTheRoundAloneUntilAClubIsPicked() = runTest(dispatcher) {
+        val session = createSession(backgroundScope)
+        val viewModel = createViewModel(backgroundScope, session)
+        locations.emit(fix(tee))
+
+        viewModel.onAddShot()
+        assertThat(viewModel.uiState.value.confirm).isNotNull()
+        assertThat(session.state.value.tracking.pendingSwings).isEmpty()
+        assertThat(session.state.value.round?.shots).isEmpty()
+
+        // Backing out of the picker leaves nothing behind.
+        viewModel.onNotAShot()
+        assertThat(viewModel.uiState.value.confirm).isNull()
+        assertThat(session.state.value.round?.shots).isEmpty()
     }
 
     @Test

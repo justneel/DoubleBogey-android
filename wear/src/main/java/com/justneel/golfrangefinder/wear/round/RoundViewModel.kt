@@ -8,6 +8,10 @@ import com.justneel.golfrangefinder.shared.club.ClubBag
 import com.justneel.golfrangefinder.holemap.ShotMarker
 import com.justneel.golfrangefinder.shared.geo.Geo
 import com.justneel.golfrangefinder.shared.imagery.OVERVIEW_IMAGERY_REF
+import com.justneel.golfrangefinder.shared.round.HoleTracker
+import com.justneel.golfrangefinder.shared.round.HoleTracking
+import com.justneel.golfrangefinder.shared.round.LiveRound
+import com.justneel.golfrangefinder.shared.round.PendingSwing
 import com.justneel.golfrangefinder.shared.round.RoundEngine
 import com.justneel.golfrangefinder.shared.geo.LatLng
 import com.justneel.golfrangefinder.shared.round.ClubStats
@@ -64,6 +68,8 @@ class RoundViewModel @Inject constructor(
     private var bag: ClubBag = ClubBag.Default
     private var stats: Map<String, ClubStats> = emptyMap()
     private var confirmStep = ConfirmStep.Club
+    /** A shot the player is adding by hand. It lives here until they pick its club, so the round doesn't change before then. */
+    private var manualSwing: PendingSwing? = null
     private var selectedClubId: String? = null
     private var lastHoleRef: Int? = null
     private var arrivedAtTeeOf: Int? = null
@@ -109,7 +115,7 @@ class RoundViewModel @Inject constructor(
             else -> session.start(courseId, startingHole)
         }
         if (BuildConfig.SIMULATE_SENSORS) {
-            session.state.first { it.round != null }.round?.let { if (simulation.position.value == null) simulation.teleport(it.position ?: it.currentHole.tee) }
+            session.state.first { it.round != null }.round?.let { if (simulation.position.value == null) simulation.teleport(session.state.value.tracking.position ?: it.currentHole.tee) }
         }
     }
 
@@ -118,8 +124,7 @@ class RoundViewModel @Inject constructor(
     /** Moves on to rating the hit, or, when the phone's Settings turn rating off, confirms the shot as a good hit. */
     fun onClubSelected(clubId: String) {
         if (!rateHits) {
-            session.confirmShot(clubId, ShotRating.Good)
-            resetConfirmation()
+            confirm(clubId, ShotRating.Good)
             return
         }
         selectedClubId = clubId
@@ -129,7 +134,14 @@ class RoundViewModel @Inject constructor(
 
     fun onShotRated(rating: ShotRating) {
         val clubId = selectedClubId ?: return
-        session.confirmShot(clubId, rating)
+        confirm(clubId, rating)
+    }
+
+    /** Adds the shot the player picked a club for: the one added by hand, or else the oldest swing waiting. */
+    private fun confirm(clubId: String, rating: ShotRating) {
+        val manual = manualSwing
+        manualSwing = null
+        if (manual != null) session.addShot(clubId, rating, manual.position, manual.timestampMs) else session.confirmShot(clubId, rating)
         resetConfirmation()
     }
 
@@ -140,12 +152,18 @@ class RoundViewModel @Inject constructor(
     }
 
     fun onNotAShot() {
-        session.discardPending()
+        if (manualSwing != null) manualSwing = null else session.discardPending()
         resetConfirmation()
     }
 
-    /** For a swing the watch missed. */
-    fun onAddShot() = session.addManualShot()
+    /** For a swing the watch missed. The round only changes once the player picks a club. */
+    fun onAddShot() {
+        val position = session.state.value.tracking.position ?: return
+        manualSwing = PendingSwing(position, System.currentTimeMillis())
+        confirmStep = ConfirmStep.Club
+        selectedClubId = null
+        publish()
+    }
 
     private fun resetConfirmation() {
         confirmStep = ConfirmStep.Club
@@ -208,9 +226,11 @@ class RoundViewModel @Inject constructor(
             lastHoleRef = state.currentHole.ref
             confirmStep = ConfirmStep.Club
             selectedClubId = null
+            manualSwing = null
         }
         val hole = state.currentHole
-        val position = state.position
+        val tracking = sessionState.tracking
+        val position = tracking.position
         val scene = position?.let {
             HoleLayout.build(
                 hole, it,
@@ -226,21 +246,21 @@ class RoundViewModel @Inject constructor(
         uiStateFlow.value = uiStateFlow.value.copy(
             loading = false,
             error = sessionState.error,
-            onGreen = state.onGreen,
+            onGreen = tracking.onGreen,
             holeRef = hole.ref,
             holeLengthYards = hole.lengthYards.roundToInt(),
             holePar = hole.effectivePar,
             shots = state.shots.size,
             scene = scene,
             shotMarkers = scene?.let { s -> state.shots.map { shot -> ShotMarker(s.placement.toScreen(shot.from), bag.find(shot.clubId)?.shortName ?: shot.clubId) } }.orEmpty(),
-            lastShotYards = lastShotYards(state),
-            confirm = buildConfirmState(state),
+            lastShotYards = lastShotYards(state, tracking),
+            confirm = buildConfirmState(state, tracking),
             puttSuggestion = state.puttSuggestion,
-            nextTee = buildNextTee(state, sessionState.accuracyMeters),
+            nextTee = buildNextTee(state, tracking, sessionState.accuracyMeters),
             scorecard = scorecardOf(state),
             canSkipHole = state.nextHole != null,
-            closeToGreen = state.position?.let { hole.distanceToGreenMeters(it) <= CLOSE_TO_GREEN_METERS } == true,
-            canMarkBall = canMarkBall(state),
+            closeToGreen = tracking.position?.let { hole.distanceToGreenMeters(it) <= CLOSE_TO_GREEN_METERS } == true,
+            canMarkBall = canMarkBall(state, tracking),
             hasGpsFix = sessionState.hasGpsFix,
             finishedRoundId = sessionState.finishedRoundId,
         )
@@ -250,17 +270,17 @@ class RoundViewModel @Inject constructor(
      * How far the last shot went. It's final once the next shot starts. Until then it's the distance from
      * where the player hit to where they stand now, which grows as they walk to the ball.
      */
-    private fun lastShotYards(state: RoundState): Int? {
+    private fun lastShotYards(state: RoundState, tracking: HoleTracking): Int? {
         val last = state.shots.lastOrNull() ?: return null
         last.distanceYards?.let { return it }
-        val position = state.position ?: return null
+        val position = tracking.position ?: return null
         return Geo.distanceYards(last.from, position).roundToInt().takeIf { it >= MIN_SHOT_YARDS_TO_SHOW }
     }
 
     /** The player is at the green, the last shot has no end yet, and no swing is waiting after it. */
-    private fun canMarkBall(state: RoundState): Boolean {
-        val position = state.position ?: return false
-        return !state.complete && state.shots.isNotEmpty() && state.pendingSwings.isEmpty() && state.ballAt == null &&
+    private fun canMarkBall(state: RoundState, tracking: HoleTracking): Boolean {
+        val position = tracking.position ?: return false
+        return !state.complete && state.shots.isNotEmpty() && tracking.pendingSwings.isEmpty() && tracking.ballAt == null &&
             state.currentHole.distanceToGreenMeters(position) <= BALL_BUTTON_METERS
     }
 
@@ -314,13 +334,13 @@ class RoundViewModel @Inject constructor(
      * The walk to the tee of the hole being played, or null when the player isn't on the way to it. Once the player has
      * been at the tee, GPS that wanders a little farther doesn't bring the walk back.
      */
-    private fun buildNextTee(state: RoundState, accuracyMeters: Float?): NextTeeState? {
-        val position = state.position ?: return null
+    private fun buildNextTee(state: RoundState, tracking: HoleTracking, accuracyMeters: Float?): NextTeeState? {
+        val position = tracking.position ?: return null
         val hole = state.currentHole
-        if (!state.complete && !state.onGreen && Geo.distanceMeters(position, WalkLayout.teePoint(hole, position)) <= RoundEngine.ARRIVE_AT_TEE_METERS) {
+        if (!state.complete && !tracking.onGreen && Geo.distanceMeters(position, WalkLayout.teePoint(hole, position)) <= HoleTracker.ARRIVE_AT_TEE_METERS) {
             arrivedAtTeeOf = hole.ref
         }
-        if (arrivedAtTeeOf == hole.ref || !RoundEngine.isWalkingToTee(state)) return null
+        if (arrivedAtTeeOf == hole.ref || !HoleTracker.isWalkingToTee(LiveRound(state, tracking))) return null
         return NextTeeState(
             holeRef = hole.ref,
             par = hole.effectivePar,
@@ -328,8 +348,8 @@ class RoundViewModel @Inject constructor(
         )
     }
 
-    private fun buildConfirmState(state: RoundState): ConfirmState? {
-        val swing = state.pendingSwings.firstOrNull() ?: return null
+    private fun buildConfirmState(state: RoundState, tracking: HoleTracking): ConfirmState? {
+        val swing = manualSwing ?: tracking.pendingSwings.firstOrNull() ?: return null
         val hole = state.currentHole
         val distance = Geo.distanceYards(swing.position, hole.green?.let(Geo::centroid) ?: hole.line.last())
         return ConfirmState(
@@ -337,7 +357,7 @@ class RoundViewModel @Inject constructor(
             clubs = bag.clubs.map { ClubOption(it.id, it.name, it.shortName) },
             suggestedClubId = ClubSuggester.suggest(bag, stats, distance.roundToInt())?.id,
             selectedClub = bag.find(selectedClubId ?: "")?.let { ClubOption(it.id, it.name, it.shortName) },
-            pendingCount = state.pendingSwings.size,
+            pendingCount = tracking.pendingSwings.size + if (manualSwing != null) 1 else 0,
         )
     }
 
