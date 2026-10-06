@@ -25,6 +25,8 @@ import androidx.navigation.compose.rememberNavController
 import com.justneel.golfrangefinder.holemap.GolfColors
 import com.justneel.golfrangefinder.phone.bag.BagUI
 import com.justneel.golfrangefinder.phone.bag.BagViewModel
+import com.justneel.golfrangefinder.phone.bag.ClubDetailUI
+import com.justneel.golfrangefinder.phone.bag.ClubDetailViewModel
 import com.justneel.golfrangefinder.phone.home.HomeUI
 import com.justneel.golfrangefinder.phone.home.HomeViewModel
 import com.justneel.golfrangefinder.phone.ui.BottomTab
@@ -118,7 +120,11 @@ private fun PhoneApp() {
                 }
                 composable<BagRoute> {
                     val viewModel: BagViewModel = hiltViewModel()
-                    BagUI(viewModel).Content()
+                    BagUI(viewModel, onClubClick = { navController.navigate(ClubDetailRoute(it)) }).Content()
+                }
+                composable<ClubDetailRoute> {
+                    val viewModel: ClubDetailViewModel = hiltViewModel()
+                    ClubDetailUI(viewModel, onBack = { navController.popBackStack() }).Content()
                 }
                 composable<StatsRoute> {
                     val viewModel: RoundsViewModel = hiltViewModel()

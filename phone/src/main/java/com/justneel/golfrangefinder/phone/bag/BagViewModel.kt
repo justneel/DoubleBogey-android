@@ -3,65 +3,102 @@ package com.justneel.golfrangefinder.phone.bag
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.justneel.golfrangefinder.phone.data.bag.ClubBagRepository
-import com.justneel.golfrangefinder.phone.sync.WatchSync
+import com.justneel.golfrangefinder.phone.data.round.RoundRepository
 import com.justneel.golfrangefinder.shared.club.Club
 import com.justneel.golfrangefinder.shared.club.ClubBag
+import com.justneel.golfrangefinder.shared.club.ClubCatalog
+import com.justneel.golfrangefinder.shared.club.ClubCategory
+import com.justneel.golfrangefinder.shared.round.ClubReport
+import com.justneel.golfrangefinder.shared.round.Round
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-/** A club that can be in or out of the bag. */
-data class BagItem(val club: Club, val inBag: Boolean)
+/** A club in the bag. [averageYards] is what the player's saved rounds say, or null before any shot with it was measured. */
+data class BagClub(val club: Club, val averageYards: Int?)
+
+/** One group of clubs to add from, and how many of its clubs aren't in the bag yet. */
+data class CategoryOption(val category: ClubCategory, val available: Int)
+
+/** The sheet that adds a club. It lists the groups first, then the clubs of the group the player chose. */
+data class ClubPicker(
+    /** The group chosen, or null while the groups are showing. */
+    val category: ClubCategory? = null,
+    val categories: List<CategoryOption> = emptyList(),
+    /** The clubs of [category] that aren't in the bag. */
+    val clubs: List<Club> = emptyList(),
+)
 
 data class BagViewState(
-    val items: List<BagItem> = emptyList(),
+    val clubs: List<BagClub> = emptyList(),
+    /** Null while the sheet that adds a club is closed. */
+    val picker: ClubPicker? = null,
 ) {
-    val clubCount: Int get() = items.count { it.inBag }
+    val clubCount: Int get() = clubs.size
 }
 
 @HiltViewModel
 class BagViewModel @Inject constructor(
-    private val clubBagRepository: ClubBagRepository,
-    private val watchSync: WatchSync,
+    private val editor: BagEditor,
+    clubBagRepository: ClubBagRepository,
+    private val roundRepository: RoundRepository,
 ) : ViewModel() {
 
-    val uiState: StateFlow<BagViewState> = clubBagRepository.bag
-        .map { bag -> BagViewState(items = buildItems(bag)) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), BagViewState())
+    private val rounds = MutableStateFlow<List<Round>>(emptyList())
 
-    fun setInBag(clubId: String, inBag: Boolean) = change(clubId) { it.copy(inBag = inBag) }
+    /** Whether the sheet is open, and which group it shows. */
+    private val picker = MutableStateFlow<PickerStep?>(null)
 
-    /** Changes how far the player typically hits a club, in steps of [delta] yards. */
-    fun adjustCarry(clubId: String, delta: Int) = change(clubId) {
-        it.copy(club = it.club.copy(typicalCarryYards = (it.club.typicalCarryYards + delta).coerceIn(MIN_CARRY, MAX_CARRY)))
+    private data class PickerStep(val category: ClubCategory?)
+
+    val uiState: StateFlow<BagViewState> = combine(clubBagRepository.bag, rounds, picker) { bag, rounds, step ->
+        BagViewState(
+            clubs = bag.clubs.map { BagClub(it, ClubReport.of(it.id, rounds).averageYards) },
+            picker = step?.let { pickerFor(it, bag) },
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), BagViewState())
+
+    init {
+        viewModelScope.launch { rounds.value = runCatching { roundRepository.all() }.getOrDefault(emptyList()) }
     }
 
-    private fun change(clubId: String, transform: (BagItem) -> BagItem) {
-        val items = uiState.value.items.map { if (it.club.id == clubId) transform(it) else it }
-        viewModelScope.launch {
-            val bag = ClubBag(items.filter { it.inBag }.map { it.club })
-            clubBagRepository.save(bag)
-            // The watch offers these clubs after each shot. Sending is best effort: it fails when no watch is paired.
-            runCatching { watchSync.sendBag(bag) }
+    private fun pickerFor(step: PickerStep, bag: ClubBag): ClubPicker {
+        fun missing(category: ClubCategory) = ClubCatalog.clubs(category).filter { bag.find(it.id) == null }
+        return ClubPicker(
+            category = step.category,
+            categories = ClubCategory.entries.map { CategoryOption(it, missing(it).size) },
+            clubs = step.category?.let(::missing).orEmpty(),
+        )
+    }
+
+    fun onAddClicked() = picker.update { PickerStep(category = null) }
+
+    /** Opens a group's clubs. The putter is the only club in its group, so choosing it adds it. */
+    fun onCategoryChosen(category: ClubCategory) {
+        if (category == ClubCategory.Putter) {
+            ClubCatalog.clubs(category).firstOrNull()?.let { onClubChosen(it.id) }
+        } else {
+            picker.update { PickerStep(category) }
         }
     }
 
-    /** Lists every standard club, marking the ones in the player's bag. Clubs in the bag use the player's own settings. */
-    private fun buildItems(bag: ClubBag): List<BagItem> {
-        val standard = ClubBag.Default.clubs.map { standardClub ->
-            val own = bag.find(standardClub.id)
-            BagItem(club = own ?: standardClub, inBag = own != null)
-        }
-        val custom = bag.clubs.filter { own -> ClubBag.Default.find(own.id) == null }.map { BagItem(it, inBag = true) }
-        return standard + custom
+    /** Adds the club to the bag and closes the sheet. */
+    fun onClubChosen(clubId: String) {
+        val club = ClubCatalog.find(clubId) ?: return
+        picker.value = null
+        viewModelScope.launch { editor.change { clubs -> if (clubs.any { it.id == clubId }) clubs else clubs + club } }
     }
 
-    private companion object {
-        const val MIN_CARRY = 20
-        const val MAX_CARRY = 350
+    /** Back in the sheet goes from a group's clubs to the groups, then closes it. */
+    fun onPickerBack() = picker.update { if (it?.category != null) PickerStep(null) else null }
+
+    fun onPickerDismissed() {
+        picker.value = null
     }
 }

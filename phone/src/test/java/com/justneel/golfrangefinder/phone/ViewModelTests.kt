@@ -414,29 +414,89 @@ class ViewModelTests {
         assertThat(viewModel.uiState.value.liveRound?.holesDone).isEqualTo(0)
     }
 
-    @Test
-    fun bagListsEveryStandardClubAndSavesChanges() = runTest(dispatcher) {
-        val bag = MutableStateFlow(ClubBag.Default)
+    private class FakeBag(initial: ClubBag = ClubBag.Default) : ClubBagRepository {
+        val flow = MutableStateFlow(initial)
         val saved = mutableListOf<ClubBag>()
-        val repo = object : ClubBagRepository {
-            override val bag = bag
-            override suspend fun save(bag: ClubBag) { saved += bag; this.bag.value = bag }
-        }
+        override val bag = flow
+        override suspend fun save(bag: ClubBag) { saved += bag; flow.value = bag }
+    }
+
+    private fun noRounds() = mockk<com.justneel.golfrangefinder.phone.data.round.RoundRepository>().also { coEvery { it.all() } returns emptyList() }
+
+    @Test
+    fun bagAddsAClubFromAGroupInBagOrder() = runTest(dispatcher) {
+        val repo = FakeBag()
         val sync = mockk<WatchSync>(relaxed = true)
-        val viewModel = BagViewModel(repo, sync)
+        val viewModel = BagViewModel(com.justneel.golfrangefinder.phone.bag.BagEditor(repo, sync), repo, noRounds())
         // The bag state only updates while something collects it.
         backgroundScope.launchCollect(viewModel)
 
         assertThat(viewModel.uiState.value.clubCount).isEqualTo(12)
+        assertThat(viewModel.uiState.value.picker).isNull()
 
-        viewModel.setInBag("driver", false)
-        assertThat(saved.last().find("driver")).isNull()
-        // The driver is still listed, so it can be switched back on.
-        assertThat(viewModel.uiState.value.items.any { it.club.id == "driver" && !it.inBag }).isTrue()
+        viewModel.onAddClicked()
+        assertThat(viewModel.uiState.value.picker?.category).isNull()
+        // Every group still has clubs to add, and the putter is one of them.
+        assertThat(viewModel.uiState.value.picker?.categories?.map { it.available }).containsExactly(4, 5, 3, 1).inOrder()
 
-        viewModel.adjustCarry("7i", 5)
-        assertThat(saved.last().find("7i")?.typicalCarryYards).isEqualTo(155)
-        // Every change goes to the watch.
+        viewModel.onCategoryChosen(com.justneel.golfrangefinder.shared.club.ClubCategory.Woods)
+        // The driver, 3 wood, and 5 wood are already in the bag.
+        assertThat(viewModel.uiState.value.picker?.clubs?.map { it.id }).containsExactly("2w", "4w", "7w", "9w").inOrder()
+
+        viewModel.onClubChosen("4w")
+
+        assertThat(viewModel.uiState.value.picker).isNull()
+        assertThat(repo.saved.last().clubs.map { it.id }.take(4)).containsExactly("driver", "3w", "4w", "5w").inOrder()
+        coVerify(exactly = 1) { sync.sendBag(any()) }
+    }
+
+    @Test
+    fun choosingThePutterAddsItAtOnce() = runTest(dispatcher) {
+        val repo = FakeBag()
+        val viewModel = BagViewModel(com.justneel.golfrangefinder.phone.bag.BagEditor(repo, mockk(relaxed = true)), repo, noRounds())
+        backgroundScope.launchCollect(viewModel)
+
+        viewModel.onAddClicked()
+        viewModel.onCategoryChosen(com.justneel.golfrangefinder.shared.club.ClubCategory.Putter)
+
+        assertThat(repo.saved.last().clubs.last().id).isEqualTo("putter")
+        assertThat(viewModel.uiState.value.picker).isNull()
+    }
+
+    @Test
+    fun backInTheAddSheetGoesUpOneLevelThenCloses() = runTest(dispatcher) {
+        val repo = FakeBag()
+        val viewModel = BagViewModel(com.justneel.golfrangefinder.phone.bag.BagEditor(repo, mockk(relaxed = true)), repo, noRounds())
+        backgroundScope.launchCollect(viewModel)
+
+        viewModel.onAddClicked()
+        viewModel.onCategoryChosen(com.justneel.golfrangefinder.shared.club.ClubCategory.Irons)
+        viewModel.onPickerBack()
+        assertThat(viewModel.uiState.value.picker?.category).isNull()
+        viewModel.onPickerBack()
+        assertThat(viewModel.uiState.value.picker).isNull()
+    }
+
+    @Test
+    fun clubDetailAdjustsTheCarryAndDeletesTheClub() = runTest(dispatcher) {
+        val repo = FakeBag()
+        val sync = mockk<WatchSync>(relaxed = true)
+        val viewModel = com.justneel.golfrangefinder.phone.bag.ClubDetailViewModel(
+            androidx.lifecycle.SavedStateHandle(mapOf("clubId" to "7i")),
+            com.justneel.golfrangefinder.phone.bag.BagEditor(repo, sync), repo, FakeAppSettings(), noRounds(),
+        )
+        backgroundScope.launch { viewModel.uiState.collect { } }
+
+        assertThat(viewModel.uiState.value.club?.id).isEqualTo("7i")
+        assertThat(viewModel.uiState.value.closed).isFalse()
+
+        viewModel.adjustCarry(5)
+        assertThat(repo.saved.last().find("7i")?.typicalCarryYards).isEqualTo(155)
+
+        viewModel.delete()
+        assertThat(repo.saved.last().find("7i")).isNull()
+        assertThat(viewModel.uiState.value.closed).isTrue()
+        // Each change goes to the watch.
         coVerify(exactly = 2) { sync.sendBag(any()) }
     }
 

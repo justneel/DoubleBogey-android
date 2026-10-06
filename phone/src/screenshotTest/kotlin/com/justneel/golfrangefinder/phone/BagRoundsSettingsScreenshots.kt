@@ -3,7 +3,11 @@ package com.justneel.golfrangefinder.phone
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
 import com.android.tools.screenshot.PreviewTest
-import com.justneel.golfrangefinder.phone.bag.BagItem
+import com.justneel.golfrangefinder.phone.bag.BagClub
+import com.justneel.golfrangefinder.phone.bag.CategoryOption
+import com.justneel.golfrangefinder.phone.bag.ClubDetailUI
+import com.justneel.golfrangefinder.phone.bag.ClubDetailViewState
+import com.justneel.golfrangefinder.phone.bag.ClubPicker
 import com.justneel.golfrangefinder.phone.bag.BagUI
 import com.justneel.golfrangefinder.phone.bag.BagViewState
 import com.justneel.golfrangefinder.phone.rounddetail.HoleResultRow
@@ -18,18 +22,64 @@ import com.justneel.golfrangefinder.phone.rounds.RoundsViewState
 import com.justneel.golfrangefinder.phone.settings.SettingsUI
 import com.justneel.golfrangefinder.phone.settings.SettingsViewState
 import com.justneel.golfrangefinder.shared.club.ClubBag
+import com.justneel.golfrangefinder.shared.club.ClubCatalog
+import com.justneel.golfrangefinder.shared.club.ClubCategory
+import com.justneel.golfrangefinder.shared.round.ClubReport
 import com.justneel.golfrangefinder.shared.geo.LatLng
 import com.justneel.golfrangefinder.shared.round.HoleScore
 import com.justneel.golfrangefinder.shared.round.Round
 import com.justneel.golfrangefinder.shared.round.Shot
 import com.justneel.golfrangefinder.shared.round.ShotRating
 
+private val sampleBag = ClubBag.Default.clubs.map { BagClub(it, averageYards = if (it.id in setOf("driver", "7i", "pw")) it.typicalCarryYards - 8 else null) }
+
 @PreviewTest
 @Preview(name = "Club bag", device = PHONE)
 @Composable
 fun ClubBagScreen() {
-    val items = ClubBag.Default.clubs.map { BagItem(it, inBag = it.id != "4h" && it.id != "gw") }
-    PhonePreview { BagUI(unused()).Content(BagViewState(items = items)) }
+    PhonePreview { BagUI(unused(), onClubClick = {}).Content(BagViewState(clubs = sampleBag)) }
+}
+
+@PreviewTest
+@Preview(name = "Club bag, adding: groups", device = PHONE)
+@Composable
+fun ClubBagAddingGroups() {
+    val categories = ClubCategory.entries.map { CategoryOption(it, available = if (it == ClubCategory.Putter) 1 else 4) }
+    PhonePreview { BagUI(unused(), onClubClick = {}).PickerContent(ClubPicker(categories = categories)) }
+}
+
+@PreviewTest
+@Preview(name = "Club bag, adding: woods", device = PHONE)
+@Composable
+fun ClubBagAddingWoods() {
+    val woods = ClubCatalog.clubs(ClubCategory.Woods).filter { it.id != "driver" && it.id != "3w" && it.id != "5w" }
+    PhonePreview { BagUI(unused(), onClubClick = {}).PickerContent(ClubPicker(category = ClubCategory.Woods, clubs = woods)) }
+}
+
+private val sevenIron = ClubBag.Default.find("7i")!!
+
+private val sevenIronRounds = listOf(
+    Round(
+        id = "r1", courseId = 1L, courseName = "Buchanan Fields Golf Course", startedAtMs = 1_759_000_000_000L,
+        holes = listOf(
+            HoleScore(3, listOf(Shot(3, 1, "7i", ShotRating.Good, LatLng(0.0, 0.0), 0L, 152), Shot(3, 2, "7i", ShotRating.Bad, LatLng(0.0, 0.0), 0L, 118)), putts = 2),
+            HoleScore(7, listOf(Shot(7, 1, "7i", ShotRating.Good, LatLng(0.0, 0.0), 0L, 158)), putts = 2),
+        ),
+    ),
+)
+
+@PreviewTest
+@Preview(name = "Club detail", device = PHONE)
+@Composable
+fun ClubDetailScreen() {
+    PhonePreview { ClubDetailUI(unused(), onBack = {}).Content(ClubDetailViewState(sevenIron, ClubReport.of("7i", sevenIronRounds), rateHits = true, loaded = true)) }
+}
+
+@PreviewTest
+@Preview(name = "Club detail, no shots", device = PHONE)
+@Composable
+fun ClubDetailNoShots() {
+    PhonePreview { ClubDetailUI(unused(), onBack = {}).Content(ClubDetailViewState(sevenIron, ClubReport.of("7i", emptyList()), rateHits = true, loaded = true)) }
 }
 
 private fun shot(hole: Int, stroke: Int, club: String, rating: ShotRating, yards: Int?) =
@@ -92,21 +142,10 @@ fun RoundDetailScreen() {
 @PreviewTest
 @Preview(name = "Settings, debug build", device = PHONE)
 @Composable
-fun SettingsWithServer() {
+fun SettingsDebugBuild() {
     PhonePreview {
         SettingsUI(unused()).Content(
-            SettingsViewState(showDebug = true, simulateLocation = true, token = "devtoken", loaded = true, connection = Success(Unit)),
-        )
-    }
-}
-
-@PreviewTest
-@Preview(name = "Settings, debug build, connection failed", device = PHONE)
-@Composable
-fun SettingsWithServerFailed() {
-    PhonePreview {
-        SettingsUI(unused()).Content(
-            SettingsViewState(showDebug = true, simulateLocation = true, token = "wrong", loaded = true, connection = Fail(RuntimeException("401"))),
+            SettingsViewState(showDebug = true, simulateLocation = true, recordSwingData = true),
         )
     }
 }

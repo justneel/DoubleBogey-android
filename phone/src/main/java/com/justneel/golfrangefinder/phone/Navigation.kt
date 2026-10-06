@@ -13,6 +13,9 @@ object CoursesRoute
 object BagRoute
 
 @Serializable
+data class ClubDetailRoute(val clubId: String)
+
+@Serializable
 object StatsRoute
 
 @Serializable

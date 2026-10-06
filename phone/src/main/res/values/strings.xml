@@ -93,6 +93,52 @@
         <item quantity="other">My bag · %1$d clubs</item>
     </plurals>
     <string name="typical_carry">%1$d yd</string>
+    <string name="bag_title">My bag</string>
+    <plurals name="bag_club_count">
+        <item quantity="one">%1$d club</item>
+        <item quantity="other">%1$d clubs</item>
+    </plurals>
+    <string name="club_kind_wood">Wood</string>
+    <string name="club_kind_hybrid">Hybrid</string>
+    <string name="club_kind_iron">Iron</string>
+    <string name="club_kind_wedge">Wedge</string>
+    <string name="club_kind_putter">Putter</string>
+    <string name="club_kind_other">Club</string>
+    <string name="yards_value">%1$d yd</string>
+    <string name="yards_spread">±%1$d yd</string>
+    <string name="percent_value">%1$d%%</string>
+    <string name="bag_add_club">Add a club</string>
+    <string name="bag_empty">Your bag is empty. Tap + to add a club.</string>
+    <string name="bag_category_woods">Woods</string>
+    <string name="bag_category_hybrids">Hybrids</string>
+    <string name="bag_category_irons">Irons</string>
+    <string name="bag_category_putter">Putter</string>
+    <plurals name="bag_category_available">
+        <item quantity="one">%1$d to add</item>
+        <item quantity="other">%1$d to add</item>
+    </plurals>
+    <string name="club_typical_less">Less</string>
+    <string name="club_typical_more">More</string>
+    <string name="bag_category_all_added">All in your bag</string>
+    <string name="club_average_yards">Averages %1$d yd</string>
+    <string name="club_typical_yards">About %1$d yd</string>
+    <string name="club_typical_title">Typical distance</string>
+    <string name="club_typical_hint">Used until you have tracked some shots with this club.</string>
+    <string name="club_statistics">Your shots</string>
+    <string name="club_no_shots">No shots tracked with this club yet. Hit some in a round and the numbers show up here.</string>
+    <string name="club_stat_shots">Shots tracked</string>
+    <string name="club_stat_rounds">Rounds used</string>
+    <string name="club_stat_average">Average distance</string>
+    <string name="club_stat_longest">Longest</string>
+    <string name="club_stat_shortest">Shortest</string>
+    <string name="club_stat_spread">Usually within</string>
+    <string name="club_stat_good_percent">Good hits</string>
+    <string name="club_stat_good_average">Average good hit</string>
+    <string name="club_stat_bad_average">Average bad hit</string>
+    <string name="club_delete">Delete club</string>
+    <string name="club_delete_title">Delete %1$s?</string>
+    <string name="club_delete_message">It leaves your bag, and the watch stops offering it. Shots you already tracked keep their club.</string>
+    <string name="club_delete_confirm">Delete</string>
 
     <string name="no_rounds">No rounds yet. Rounds you finish show up here.</string>
     <string name="club_distances">Club distances</string>
