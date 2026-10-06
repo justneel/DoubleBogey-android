@@ -78,7 +78,7 @@ class ShotMarker(val at: ScreenPoint, val label: String, val selected: Boolean =
  * bends well away from it gets a second line through its bends, with the length of each leg, in place of the mapped line
  * of play. [fairwayMarginMeters] lights that much more ground around the fairways and the green, so the rough beside them
  * isn't dark. [offFairwayLight], from 0 to 1, lights up the ground around the player and along the way to the green, for a
- * player off the fairway, whom the usual bright areas leave in the dark. [dimming] is how dim the imagery is outside the hole's own features: 1 is usual and 0 is none. The watch passes
+ * player off the fairway, whom the usual bright areas leave in the dark. Without [imagery], the map is drawn from the hole's shapes in [plainStyle]. [dimming] is how dim the imagery is outside the hole's own features: 1 is usual and 0 is none. The watch passes
  * none of these.
  */
 @Composable
@@ -103,6 +103,7 @@ fun HoleMap(
     dimming: Float = 1f,
     offFairwayLight: Float = 0f,
     fairwayMarginMeters: Float = 0f,
+    plainStyle: PlainMapStyle = PlainMapStyle.Bright,
 ) {
     val textMeasurer = rememberTextMeasurer()
     val currentView by rememberUpdatedState(view)
@@ -179,12 +180,7 @@ fun HoleMap(
         if (imagery != null) {
             drawAerialMap(scene, imagery, zScale, zOffset, backdrop, dimming, offFairwayLight, fairwayMarginMeters)
         } else {
-            scene.fairways.forEach {
-                drawPolygon(it.path(), GolfColors.Fairway, GolfColors.FairwayEdge, 1.2f * scale)
-            }
-            scene.water.forEach { drawPolygon(it.outline.path(), GolfColors.Water, GolfColors.WaterEdge, scale) }
-            scene.green?.let { drawPolygon(it.path(), GolfColors.Green, GolfColors.GreenEdge, 1.6f * scale) }
-            scene.bunkers.forEach { drawPolygon(it.outline.path(), GolfColors.Sand, GolfColors.SandEdge, scale) }
+            drawPlainMap(scene, scale, zScale, zOffset, plainStyle, walkTo = route?.to?.px())
         }
 
         // Line of play. The phone draws a straight line to the green, and a route around a dogleg if there is one.
@@ -500,11 +496,6 @@ fun List<Offset>.smoothClosedPath(): Path {
         }
         close()
     }
-}
-
-private fun DrawScope.drawPolygon(path: Path, fill: Color, edge: Color, edgeWidth: Float) {
-    drawPath(path, fill)
-    drawPath(path, edge, style = Stroke(width = edgeWidth, join = StrokeJoin.Round, cap = StrokeCap.Round))
 }
 
 private fun DrawScope.drawPin(base: Offset, scale: Float) {

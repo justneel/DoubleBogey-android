@@ -34,6 +34,7 @@ import kotlin.math.hypot
 import com.justneel.golfrangefinder.shared.scene.HoleScene
 import com.justneel.golfrangefinder.wear.R
 import com.justneel.golfrangefinder.holemap.HoleMap
+import com.justneel.golfrangefinder.holemap.PlainMapStyle
 import com.justneel.golfrangefinder.holemap.GolfColors
 import kotlin.math.roundToInt
 
@@ -100,6 +101,7 @@ fun HoleUI(
                 showDistances = !state.closeToGreen,
                 fairwayMarginMeters = FAIRWAY_MARGIN_METERS,
                 offFairwayLight = offFairwayLight,
+                plainStyle = PlainMapStyle.Dark,
             )
         } else {
             Text(

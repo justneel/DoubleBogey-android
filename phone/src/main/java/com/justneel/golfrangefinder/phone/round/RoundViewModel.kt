@@ -112,6 +112,12 @@ class RoundViewModel @Inject constructor(
                 simulating = BuildConfig.DEBUG && it.simulateLocation
                 publish()
             }.launchIn(this)
+            // The tiles arrive while the round is played. A map that has no image asks again when more arrive.
+            imageryLoader.updates.onEach {
+                if (imagery == null) imageryFor = null
+                if (backdrop == null) backdropFor = null
+                publish()
+            }.launchIn(this)
         }
         startLocationUpdates()
     }

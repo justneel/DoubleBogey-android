@@ -15,11 +15,11 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Reads the image and bounds of a hole from `<courseId>/<hole>.jpg` and `<courseId>/<hole>.json`. It looks in the
- * app's storage first (where images from the phone go), then in `assets/imagery`, which ships with the app.
+ * Keeps the images the phone sends, as `<courseId>/<hole>.jpg` and `<courseId>/<hole>.json` in the app's storage. The
+ * watch never fetches imagery itself, and none ships with the app.
  */
 @Singleton
-class AssetImageryRepository @Inject constructor(
+class FileImageryRepository @Inject constructor(
     @ApplicationContext private val context: Context,
     @IODispatcher private val ioDispatcher: CoroutineDispatcher,
 ) : ImageryRepository {
@@ -44,8 +44,7 @@ class AssetImageryRepository @Inject constructor(
     }
 
     override suspend fun has(courseId: Long, holeRef: Int): Boolean = withContext(ioDispatcher) {
-        storedFiles(courseId, holeRef).let { (image, bounds) -> image.exists() && bounds.exists() } ||
-            "$holeRef.jpg" in context.assets.list("$ASSET_DIR/$courseId").orEmpty()
+        storedFiles(courseId, holeRef).let { (image, bounds) -> image.exists() && bounds.exists() }
     }
 
     override suspend fun save(courseId: Long, holeRef: Int, jpeg: ByteArray, boundsJson: String) {
@@ -75,23 +74,11 @@ class AssetImageryRepository @Inject constructor(
 
     private fun load(courseId: Long, holeRef: Int): HoleImagery? {
         val (image, bounds) = storedFiles(courseId, holeRef)
-        val boundsJson: String
-        val bytes: ByteArray
-        if (image.exists() && bounds.exists()) {
-            boundsJson = bounds.readText()
-            bytes = image.readBytes()
-        } else {
-            val folder = "$ASSET_DIR/$courseId"
-            val names = context.assets.list(folder).orEmpty()
-            if ("$holeRef.jpg" !in names || "$holeRef.json" !in names) return null
-            boundsJson = context.assets.open("$folder/$holeRef.json").bufferedReader().use { it.readText() }
-            bytes = context.assets.open("$folder/$holeRef.jpg").use { it.readBytes() }
-        }
-        return HoleImagery.decode(bytes, boundsJson)
+        if (!image.exists() || !bounds.exists()) return null
+        return HoleImagery.decode(image.readBytes(), bounds.readText())
     }
 
     private companion object {
-        const val ASSET_DIR = "imagery"
         const val CACHE_SIZE = 4
     }
 }

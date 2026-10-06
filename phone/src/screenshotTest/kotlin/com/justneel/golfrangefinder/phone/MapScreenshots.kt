@@ -15,11 +15,11 @@ private fun phoneFrame(widthDp: Int, heightDp: Int, margin: Double = 14.0) =
     SceneFrame.rectangle(width = 200.0, height = 200.0 * heightDp / widthDp, margin = margin)
 
 @Composable
-private fun PhoneHoleMap(holeRef: Int, fraction: Double) {
+private fun PhoneHoleMap(holeRef: Int, fraction: Double, withImagery: Boolean = true) {
     val hole = Fixtures.course.holes.first { it.ref == holeRef }
     val player = hole.pointAlong(Geo.polylineLengthMeters(hole.line) * fraction)
     val scene = HoleLayout.build(hole, player, frame = phoneFrame(390, 844, margin = 22.0))
-    PhonePreview { HoleMap(scene, sampleImagery(holeRef), Modifier.fillMaxSize()) }
+    PhonePreview { HoleMap(scene, if (withImagery) sampleImagery(holeRef) else null, Modifier.fillMaxSize(), straightLine = true) }
 }
 
 @PreviewTest
@@ -36,3 +36,18 @@ fun PhoneMapHole3() = PhoneHoleMap(holeRef = 3, fraction = 0.35)
 @Preview(name = "Map hole 8 approach", widthDp = 390, heightDp = 844)
 @Composable
 fun PhoneMapHole8() = PhoneHoleMap(holeRef = 8, fraction = 0.6)
+
+@PreviewTest
+@Preview(name = "Map hole 3 without imagery", widthDp = 390, heightDp = 844)
+@Composable
+fun PhoneMapHole3NoImagery() = PhoneHoleMap(holeRef = 3, fraction = 0.35, withImagery = false)
+
+@PreviewTest
+@Preview(name = "Map hole 1 on the tee without imagery", widthDp = 390, heightDp = 844)
+@Composable
+fun PhoneMapHole1NoImagery() = PhoneHoleMap(holeRef = 1, fraction = 0.0, withImagery = false)
+
+@PreviewTest
+@Preview(name = "Map hole 8 approach without imagery", widthDp = 390, heightDp = 844)
+@Composable
+fun PhoneMapHole8NoImagery() = PhoneHoleMap(holeRef = 8, fraction = 0.6, withImagery = false)

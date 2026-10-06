@@ -8,6 +8,7 @@ import com.justneel.golfrangefinder.phone.ui.theme.GolfRangefinderTheme
 import com.justneel.golfrangefinder.shared.model.Course
 import com.justneel.golfrangefinder.shared.model.CourseCoverage
 import com.justneel.golfrangefinder.shared.model.CourseJson
+import androidx.compose.ui.graphics.asImageBitmap
 import java.io.File
 import kotlin.math.roundToInt
 
@@ -65,9 +66,22 @@ fun <T> allocateWithoutConstructor(type: Class<T>): T {
     return unsafeClass.getMethod("allocateInstance", Class::class.java).invoke(unsafe, type) as T
 }
 
-/** The aerial image of one hole of the sample course. The phone app doesn't bundle it, so the previews read the watch app's copy. */
-fun sampleImagery(holeRef: Int): com.justneel.golfrangefinder.holemap.HoleImagery =
-    com.justneel.golfrangefinder.holemap.HoleImagery.decode(
-        File("../wear/src/main/assets/imagery/${Fixtures.course.osmId}/$holeRef.jpg").readBytes(),
-        File("../wear/src/main/assets/imagery/${Fixtures.course.osmId}/$holeRef.json").readText(),
-    )!!
+/**
+ * A made-up aerial image of one hole of the sample course: mottled green with dark blobs for trees, over the area a real
+ * image covers. The real ones come from the phone's tiles and aren't kept in the repository.
+ */
+fun sampleImagery(holeRef: Int): com.justneel.golfrangefinder.holemap.HoleImagery {
+    val bounds = com.justneel.golfrangefinder.shared.imagery.ImageryPlan.holeLayout(Fixtures.course.holes.first { it.ref == holeRef }).bounds
+    val width = 600
+    val height = (width.toDouble() * bounds.height / bounds.width).toInt().coerceAtLeast(1)
+    val bitmap = android.graphics.Bitmap.createBitmap(width, height, android.graphics.Bitmap.Config.ARGB_8888)
+    val canvas = android.graphics.Canvas(bitmap)
+    canvas.drawColor(0xFF3F6B34.toInt())
+    val random = kotlin.random.Random(holeRef)
+    val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+    repeat(900) {
+        paint.color = listOf(0xFF4F7F3E, 0xFF35602D, 0xFF5E8F49, 0xFF7C8F5A, 0xFF24441F)[random.nextInt(5)].toInt()
+        canvas.drawCircle(random.nextFloat() * width, random.nextFloat() * height, 4f + random.nextFloat() * 22f, paint)
+    }
+    return com.justneel.golfrangefinder.holemap.HoleImagery(bitmap.asImageBitmap(), bounds.copy(width = width, height = height))
+}

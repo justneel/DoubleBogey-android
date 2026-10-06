@@ -29,6 +29,7 @@ fun WalkMap(
     backdrop: HoleImagery? = null,
     routeProgress: () -> Float = { 0f },
     dimming: Float = WALK_DIMMING,
+    plainStyle: PlainMapStyle = PlainMapStyle.Bright,
 ) {
     val textMeasurer = rememberTextMeasurer()
     Canvas(modifier) {
@@ -61,6 +62,8 @@ fun WalkMap(
                 drawPath(route, Color.White, style = Stroke(width = corridor, cap = StrokeCap.Round))
                 boxes.forEach { drawPath(it, Color.White) }
             }
+        } else {
+            drawPlainWalkMap(route, scene.holeStart.polyline(), tee, boxes, (unitsPerMeter * scale).toFloat(), plainStyle)
         }
 
         // Where the next hole goes from the tee.

@@ -9,6 +9,12 @@ import com.justneel.golfrangefinder.phone.data.location.FusedCurrentLocationProv
 import com.justneel.golfrangefinder.phone.data.location.SimulatableLocationSource
 import com.justneel.golfrangefinder.phone.data.location.PlayerLocationSource
 import com.justneel.golfrangefinder.phone.data.course.DecodingHoleImageryLoader
+import com.justneel.golfrangefinder.phone.data.imagery.CourseImagery
+import com.justneel.golfrangefinder.phone.data.imagery.CourseTileStore
+import com.justneel.golfrangefinder.phone.data.imagery.EsriTileSource
+import com.justneel.golfrangefinder.phone.data.imagery.FileCourseTileStore
+import com.justneel.golfrangefinder.phone.data.imagery.TileCourseImagery
+import com.justneel.golfrangefinder.phone.data.imagery.TileSource
 import com.justneel.golfrangefinder.phone.data.course.HoleImageryLoader
 import com.justneel.golfrangefinder.phone.sync.WatchDebugLink
 import com.justneel.golfrangefinder.phone.sync.WatchLauncher
@@ -77,4 +83,13 @@ internal interface RepositoryModule {
 
     @Binds
     fun holeImageryLoader(impl: DecodingHoleImageryLoader): HoleImageryLoader
+
+    @Binds
+    fun courseImagery(impl: TileCourseImagery): CourseImagery
+
+    @Binds
+    fun courseTileStore(impl: FileCourseTileStore): CourseTileStore
+
+    @Binds
+    fun tileSource(impl: EsriTileSource): TileSource
 }

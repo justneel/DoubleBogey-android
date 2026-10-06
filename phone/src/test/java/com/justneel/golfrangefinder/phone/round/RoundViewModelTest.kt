@@ -75,6 +75,7 @@ class RoundViewModelTest {
     private val savedRounds = mutableListOf<Round>()
     private val images = mutableMapOf<Pair<Long, Int>, HoleImagery>()
     private var overviewImage: HoleImagery? = null
+    private val imageryUpdates = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
     private val simulator = LocationSimulator()
     private val appSettings = MutableStateFlow(AppSettings())
     private val sentPositions = mutableListOf<LatLng>()
@@ -99,6 +100,7 @@ class RoundViewModelTest {
         imageryLoader = object : HoleImageryLoader {
             override suspend fun forHole(courseId: Long, holeRef: Int) = images[courseId to holeRef]
             override suspend fun overview(courseId: Long) = overviewImage
+            override val updates: Flow<Unit> = imageryUpdates
         },
         locationSource = object : PlayerLocationSource { override fun locations() = locations },
         watchConnection = object : WatchConnection { override fun connected() = connection },
@@ -261,6 +263,22 @@ class RoundViewModelTest {
         startRound()
 
         assertThat(createViewModel().uiState.value.imagery).isNull()
+    }
+
+    @Test
+    fun theMapTakesUpAnImageThatArrivesAfterTheRoundStarted() = runTest(dispatcher) {
+        startRound()
+        val viewModel = createViewModel()
+        assertThat(viewModel.uiState.value.imagery).isNull()
+        assertThat(viewModel.uiState.value.backdrop).isNull()
+
+        // The tiles finish downloading while the round is played.
+        val first = imagery().also { images[5L to 1] = it }
+        val whole = imagery().also { overviewImage = it }
+        imageryUpdates.emit(Unit)
+
+        assertThat(viewModel.uiState.value.imagery).isSameInstanceAs(first)
+        assertThat(viewModel.uiState.value.backdrop).isSameInstanceAs(whole)
     }
 
     @Test

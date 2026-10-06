@@ -253,6 +253,15 @@ class RoundUI(
                     .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xE6050A06)))),
             )
 
+            // Esri asks for its credit wherever its imagery is drawn.
+            if (state.imagery != null || state.backdrop != null) {
+                Text(
+                    stringResource(R.string.imagery_attribution),
+                    Modifier.align(Alignment.BottomCenter).padding(bottom = navigationBar + 2.dp),
+                    color = Color.White.copy(alpha = 0.55f), fontSize = 8.sp,
+                )
+            }
+
             // Top: the hole, the watch and GPS, and the last shot.
             Column(Modifier.padding(top = statusBar + 8.dp, start = 14.dp, end = 14.dp)) {
                 androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {

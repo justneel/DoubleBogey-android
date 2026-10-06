@@ -31,6 +31,13 @@ fun WalkToNextTeeNoCompass() {
     WatchPreview { NextTeeUI(nextTee(headingDegrees = null), Fixtures.imagery(2), backdrop = null, onOpenMenu = {}) }
 }
 
+@PreviewTest
+@Preview(name = "Walk to the next tee, no imagery", device = ROUND_WATCH)
+@Composable
+fun WalkToNextTeeNoImagery() {
+    WatchPreview { NextTeeUI(nextTee(headingDegrees = null), imagery = null, backdrop = null, onOpenMenu = {}) }
+}
+
 private val noop = {}
 
 @PreviewTest

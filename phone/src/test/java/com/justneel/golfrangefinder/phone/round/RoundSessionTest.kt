@@ -3,7 +3,10 @@ package com.justneel.golfrangefinder.phone.round
 import com.google.common.truth.Truth.assertThat
 import com.justneel.golfrangefinder.phone.data.bag.ClubBagRepository
 import com.justneel.golfrangefinder.phone.data.course.CourseRepository
-import com.justneel.golfrangefinder.phone.data.course.StoredImagery
+import com.justneel.golfrangefinder.phone.data.imagery.CourseImagery
+import com.justneel.golfrangefinder.phone.data.imagery.ReadyImagery
+import com.justneel.golfrangefinder.phone.data.imagery.StoredImagery
+import com.justneel.golfrangefinder.holemap.HoleImagery
 import com.justneel.golfrangefinder.phone.data.round.InProgressRoundStore
 import com.justneel.golfrangefinder.phone.data.round.RoundRepository
 import com.justneel.golfrangefinder.phone.round.session.RoundInProgressException
@@ -26,6 +29,7 @@ import io.mockk.mockk
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
@@ -74,11 +78,35 @@ class RoundSessionTest {
         override suspend fun deleteCourseData() { check(); events += "deleteCourse" }
     }
 
-    /** Holes that have a saved image. Others have none. */
-    private var holesWithImages = emptySet<Int>()
+    /** The tile downloads. A test says which images are complete with `imagery.finish`. */
+    private val imagery = object : CourseImagery {
+        private val readyFlow = MutableStateFlow(ReadyImagery(null, emptyList()))
+        override val ready: StateFlow<ReadyImagery> = readyFlow
+        val begun = mutableListOf<Pair<Long, List<Int>>>()
+        val ended = mutableListOf<Long>()
+        private val buildable = mutableSetOf<Int>()
 
-    /** Whether the phone has an image of the whole course to send. */
-    private var hasOverview = false
+        override fun begin(course: Course, holeOrder: List<Int>) {
+            begun += course.osmId to holeOrder
+            readyFlow.value = ReadyImagery(course.osmId, emptyList())
+        }
+
+        override suspend fun image(courseId: Long, ref: Int): HoleImagery? = null
+
+        override suspend fun encoded(courseId: Long, ref: Int) =
+            if (ref in buildable) StoredImagery(byteArrayOf(1), ImageBounds(0.0, 0.0, 1.0, 1.0, 1, 1), "{}") else null
+
+        override suspend fun end(courseId: Long) {
+            ended += courseId
+            readyFlow.value = ReadyImagery(null, emptyList())
+        }
+
+        /** The images of [refs] are complete. [encodable] is false for one the phone is told is ready but can't build. */
+        fun finish(vararg refs: Int, encodable: Boolean = true) {
+            if (encodable) buildable += refs.toList()
+            readyFlow.value = readyFlow.value.let { it.copy(refs = it.refs + refs.toList()) }
+        }
+    }
 
     private val openedOnWatch = mutableListOf<String>()
     private var watchOpenFails = false
@@ -94,16 +122,10 @@ class RoundSessionTest {
     private fun createSession(scope: CoroutineScope, playedCourse: Course = course): RoundSession {
         val courses = mockk<CourseRepository>()
         coEvery { courses.get(any()) } answers { playedCourse.takeIf { firstArg<Long>() == it.osmId } }
-        coEvery { courses.imagery(any(), any()) } answers {
-            val hole = secondArg<Int>()
-            if (hole in holesWithImages) StoredImagery(byteArrayOf(1), ImageBounds(0.0, 0.0, 1.0, 1.0, 1, 1), "{}") else null
-        }
-        coEvery { courses.overview(any()) } answers {
-            if (hasOverview) StoredImagery(byteArrayOf(2), ImageBounds(0.0, 0.0, 1.0, 1.0, 1, 1), "{}") else null
-        }
         return RoundSession(
             scope = scope,
             courseRepository = courses,
+            courseImagery = imagery,
             roundRepository = object : RoundRepository {
                 override suspend fun save(round: Round) { savedRounds += round }
                 override suspend fun get(id: String) = savedRounds.firstOrNull { it.id == id }
@@ -141,54 +163,93 @@ class RoundSessionTest {
     }
 
     @Test
-    fun theImagesOfTheFirstTwoHolesGoAheadOfTheRoundAndTheRestFollow() = runTest(dispatcher) {
+    fun startingARoundBeginsDownloadingTheTilesStartingWithTheHolesToPlayFirst() = runTest(dispatcher) {
         val fourHoles = Course(5L, "Test Course", (1..4).map { hole(it) })
-        holesWithImages = setOf(1, 2, 3, 4)
         val session = createSession(backgroundScope, fourHoles)
 
         // Starting on hole 3 plays 3, 4, 1, 2.
         session.start(5L, startingHole = 3)
 
-        assertThat(events).containsExactly(
-            "delete", "deleteCourse", "course:5", "imagery:3", "imagery:4", "bag", "copy", "open", "imagery:1", "imagery:2",
-        ).inOrder()
+        assertThat(imagery.begun).containsExactly(5L to listOf(3, 4, 1, 2))
+        // The round doesn't wait for the tiles: no image went with the course, the bag, and the round.
+        assertThat(events).containsExactly("delete", "deleteCourse", "course:5", "bag", "copy", "open").inOrder()
     }
 
     @Test
-    fun theImageOfTheWholeCourseGoesToTheWatchAheadOfTheLaterHoles() = runTest(dispatcher) {
+    fun eachImageGoesToTheWatchOnceItsTilesAreSaved() = runTest(dispatcher) {
         val fourHoles = Course(5L, "Test Course", (1..4).map { hole(it) })
-        holesWithImages = setOf(1, 2, 3, 4)
-        hasOverview = true
         val session = createSession(backgroundScope, fourHoles)
-
         session.start(5L, startingHole = 3)
 
-        // The first two holes go before the round. The whole-course image, which is number 0, leads the rest.
-        assertThat(events).containsExactly(
-            "delete", "deleteCourse", "course:5", "imagery:3", "imagery:4", "bag", "copy", "open", "imagery:0", "imagery:1", "imagery:2",
-        ).inOrder()
-    }
+        imagery.finish(3, 4)
+        assertThat(events.filter { it.startsWith("imagery") }).containsExactly("imagery:3", "imagery:4").inOrder()
 
-    @Test
-    fun aCourseWithNoImageOfTheWholeCourseStillStarts() = runTest(dispatcher) {
-        holesWithImages = setOf(1, 2)
-        hasOverview = false
-        val session = createSession(backgroundScope)
-
-        session.start(5L, startingHole = 1)
-
-        assertThat(events.filter { it.startsWith("imagery") }).containsExactly("imagery:1", "imagery:2")
+        // The image of the whole course is number 0. The two that went already don't go again.
+        imagery.finish(0, 1)
+        assertThat(events.filter { it.startsWith("imagery") }).containsExactly("imagery:3", "imagery:4", "imagery:0", "imagery:1").inOrder()
         assertThat(session.state.value.watchSyncFailed).isFalse()
     }
 
     @Test
-    fun aHoleWithoutAnImageIsSkipped() = runTest(dispatcher) {
-        holesWithImages = setOf(2)
+    fun anImageThePhoneCantBuildIsSkipped() = runTest(dispatcher) {
         val session = createSession(backgroundScope)
-
         session.start(5L, startingHole = 1)
 
+        imagery.finish(1, encodable = false)
+        imagery.finish(2)
+
         assertThat(events.filter { it.startsWith("imagery") }).containsExactly("imagery:2")
+        assertThat(session.state.value.watchSyncFailed).isFalse()
+    }
+
+    @Test
+    fun aWatchThatCantBeReachedMarksTheSyncAsFailedAndTheRoundGoesOn() = runTest(dispatcher) {
+        val session = createSession(backgroundScope)
+        session.start(5L, startingHole = 1)
+
+        failSync = true
+        imagery.finish(1)
+
+        assertThat(session.state.value.watchSyncFailed).isTrue()
+        assertThat(session.state.value.round).isNotNull()
+    }
+
+    @Test
+    fun theTilesAreDeletedWhenTheRoundEnds() = runTest(dispatcher) {
+        val session = createSession(backgroundScope)
+        session.start(5L, startingHole = 1)
+        session.finishHole(putts = 2)
+        assertThat(imagery.ended).isEmpty()
+
+        session.endRound()
+
+        assertThat(imagery.ended).containsExactly(5L)
+    }
+
+    @Test
+    fun theTilesAreDeletedWhenTheRoundIsDiscarded() = runTest(dispatcher) {
+        val session = createSession(backgroundScope)
+        session.start(5L, startingHole = 1)
+
+        session.discardRound()
+
+        assertThat(imagery.ended).containsExactly(5L)
+    }
+
+    @Test
+    fun resumingARoundDownloadsTheTilesAgainFromTheHoleBeingPlayed() = runTest(dispatcher) {
+        val fourHoles = Course(5L, "Test Course", (1..4).map { hole(it) })
+        createSession(backgroundScope, fourHoles).apply {
+            start(5L, startingHole = 1)
+            finishHole(putts = 2)
+        }
+        imagery.begun.clear()
+        imagery.end(5L)
+
+        // A new session is what the app has after it was closed and opened again.
+        assertThat(createSession(backgroundScope, fourHoles).resume()).isTrue()
+
+        assertThat(imagery.begun).containsExactly(5L to listOf(2, 3, 4, 1))
     }
 
     @Test

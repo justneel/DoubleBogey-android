@@ -6,7 +6,7 @@ import com.justneel.golfrangefinder.wear.data.settings.WatchSettingsRepository
 import com.justneel.golfrangefinder.wear.data.bag.DataStoreClubBagRepository
 import com.justneel.golfrangefinder.wear.data.course.LocalCourseRepository
 import com.justneel.golfrangefinder.wear.data.course.CourseRepository
-import com.justneel.golfrangefinder.wear.data.imagery.AssetImageryRepository
+import com.justneel.golfrangefinder.wear.data.imagery.FileImageryRepository
 import com.justneel.golfrangefinder.wear.data.imagery.ImageryRepository
 import com.justneel.golfrangefinder.wear.data.round.FileInProgressRoundStore
 import com.justneel.golfrangefinder.wear.data.round.FileRoundRepository
@@ -26,7 +26,7 @@ internal interface RepositoryModule {
     fun courseRepository(impl: LocalCourseRepository): CourseRepository
 
     @Binds
-    fun imageryRepository(impl: AssetImageryRepository): ImageryRepository
+    fun imageryRepository(impl: FileImageryRepository): ImageryRepository
 
     @Binds
     fun clubBagRepository(impl: DataStoreClubBagRepository): ClubBagRepository

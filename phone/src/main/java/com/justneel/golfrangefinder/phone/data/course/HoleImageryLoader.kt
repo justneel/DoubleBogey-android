@@ -1,55 +1,62 @@
 package com.justneel.golfrangefinder.phone.data.course
 
 import com.justneel.golfrangefinder.holemap.HoleImagery
-import com.justneel.golfrangefinder.phone.di.IODispatcher
-import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.withContext
+import com.justneel.golfrangefinder.phone.data.imagery.CourseImagery
+import com.justneel.golfrangefinder.shared.imagery.OVERVIEW_IMAGERY_REF
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
 
 /** The aerial image of a hole, ready to draw. */
 interface HoleImageryLoader {
-    /** The image saved for one hole, or null if the phone has none. */
+    /** The image of one hole, or null if the phone doesn't have its tiles (yet). */
     suspend fun forHole(courseId: Long, holeRef: Int): HoleImagery?
 
-    /** The image of the whole course, or null if the phone doesn't have it and can't get it. */
+    /** The image of the whole course, or null if the phone doesn't have its tiles (yet). */
     suspend fun overview(courseId: Long): HoleImagery?
+
+    /** Emits each time more imagery becomes available, which is when a map that had none can ask again. */
+    val updates: Flow<Unit> get() = emptyFlow()
 }
 
 /**
- * Decodes the saved hole images. A hole image is a few million pixels, so only the most recent few stay decoded:
- * the hole being viewed and its neighbors.
+ * Builds the images from the saved tiles. A hole image is a few million pixels, so only the most recent few are kept:
+ * the hole being viewed and its neighbors. An image that isn't there yet isn't remembered, so it's found once its
+ * tiles arrive.
  */
 @Singleton
 class DecodingHoleImageryLoader @Inject constructor(
-    private val courseRepository: CourseRepository,
-    @IODispatcher private val ioDispatcher: CoroutineDispatcher,
+    private val courseImagery: CourseImagery,
 ) : HoleImageryLoader {
 
-    private val cache = object : LinkedHashMap<String, HoleImagery?>(CACHE_SIZE, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, HoleImagery?>) = size > CACHE_SIZE
+    private val cache = object : LinkedHashMap<String, HoleImagery>(CACHE_SIZE, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, HoleImagery>) = size > CACHE_SIZE
     }
 
-    override suspend fun forHole(courseId: Long, holeRef: Int): HoleImagery? = withContext(ioDispatcher) {
+    override val updates: Flow<Unit> = courseImagery.ready.map { }
+
+    override suspend fun forHole(courseId: Long, holeRef: Int): HoleImagery? {
         val key = "$courseId/$holeRef"
-        synchronized(cache) { if (cache.containsKey(key)) return@withContext cache[key] }
-        val decoded = courseRepository.imagery(courseId, holeRef)?.let { runCatching { HoleImagery.decode(it.jpeg, it.boundsJson) }.getOrNull() }
-        synchronized(cache) { cache[key] = decoded }
-        decoded
+        synchronized(cache) { cache[key]?.let { return it } }
+        val built = courseImagery.image(courseId, holeRef) ?: return null
+        synchronized(cache) { cache[key] = built }
+        return built
     }
 
     /** The course-wide image is big, and one course is in play at a time, so only one stays decoded. */
     private var overviewFor: Long? = null
     private var overviewImage: HoleImagery? = null
 
-    override suspend fun overview(courseId: Long): HoleImagery? = withContext(ioDispatcher) {
-        synchronized(this@DecodingHoleImageryLoader) { if (overviewFor == courseId && overviewImage != null) return@withContext overviewImage }
-        val decoded = courseRepository.overview(courseId)?.let { runCatching { HoleImagery.decode(it.jpeg, it.boundsJson) }.getOrNull() }
-        synchronized(this@DecodingHoleImageryLoader) {
+    override suspend fun overview(courseId: Long): HoleImagery? {
+        synchronized(this) { if (overviewFor == courseId) overviewImage?.let { return it } }
+        val built = courseImagery.image(courseId, OVERVIEW_IMAGERY_REF) ?: return null
+        synchronized(this) {
             overviewFor = courseId
-            overviewImage = decoded
+            overviewImage = built
         }
-        decoded
+        return built
     }
 
     private companion object {

@@ -19,12 +19,14 @@ class DataStoreAppSettingsRepository @Inject constructor(
     private val watchEnabledKey = booleanPreferencesKey("watch_enabled")
     private val rateHitsKey = booleanPreferencesKey("rate_hits")
     private val simulateLocationKey = booleanPreferencesKey("simulate_location")
+    private val keepCourseTilesKey = booleanPreferencesKey("keep_course_tiles")
 
     override val settings: Flow<AppSettings> = context.appSettingsDataStore.data.map { prefs ->
         AppSettings(
             watchEnabled = prefs[watchEnabledKey] ?: true,
             rateHits = prefs[rateHitsKey] ?: true,
             simulateLocation = prefs[simulateLocationKey] ?: false,
+            keepCourseTiles = prefs[keepCourseTilesKey] ?: true,
         )
     }
 
@@ -33,6 +35,7 @@ class DataStoreAppSettingsRepository @Inject constructor(
             it[watchEnabledKey] = settings.watchEnabled
             it[rateHitsKey] = settings.rateHits
             it[simulateLocationKey] = settings.simulateLocation
+            it[keepCourseTilesKey] = settings.keepCourseTiles
         }
     }
 }

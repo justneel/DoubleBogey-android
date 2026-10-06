@@ -15,6 +15,7 @@ import androidx.wear.compose.foundation.CurvedDirection
 import androidx.wear.compose.foundation.CurvedLayout
 import androidx.wear.compose.foundation.CurvedTextStyle
 import androidx.wear.compose.foundation.basicCurvedText
+import com.justneel.golfrangefinder.holemap.PlainMapStyle
 import com.justneel.golfrangefinder.holemap.WalkMap
 import com.justneel.golfrangefinder.holemap.rememberRouteProgress
 import com.justneel.golfrangefinder.wear.R
@@ -34,7 +35,7 @@ fun NextTeeUI(nextTee: NextTeeState, imagery: HoleImagery?, backdrop: HoleImager
             .combinedClickable(onClick = {}, onLongClick = onOpenMenu),
     ) {
         // The dot travels from the player to the tee, waits, and goes again.
-        WalkMap(nextTee.scene, imagery, backdrop = backdrop, routeProgress = rememberRouteProgress(active = true))
+        WalkMap(nextTee.scene, imagery, backdrop = backdrop, routeProgress = rememberRouteProgress(active = true), plainStyle = PlainMapStyle.Dark)
         // The round is already on this hole, so the title names it, and the way to its tee fills the screen.
         val title = stringResource(R.string.hole_and_par, nextTee.holeRef, nextTee.par)
         CurvedLayout(Modifier.fillMaxSize()) {

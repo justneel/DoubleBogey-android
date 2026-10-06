@@ -15,7 +15,7 @@ internal object NetworkModule {
     @Singleton
     fun provideHttpClient(): HttpClient = HttpClient {
         install(HttpTimeout) {
-            // Imagery images are large, so give the server time.
+            // A course download and the map tiles can be slow on a weak connection.
             requestTimeoutMillis = 120_000
             connectTimeoutMillis = 10_000
         }

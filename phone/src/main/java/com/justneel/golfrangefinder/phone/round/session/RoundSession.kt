@@ -2,13 +2,13 @@ package com.justneel.golfrangefinder.phone.round.session
 
 import com.justneel.golfrangefinder.phone.data.bag.ClubBagRepository
 import com.justneel.golfrangefinder.phone.data.course.CourseRepository
+import com.justneel.golfrangefinder.phone.data.imagery.CourseImagery
 import com.justneel.golfrangefinder.phone.data.round.InProgressRoundStore
 import com.justneel.golfrangefinder.phone.data.round.RoundRepository
 import com.justneel.golfrangefinder.phone.di.ApplicationScope
 import com.justneel.golfrangefinder.phone.sync.WatchLauncher
 import com.justneel.golfrangefinder.phone.sync.WatchSync
 import com.justneel.golfrangefinder.shared.geo.LatLng
-import com.justneel.golfrangefinder.shared.imagery.OVERVIEW_IMAGERY_REF
 import com.justneel.golfrangefinder.shared.round.Device
 import com.justneel.golfrangefinder.phone.debug.DebugLog
 import com.justneel.golfrangefinder.shared.round.summary
@@ -21,10 +21,12 @@ import com.justneel.golfrangefinder.shared.round.RoundSnapshot
 import com.justneel.golfrangefinder.shared.round.RoundState
 import com.justneel.golfrangefinder.shared.round.ShotRating
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
@@ -65,6 +67,7 @@ data class SessionState(
 class RoundSession @Inject constructor(
     @ApplicationScope private val scope: CoroutineScope,
     private val courseRepository: CourseRepository,
+    private val courseImagery: CourseImagery,
     private val roundRepository: RoundRepository,
     private val inProgressStore: InProgressRoundStore,
     private val clubBagRepository: ClubBagRepository,
@@ -100,8 +103,8 @@ class RoundSession @Inject constructor(
     }
 
     /**
-     * Starts a round on [courseId] at [startingHole], played from the scorecard tee [teeId] when given, and sends the course, its imagery, the club bag, and the
-     * round to the watch. The round starts even when the watch can't be reached: [SessionState.watchSyncFailed]
+     * Starts a round on [courseId] at [startingHole], played from the scorecard tee [teeId] when given, and sends the course, the club bag, and the round to the
+     * watch. The map tiles download in the background and go to the watch as each hole's image is ready. The round starts even when the watch can't be reached: [SessionState.watchSyncFailed]
      * is set, and the watch catches up when it connects.
      *
      * @throws RoundInProgressException if a round is already under way.
@@ -118,8 +121,6 @@ class RoundSession @Inject constructor(
             RoundEngine.start(course, startingHole, UUID.randomUUID().toString(), now, teeId),
             Device.Phone, now, seenRevision,
         )
-        // The hole images are large. The first holes go ahead of the round, so the watch has its first map at once. The
-        // rest follow, in the order they're played, once everything else is sent.
         val holesInPlayOrder = round.holes.map { it.ref }
         val synced = runCatching {
             // Old round copies would otherwise sit on the Data Layer until the next round. The watch forgets a course
@@ -127,21 +128,21 @@ class RoundSession @Inject constructor(
             watchSync.deleteRoundCopies()
             watchSync.deleteCourseData()
             watchSync.sendCourse(course)
-            holesInPlayOrder.take(FIRST_HOLE_IMAGES).forEach { sendHoleImage(courseId, it) }
             watchSync.sendBag(clubBagRepository.bag.first())
         }
-        DebugLog.log("Phone sync") { "sent course, first images and bag to watch ok=${synced.isSuccess}" + (synced.exceptionOrNull()?.let { " error=$it" } ?: "") }
+        DebugLog.log("Phone sync") { "sent course and bag to watch ok=${synced.isSuccess}" + (synced.exceptionOrNull()?.let { " error=$it" } ?: "") }
 
         finishing.set(false)
         stateFlow.value = SessionState(round = round, watchSyncFailed = !synced.isSuccess)
         persist()
         publishCopy()
         if (synced.isSuccess) watchHasRoundId = round.roundId
+        courseImagery.begin(course, holesInPlayOrder)
         sendRestToWatch(round)
     }
 
     /**
-     * Opens the watch app and sends the images that follow the first holes. Opening the app is a convenience, so a watch
+     * Opens the watch app, and sends the images of the holes as the phone finishes downloading their tiles. Opening the app is a convenience, so a watch
      * that can't be reached doesn't fail the round. The watch catches up when it connects, and shows the round when
      * someone opens the app.
      */
@@ -151,20 +152,31 @@ class RoundSession @Inject constructor(
             val opened = runCatching { watchLauncher.openRound(round.roundId) }
             DebugLog.log("Phone sync") { "opened watch app ok=${opened.isSuccess}" + (opened.exceptionOrNull()?.let { " error=$it" } ?: "") }
         }
-        scope.launch {
-            // The image of the whole course gives the watch's map ground between the holes. It's one big image, so it goes
-            // ahead of the holes after the first ones.
-            val failed = runCatching {
-                courseRepository.overview(courseId)?.let { watchSync.sendImagery(courseId, OVERVIEW_IMAGERY_REF, it.jpeg, it.boundsJson) }
-                round.holes.map { it.ref }.drop(FIRST_HOLE_IMAGES).forEach { sendHoleImage(courseId, it) }
-            }.isFailure
-            DebugLog.log("Phone sync") { "sent overview and the other hole images ok=${!failed}" }
-            if (failed) stateFlow.update { it.copy(watchSyncFailed = true) }
+        imageryJob?.cancel()
+        imageryJob = scope.launch {
+            // The watch never fetches imagery itself: it draws what the phone sends. Each image goes once it's complete,
+            // which is the order the phone downloads them in. A hole that never gets one is drawn as shapes.
+            val sent = mutableSetOf<Int>()
+            courseImagery.ready.filter { it.courseId == courseId }.collect { ready ->
+                for (ref in ready.refs) {
+                    if (ref in sent) continue
+                    val result = runCatching { sendImage(courseId, ref) }
+                    DebugLog.log("Phone sync") { "sent image $ref to watch ok=${result.isSuccess}" + (result.exceptionOrNull()?.let { " error=$it" } ?: "") }
+                    if (result.isFailure) {
+                        stateFlow.update { it.copy(watchSyncFailed = true) }
+                        break
+                    }
+                    sent += ref
+                }
+            }
         }
     }
 
+    /** The job that sends images to the watch as the phone completes them. */
+    private var imageryJob: Job? = null
+
     /**
-     * Sends a round that was already under way to the watch again: the course, the first images, the bag, and the round,
+     * Sends a round that was already under way to the watch again: the course, the bag, and the round,
      * then opens the watch app. It's for a round the phone picks up after the app was closed, when the watch may have
      * been reinstalled or may never have got the round. Nothing is deleted first, so the watch keeps its own copy. The
      * Data Layer skips what it already has.
@@ -178,19 +190,18 @@ class RoundSession @Inject constructor(
         DebugLog.log("Phone sync") { "resume: sending ${round.summary()} to the watch again" }
         val synced = runCatching {
             watchSync.sendCourse(course)
-            round.holes.map { it.ref }.take(FIRST_HOLE_IMAGES).forEach { sendHoleImage(course.osmId, it) }
             watchSync.sendBag(clubBagRepository.bag.first())
             lastPublished = null
             publishCopy()
         }
-        DebugLog.log("Phone sync") { "resume: resent course, first images, bag and round ok=${synced.isSuccess}" + (synced.exceptionOrNull()?.let { " error=$it" } ?: "") }
+        DebugLog.log("Phone sync") { "resume: resent course, bag and round ok=${synced.isSuccess}" + (synced.exceptionOrNull()?.let { " error=$it" } ?: "") }
         if (synced.isSuccess) watchHasRoundId = round.roundId else stateFlow.update { it.copy(watchSyncFailed = true) }
         sendRestToWatch(round)
     }
 
-    /** Sends the saved image of one hole. A hole without an image is skipped, because the map works without one. */
-    private suspend fun sendHoleImage(courseId: Long, holeRef: Int) {
-        courseRepository.imagery(courseId, holeRef)?.let { watchSync.sendImagery(courseId, holeRef, it.jpeg, it.boundsJson) }
+    /** Sends one image, a hole's or the whole course's. An image the phone can't build yet is skipped, because the map works without one. */
+    private suspend fun sendImage(courseId: Long, ref: Int) {
+        courseImagery.encoded(courseId, ref)?.let { watchSync.sendImagery(courseId, ref, it.jpeg, it.boundsJson) }
     }
 
     /** Continues the round saved on the phone. Returns false if there isn't one. */
@@ -199,6 +210,11 @@ class RoundSession @Inject constructor(
         val round = stateFlow.value.round
         DebugLog.log("Phone round") { "resume: " + (round?.summary() ?: "no round saved") }
         round ?: return@withLock false
+        // The tiles the round needs download again if the app was closed before they finished.
+        if (courseImagery.ready.value.courseId != round.course.osmId) {
+            val order = round.holes.map { it.ref }.let { refs -> refs.drop(round.holeIndex) + refs.take(round.holeIndex) }
+            courseImagery.begin(round.course, order)
+        }
         // A round the watch hasn't been given in this run of the app goes to it again, and the watch app opens.
         if (round.roundId != watchHasRoundId) resendToWatch(round)
         true
@@ -324,6 +340,8 @@ class RoundSession @Inject constructor(
             // A round with no saved holes has nothing to keep, so it's dropped as if it were discarded.
             // The watch has dropped the course by now, so what's left on the Data Layer would only bring it back.
             runCatching { watchSync.deleteCourseData() }
+            imageryJob?.cancel()
+            runCatching { courseImagery.end(current.course.osmId) }
             if (current.discarded || current.completedHoles.isEmpty()) {
                 inProgressStore.clear()
                 lastSavedSnapshot = null
@@ -353,10 +371,5 @@ class RoundSession @Inject constructor(
         if (snapshot == lastPublished) return
         lastPublished = snapshot
         outgoingCopy.value = snapshot
-    }
-
-    private companion object {
-        /** How many holes' images go to the watch before the round. */
-        const val FIRST_HOLE_IMAGES = 2
     }
 }

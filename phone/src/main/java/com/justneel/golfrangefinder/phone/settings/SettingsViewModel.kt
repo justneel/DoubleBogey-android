@@ -33,6 +33,8 @@ data class SettingsViewState(
     val rateHits: Boolean = true,
     /** Use a virtual player instead of the GPS. */
     val simulateLocation: Boolean = false,
+    /** Keep the last course's map tiles after its round. */
+    val keepCourseTiles: Boolean = true,
     /** The simulated location and the server's address and token are for debug builds only. */
     val showDebug: Boolean = false,
     val baseUrl: String = "",
@@ -55,7 +57,7 @@ class SettingsViewModel @Inject constructor(
 
     init {
         appSettings.settings
-            .onEach { settings -> uiStateFlow.update { it.copy(watchEnabled = settings.watchEnabled, rateHits = settings.rateHits, simulateLocation = settings.simulateLocation) } }
+            .onEach { settings -> uiStateFlow.update { it.copy(watchEnabled = settings.watchEnabled, rateHits = settings.rateHits, simulateLocation = settings.simulateLocation, keepCourseTiles = settings.keepCourseTiles) } }
             .launchIn(viewModelScope)
         viewModelScope.launch {
             val saved = repository.settings.first()
@@ -68,6 +70,8 @@ class SettingsViewModel @Inject constructor(
     fun onRateHitsChanged(enabled: Boolean) = changeAppSettings { it.copy(rateHits = enabled) }
 
     fun onSimulateLocationChanged(enabled: Boolean) = changeAppSettings { it.copy(simulateLocation = enabled) }
+
+    fun onKeepCourseTilesChanged(enabled: Boolean) = changeAppSettings { it.copy(keepCourseTiles = enabled) }
 
     /** Saves the change, then tells the watch. The settings go even while the watch is off, so it has them when it's turned on. */
     private fun changeAppSettings(change: (AppSettings) -> AppSettings) {

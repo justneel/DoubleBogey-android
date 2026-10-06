@@ -11,6 +11,8 @@ data class AppSettings(
     val rateHits: Boolean = true,
     /** Debug builds only: use a virtual player instead of the GPS, moved with the arrows on the round screen. */
     val simulateLocation: Boolean = false,
+    /** Debug builds only: keep the last course's map tiles after its round, so testing doesn't download them again. */
+    val keepCourseTiles: Boolean = true,
 ) {
     /** What the watch follows. */
     val forWatch: WatchSettings get() = WatchSettings(rateHits = rateHits)

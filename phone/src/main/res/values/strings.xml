@@ -11,6 +11,9 @@
     <string name="setting_rate_hint">After a shot, give it a thumbs up or down. Good and bad hits are averaged apart. When this is off, every shot counts as a good hit.</string>
     <string name="debug_section">Debug builds</string>
     <string name="setting_simulate_title">Simulate location</string>
+    <string name="imagery_attribution">Imagery: Esri, Vantor, Earthstar Geographics, and the GIS User Community</string>
+    <string name="setting_keep_tiles_title">Keep the last course\'s map tiles</string>
+    <string name="setting_keep_tiles_hint">The aerial images are downloaded for each round and deleted when it ends. With this on, the last course\'s tiles stay, so testing doesn\'t download them again. Release builds always delete them.</string>
     <string name="setting_simulate_hint">Use a virtual player instead of the GPS, on the phone and the watch. Each round starts on the first tee. Move with the arrows on the round screen.</string>
     <string name="home">Home</string>
     <string name="stats">Stats</string>

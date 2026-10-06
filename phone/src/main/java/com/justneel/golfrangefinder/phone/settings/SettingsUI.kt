@@ -90,6 +90,8 @@ class SettingsUI(private val viewModel: SettingsViewModel, private val onOpenDeb
             }
             HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
             SwitchRow(stringResource(R.string.setting_simulate_title), stringResource(R.string.setting_simulate_hint), state.simulateLocation, viewModel::onSimulateLocationChanged)
+            HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+            SwitchRow(stringResource(R.string.setting_keep_tiles_title), stringResource(R.string.setting_keep_tiles_hint), state.keepCourseTiles, viewModel::onKeepCourseTilesChanged)
         }
         WhiteCard {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
