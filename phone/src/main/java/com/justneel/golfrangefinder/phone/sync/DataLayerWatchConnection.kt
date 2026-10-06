@@ -1,5 +1,6 @@
 package com.justneel.golfrangefinder.phone.sync
 
+import com.justneel.golfrangefinder.phone.debug.DebugLog
 import android.content.Context
 import com.google.android.gms.wearable.CapabilityClient
 import com.google.android.gms.wearable.Wearable
@@ -21,12 +22,12 @@ class DataLayerWatchConnection @Inject constructor(
 ) : WatchConnection {
     override fun connected(): Flow<Boolean> = flow {
         while (true) {
-            emit(
-                runCatching {
-                    Wearable.getCapabilityClient(context)
-                        .getCapability(SyncPaths.WATCH_APP_CAPABILITY, CapabilityClient.FILTER_REACHABLE).await().nodes.isNotEmpty()
-                }.getOrDefault(false),
-            )
+            val result = runCatching {
+                Wearable.getCapabilityClient(context)
+                    .getCapability(SyncPaths.WATCH_APP_CAPABILITY, CapabilityClient.FILTER_REACHABLE).await().nodes
+            }
+            DebugLog.log("Phone connection") { result.fold({ "reachable watches with the app: ${it.map { n -> n.displayName }}" }, { "capability check failed: $it" }) }
+            emit(result.getOrNull()?.isNotEmpty() == true)
             delay(POLL_MS)
         }
     }.distinctUntilChanged()

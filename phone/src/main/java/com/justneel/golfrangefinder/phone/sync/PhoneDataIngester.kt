@@ -1,5 +1,6 @@
 package com.justneel.golfrangefinder.phone.sync
 
+import com.justneel.golfrangefinder.phone.debug.DebugLog
 import android.content.Context
 import com.google.android.gms.wearable.DataItem
 import com.justneel.golfrangefinder.datalayer.items
@@ -22,14 +23,17 @@ class PhoneDataIngester @Inject constructor(
     suspend fun ingest(item: DataItem) {
         val path = item.uri.path ?: return
         if (!SyncPaths.isRoundCopy(path) || SyncPaths.roundCopyDevice(path) != Device.Watch) return
-        runCatching {
+        val result = runCatching {
             val json = readJson(context, item) ?: return
             roundSession.onWatchCopy(RoundSnapshotJson.decode(json))
         }
+        DebugLog.log("Phone ingest") { "watch round copy $path: " + result.fold({ "taken in" }, { "failed: $it" }) }
     }
 
     /** Takes in the watch's copy that arrived while this app wasn't running. */
     suspend fun ingestExisting() {
-        runCatching { items(context, SyncPaths.ROUND_COPIES_PREFIX) }.getOrNull().orEmpty().forEach { ingest(it) }
+        val found = runCatching { items(context, SyncPaths.ROUND_COPIES_PREFIX) }.getOrNull().orEmpty()
+        DebugLog.log("Phone ingest") { "round copies already on the Data Layer: ${found.map { it.uri.path }}" }
+        found.forEach { ingest(it) }
     }
 }

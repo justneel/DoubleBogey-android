@@ -10,6 +10,8 @@ import com.justneel.golfrangefinder.phone.sync.WatchSync
 import com.justneel.golfrangefinder.shared.geo.LatLng
 import com.justneel.golfrangefinder.shared.imagery.OVERVIEW_IMAGERY_REF
 import com.justneel.golfrangefinder.shared.round.Device
+import com.justneel.golfrangefinder.phone.debug.DebugLog
+import com.justneel.golfrangefinder.shared.round.summary
 import com.justneel.golfrangefinder.shared.round.HoleTracker
 import com.justneel.golfrangefinder.shared.round.HoleTracking
 import com.justneel.golfrangefinder.shared.round.LiveRound
@@ -82,11 +84,16 @@ class RoundSession @Inject constructor(
     private var lastSavedSnapshot: RoundSnapshot? = null
     private var lastPublished: RoundSnapshot? = null
 
+    /** The round the watch was last sent in full, so a resumed round is only sent again when the watch may not have it. */
+    private var watchHasRoundId: String? = null
+
     init {
         // One collector sends copies in order. A copy that is replaced before it is sent is skipped.
         scope.launch {
             outgoingCopy.filterNotNull().collectLatest { copy ->
-                val sent = runCatching { watchSync.sendRoundCopy(copy) }.isSuccess
+                val result = runCatching { watchSync.sendRoundCopy(copy) }
+                val sent = result.isSuccess
+                DebugLog.log("Phone sync") { "sent copy to watch ok=$sent ${copy.summary()}" + (result.exceptionOrNull()?.let { " error=$it" } ?: "") }
                 stateFlow.update { it.copy(watchSyncFailed = !sent) }
             }
         }
@@ -105,6 +112,7 @@ class RoundSession @Inject constructor(
         val course = courseRepository.get(courseId) ?: error("Course not found")
         check(course.holes.isNotEmpty()) { "Course has no holes" }
 
+        DebugLog.log("Phone round") { "start course=$courseId hole=$startingHole tee=$teeId" }
         val now = System.currentTimeMillis()
         val round = RoundMerge.revised(
             RoundEngine.start(course, startingHole, UUID.randomUUID().toString(), now, teeId),
@@ -121,24 +129,63 @@ class RoundSession @Inject constructor(
             watchSync.sendCourse(course)
             holesInPlayOrder.take(FIRST_HOLE_IMAGES).forEach { sendHoleImage(courseId, it) }
             watchSync.sendBag(clubBagRepository.bag.first())
-        }.isSuccess
+        }
+        DebugLog.log("Phone sync") { "sent course, first images and bag to watch ok=${synced.isSuccess}" + (synced.exceptionOrNull()?.let { " error=$it" } ?: "") }
 
         finishing.set(false)
-        stateFlow.value = SessionState(round = round, watchSyncFailed = !synced)
+        stateFlow.value = SessionState(round = round, watchSyncFailed = !synced.isSuccess)
         persist()
         publishCopy()
-        // Opening the app is a convenience, so a watch that can't be reached doesn't fail the round. The watch
-        // catches up when it connects, and shows the round when someone opens the app.
-        scope.launch { runCatching { watchLauncher.openRound(round.roundId) } }
+        if (synced.isSuccess) watchHasRoundId = round.roundId
+        sendRestToWatch(round)
+    }
+
+    /**
+     * Opens the watch app and sends the images that follow the first holes. Opening the app is a convenience, so a watch
+     * that can't be reached doesn't fail the round. The watch catches up when it connects, and shows the round when
+     * someone opens the app.
+     */
+    private fun sendRestToWatch(round: RoundState) {
+        val courseId = round.course.osmId
+        scope.launch {
+            val opened = runCatching { watchLauncher.openRound(round.roundId) }
+            DebugLog.log("Phone sync") { "opened watch app ok=${opened.isSuccess}" + (opened.exceptionOrNull()?.let { " error=$it" } ?: "") }
+        }
         scope.launch {
             // The image of the whole course gives the watch's map ground between the holes. It's one big image, so it goes
             // ahead of the holes after the first ones.
             val failed = runCatching {
                 courseRepository.overview(courseId)?.let { watchSync.sendImagery(courseId, OVERVIEW_IMAGERY_REF, it.jpeg, it.boundsJson) }
-                holesInPlayOrder.drop(FIRST_HOLE_IMAGES).forEach { sendHoleImage(courseId, it) }
+                round.holes.map { it.ref }.drop(FIRST_HOLE_IMAGES).forEach { sendHoleImage(courseId, it) }
             }.isFailure
+            DebugLog.log("Phone sync") { "sent overview and the other hole images ok=${!failed}" }
             if (failed) stateFlow.update { it.copy(watchSyncFailed = true) }
         }
+    }
+
+    /**
+     * Sends a round that was already under way to the watch again: the course, the first images, the bag, and the round,
+     * then opens the watch app. It's for a round the phone picks up after the app was closed, when the watch may have
+     * been reinstalled or may never have got the round. Nothing is deleted first, so the watch keeps its own copy. The
+     * Data Layer skips what it already has.
+     */
+    private suspend fun resendToWatch(round: RoundState) {
+        val course = courseRepository.get(round.course.osmId)
+        if (course == null) {
+            DebugLog.log("Phone sync") { "resume: the phone has no saved course ${round.course.osmId}, nothing to resend" }
+            return
+        }
+        DebugLog.log("Phone sync") { "resume: sending ${round.summary()} to the watch again" }
+        val synced = runCatching {
+            watchSync.sendCourse(course)
+            round.holes.map { it.ref }.take(FIRST_HOLE_IMAGES).forEach { sendHoleImage(course.osmId, it) }
+            watchSync.sendBag(clubBagRepository.bag.first())
+            lastPublished = null
+            publishCopy()
+        }
+        DebugLog.log("Phone sync") { "resume: resent course, first images, bag and round ok=${synced.isSuccess}" + (synced.exceptionOrNull()?.let { " error=$it" } ?: "") }
+        if (synced.isSuccess) watchHasRoundId = round.roundId else stateFlow.update { it.copy(watchSyncFailed = true) }
+        sendRestToWatch(round)
     }
 
     /** Sends the saved image of one hole. A hole without an image is skipped, because the map works without one. */
@@ -149,7 +196,12 @@ class RoundSession @Inject constructor(
     /** Continues the round saved on the phone. Returns false if there isn't one. */
     suspend fun resume(): Boolean = lock.withLock {
         loadSavedRound()
-        stateFlow.value.round != null
+        val round = stateFlow.value.round
+        DebugLog.log("Phone round") { "resume: " + (round?.summary() ?: "no round saved") }
+        round ?: return@withLock false
+        // A round the watch hasn't been given in this run of the app goes to it again, and the watch app opens.
+        if (round.roundId != watchHasRoundId) resendToWatch(round)
+        true
     }
 
     /** Takes in the watch's copy of a round. See [RoundMerge] for which copy wins. */
@@ -157,12 +209,16 @@ class RoundSession @Inject constructor(
         seenRevision = maxOf(seenRevision, copy.revisionInfo.revision)
         loadSavedRound()
         val current = stateFlow.value.round
-        when {
-            // The watch has a round the phone doesn't know, such as one started on the watch in a debug build.
-            current == null -> adopt(copy)
-            current.roundId == copy.roundId -> merge(copy)
-            // The phone's own round wins over a copy of another round.
+        // Only the phone starts a round, so a copy of a round the phone doesn't have is an old one: the phone ended it, or
+        // discarded it, and the watch's last copy is still on the Data Layer. It must not bring the round back.
+        DebugLog.log("Phone sync") {
+            "got watch copy ${copy.summary()}: " + when {
+                current == null -> "ignored, the phone has no round"
+                current.roundId != copy.roundId -> "ignored, the phone's round is ${current.roundId.take(8)}"
+                else -> "merging with ${current.summary()}"
+            }
         }
+        if (current != null && current.roundId == copy.roundId) merge(copy)
     }
 
     /**
@@ -218,22 +274,13 @@ class RoundSession @Inject constructor(
         if (stateFlow.value.round != null) return
         val snapshot = inProgressStore.load() ?: return
         val course = courseRepository.get(snapshot.courseId) ?: return
-        val round = RoundEngine.restore(course, snapshot) ?: return
+        val round = RoundEngine.restore(course, snapshot)
+        DebugLog.log("Phone round") { "loaded the saved round: " + (round?.summary() ?: "it doesn't fit the course") }
+        round ?: return
         finishing.set(false)
         stateFlow.update { it.copy(round = round) }
         lastSavedSnapshot = snapshot
         publishCopy()
-    }
-
-    private suspend fun adopt(copy: RoundSnapshot) {
-        if (copy.complete || roundRepository.get(copy.roundId) != null) return
-        val course = courseRepository.get(copy.courseId) ?: return
-        val round = RoundEngine.restore(course, copy) ?: return
-        finishing.set(false)
-        stateFlow.value = SessionState(round = round)
-        // The watch already has this state.
-        lastPublished = copy
-        persist()
     }
 
     private fun merge(copy: RoundSnapshot) {
@@ -246,6 +293,7 @@ class RoundSession @Inject constructor(
             s.copy(round = merged, tracking = tracking)
         }
         val merged = stateFlow.value.round ?: return
+        DebugLog.log("Phone sync") { if (merged !== before) "merge: took the watch's copy -> ${merged.summary()}" else "merge: kept the phone's round" }
         if (merged !== before) {
             // The watch's copy won, so the watch already has this state.
             lastPublished = RoundEngine.snapshot(merged)
@@ -271,6 +319,7 @@ class RoundSession @Inject constructor(
     private fun finishIfComplete() {
         val current = stateFlow.value.round ?: return
         if (!current.complete || !finishing.compareAndSet(false, true)) return
+        DebugLog.log("Phone round") { "round is over: ${current.summary()}" }
         scope.launch {
             // A round with no saved holes has nothing to keep, so it's dropped as if it were discarded.
             // The watch has dropped the course by now, so what's left on the Data Layer would only bring it back.

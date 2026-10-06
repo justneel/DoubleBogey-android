@@ -1,5 +1,7 @@
 package com.justneel.golfrangefinder.wear.sync
 
+import com.justneel.golfrangefinder.shared.round.summary
+import com.justneel.golfrangefinder.wear.debug.DebugLog
 import android.content.Context
 import com.justneel.golfrangefinder.datalayer.sendJson
 import com.justneel.golfrangefinder.shared.round.Device
@@ -14,6 +16,7 @@ class DataLayerPhoneSync @Inject constructor(
 ) : PhoneSync {
     override suspend fun sendRoundCopy(copy: RoundSnapshot) {
         // Sending is best effort. The round is already saved on the watch, and the next change sends it again.
-        runCatching { sendJson(context, SyncPaths.roundCopy(copy.roundId, Device.Watch), RoundSnapshotJson.encode(copy)) }
+        val result = runCatching { sendJson(context, SyncPaths.roundCopy(copy.roundId, Device.Watch), RoundSnapshotJson.encode(copy)) }
+        DebugLog.log("Watch sync") { "sent copy to phone ok=${result.isSuccess} ${copy.summary()}" + (result.exceptionOrNull()?.let { " error=$it" } ?: "") }
     }
 }

@@ -182,20 +182,11 @@ class RoundViewModel @Inject constructor(
         publish()
     }
 
-    /** True when a tap at [spot] could be a request to measure: on or near the hole's ground, and not well behind the player. */
     private fun isWorthMeasuring(spot: LatLng): Boolean {
         val state = uiStateFlow.value
         val hole = state.hole ?: return false
-        if (hole.distanceFromPlayMeters(spot) > MEASURE_MAX_OFF_COURSE_METERS) return false
-        // "Behind" is away from the green, measured along the line from the player to it.
         val player = state.position.takeIf { state.isCurrentHole } ?: hole.tee
-        val green = hole.pin ?: hole.green?.let(Geo::centroid) ?: hole.line.last()
-        val toGreen = Geo.toLocal(player, green)
-        val toSpot = Geo.toLocal(player, spot)
-        val length = kotlin.math.hypot(toGreen.x, toGreen.y)
-        if (length < 1.0) return true
-        val along = (toSpot.x * toGreen.x + toSpot.y * toGreen.y) / length
-        return along >= -MEASURE_MAX_BEHIND_METERS
+        return hole.isWorthMeasuringTo(player, spot)
     }
 
     // --- Moving around the course ---
@@ -582,15 +573,6 @@ class RoundViewModel @Inject constructor(
 
         /** How long a hole other than the one in play stays on the map without a touch. */
         const val RETURN_TO_CURRENT_HOLE_MS = 60_000L
-
-        /**
-         * A tap farther than this from the hole's own ground, meaning its line of play, fairways, green, hazards, and
-         * tees, isn't a place to measure to.
-         */
-        const val MEASURE_MAX_OFF_COURSE_METERS = 25.0
-
-        /** A tap farther than this behind the player, away from the green, isn't a place to measure to. */
-        const val MEASURE_MAX_BEHIND_METERS = 30.0
 
         /** The most shots the stepper takes for an earlier hole. */
         const val MAX_EDITED_SHOTS = 30

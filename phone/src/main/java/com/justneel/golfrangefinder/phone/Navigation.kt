@@ -35,3 +35,7 @@ data class RoundSummaryRoute(val roundId: String)
 
 @Serializable
 object SettingsRoute
+
+/** The debug log screen. Only debug builds can reach it. */
+@Serializable
+object DebugLogRoute

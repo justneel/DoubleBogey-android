@@ -7,6 +7,9 @@ import androidx.lifecycle.viewModelScope
 import com.justneel.golfrangefinder.shared.club.ClubBag
 import com.justneel.golfrangefinder.holemap.ShotMarker
 import com.justneel.golfrangefinder.shared.geo.Geo
+import com.justneel.golfrangefinder.shared.model.Hole
+import com.justneel.golfrangefinder.shared.scene.HoleScene
+import com.justneel.golfrangefinder.holemap.MapMeasure
 import com.justneel.golfrangefinder.shared.imagery.OVERVIEW_IMAGERY_REF
 import com.justneel.golfrangefinder.shared.round.HoleTracker
 import com.justneel.golfrangefinder.shared.round.HoleTracking
@@ -72,6 +75,9 @@ class RoundViewModel @Inject constructor(
     private var manualSwing: PendingSwing? = null
     private var selectedClubId: String? = null
     private var lastHoleRef: Int? = null
+    /** A spot the player tapped to measure to, and the hole it was tapped on. */
+    private var target: LatLng? = null
+    private var targetHoleRef: Int? = null
     private var arrivedAtTeeOf: Int? = null
     private var backdropFor: Long? = null
     private var rateHits = true
@@ -213,7 +219,9 @@ class RoundViewModel @Inject constructor(
         val sessionState = session.state.value
         val state = sessionState.round
         if (state == null) {
-            uiStateFlow.value = uiStateFlow.value.copy(
+            // With no round, nothing of the last one stays on screen: a round the phone ended closes out whatever the
+            // watch was showing, such as the screen that saves a hole, and goes to the summary.
+            uiStateFlow.value = RoundViewState(
                 loading = sessionState.loading || (sessionState.error == null && sessionState.finishedRoundId == null),
                 error = sessionState.error ?: uiStateFlow.value.error,
                 finishedRoundId = sessionState.finishedRoundId,
@@ -227,6 +235,7 @@ class RoundViewModel @Inject constructor(
             confirmStep = ConfirmStep.Club
             selectedClubId = null
             manualSwing = null
+            target = null
         }
         val hole = state.currentHole
         val tracking = sessionState.tracking
@@ -246,12 +255,14 @@ class RoundViewModel @Inject constructor(
         uiStateFlow.value = uiStateFlow.value.copy(
             loading = false,
             error = sessionState.error,
+            roundComplete = state.complete,
             onGreen = tracking.onGreen,
             holeRef = hole.ref,
             holeLengthYards = hole.lengthYards.roundToInt(),
             holePar = hole.effectivePar,
             shots = state.shots.size,
             scene = scene,
+            measure = scene?.let { s -> measureOf(s, hole, tracking.position) },
             shotMarkers = scene?.let { s -> state.shots.map { shot -> ShotMarker(s.placement.toScreen(shot.from), bag.find(shot.clubId)?.shortName ?: shot.clubId) } }.orEmpty(),
             lastShotYards = lastShotYards(state, tracking),
             confirm = buildConfirmState(state, tracking),
@@ -275,6 +286,36 @@ class RoundViewModel @Inject constructor(
         last.distanceYards?.let { return it }
         val position = tracking.position ?: return null
         return Geo.distanceYards(last.from, position).roundToInt().takeIf { it >= MIN_SHOT_YARDS_TO_SHOW }
+    }
+
+    // --- Measuring on the map ---
+
+    /**
+     * Puts the measuring target at [position], or takes it away when [position] is null. A tap far from the hole's
+     * ground, or well behind the player, isn't a request to measure there, so it's ignored.
+     */
+    fun onTargetChanged(position: LatLng?) {
+        val sessionState = session.state.value
+        val round = sessionState.round ?: return
+        if (position != null) {
+            val player = sessionState.tracking.position ?: return
+            if (!round.currentHole.isWorthMeasuringTo(player, position)) return
+        }
+        target = position
+        targetHoleRef = round.currentHole.ref
+        publish()
+    }
+
+    private fun measureOf(scene: HoleScene, hole: Hole, player: LatLng?): MapMeasure? {
+        val spot = target?.takeIf { targetHoleRef == hole.ref } ?: return null
+        player ?: return null
+        val aimSpot = hole.pin ?: hole.green?.let(Geo::centroid) ?: hole.line.last()
+        return MapMeasure(
+            target = scene.placement.toScreen(spot),
+            aim = scene.placement.toScreen(aimSpot),
+            yardsFromPlayer = Geo.distanceYards(player, spot).roundToInt(),
+            yardsToAim = Geo.distanceYards(spot, aimSpot).roundToInt(),
+        )
     }
 
     /** The player is at the green, the last shot has no end yet, and no swing is waiting after it. */

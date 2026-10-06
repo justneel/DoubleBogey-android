@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.wear.compose.material3.CompactButton
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
 import com.justneel.golfrangefinder.holemap.GolfColors
@@ -21,7 +22,10 @@ import com.justneel.golfrangefinder.wear.R
  * The first screen. The phone starts every round, so this tells the player to start one there. When the round
  * arrives, the app opens its round screen on its own.
  */
-class WaitingUI {
+class WaitingUI(
+    /** Opens the debug log. Null in release builds. */
+    private val onOpenDebugLog: (() -> Unit)? = null,
+) {
     @Composable
     fun Content() {
         Column(
@@ -35,6 +39,10 @@ class WaitingUI {
                 stringResource(R.string.start_on_phone_hint),
                 style = MaterialTheme.typography.labelSmall, color = GolfColors.Muted, textAlign = TextAlign.Center,
             )
+            onOpenDebugLog?.let {
+                Spacer(Modifier.height(8.dp))
+                CompactButton(onClick = it) { Text("Debug log") }
+            }
         }
     }
 }

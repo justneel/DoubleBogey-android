@@ -3,6 +3,7 @@ package com.justneel.golfrangefinder.wear.round
 import com.justneel.golfrangefinder.shared.scene.WalkScene
 import com.justneel.golfrangefinder.shared.scene.HoleScene
 import com.justneel.golfrangefinder.holemap.HoleImagery
+import com.justneel.golfrangefinder.holemap.MapMeasure
 import com.justneel.golfrangefinder.holemap.ShotMarker
 
 enum class ConfirmStep { Club, Rating }
@@ -72,6 +73,8 @@ data class RoundViewState(
     /** Set when the round is saved, so the screen can show the summary. */
     val finishedRoundId: String? = null,
     val hasGpsFix: Boolean = false,
+    /** True when the round is over, such as when the phone ended it, and the watch is about to close it out. */
+    val roundComplete: Boolean = false,
     /** Every hole of the round, for the scorecard. */
     val scorecard: List<ScorecardRow> = emptyList(),
     /** True when there is a hole after this one, so the player can move on to it. */
@@ -84,6 +87,8 @@ data class RoundViewState(
     val backdrop: HoleImagery? = null,
     /** The shots taken on this hole, where each was hit, for the map. */
     val shotMarkers: List<ShotMarker> = emptyList(),
+    /** A spot the player tapped on the map, with the distances to it. Null when nothing is being measured. */
+    val measure: MapMeasure? = null,
 ) {
     /** The stroke the player is about to hit. */
     val strokeNumber: Int get() = shots + 1

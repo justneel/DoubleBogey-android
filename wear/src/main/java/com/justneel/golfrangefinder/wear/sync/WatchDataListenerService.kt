@@ -1,5 +1,6 @@
 package com.justneel.golfrangefinder.wear.sync
 
+import com.justneel.golfrangefinder.wear.debug.DebugLog
 import com.google.android.gms.wearable.DataEvent
 import com.google.android.gms.wearable.DataEventBuffer
 import com.google.android.gms.wearable.MessageEvent
@@ -29,6 +30,7 @@ class WatchDataListenerService : WearableListenerService() {
     override fun onDataChanged(events: DataEventBuffer) {
         // The buffer is released when this method returns, so keep frozen copies of the items.
         val items = events.filter { it.type == DataEvent.TYPE_CHANGED }.map { it.dataItem.freeze() }
+        DebugLog.log("Watch listener") { "data changed: ${events.map { (if (it.type == DataEvent.TYPE_CHANGED) "set " else "deleted ") + it.dataItem.uri.path }}" }
         scope.launch { items.forEach { ingester.ingest(it) } }
     }
 

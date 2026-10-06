@@ -19,7 +19,7 @@ import javax.inject.Inject
 @HiltViewModel
 class AppViewModel @Inject constructor(
     private val session: RoundSession,
-    ingester: WatchDataIngester,
+    private val ingester: WatchDataIngester,
 ) : ViewModel() {
 
     val hasRound: StateFlow<Boolean> = session.state
@@ -33,6 +33,11 @@ class AppViewModel @Inject constructor(
             session.resume()
             ingester.ingestExisting()
         }
+    }
+
+    /** Called when the phone opens the app while it's running. The round and the course it sent may be waiting on the Data Layer. */
+    fun onOpenedByPhone() {
+        viewModelScope.launch { ingester.ingestExisting() }
     }
 
     /** Called when the app is on screen. */

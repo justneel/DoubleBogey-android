@@ -53,6 +53,8 @@
     <string name="done">Done</string>
     <string name="menu_add_shot">Add missed shot</string>
     <string name="menu_ball_here">Finish tracking</string>
+    <string name="menu_debug_log">Debug log</string>
+    <string name="save_hole">Save hole</string>
     <string name="menu_on_green">Save score</string>
     <string name="menu_next_hole">Next hole</string>
     <string name="menu_scorecard">Scorecard</string>

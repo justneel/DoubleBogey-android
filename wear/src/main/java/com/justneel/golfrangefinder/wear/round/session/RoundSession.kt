@@ -1,5 +1,7 @@
 package com.justneel.golfrangefinder.wear.round.session
 
+import com.justneel.golfrangefinder.shared.round.summary
+import com.justneel.golfrangefinder.wear.debug.DebugLog
 import android.content.Context
 import com.justneel.golfrangefinder.shared.geo.Geo
 import com.justneel.golfrangefinder.shared.geo.LatLng
@@ -20,6 +22,7 @@ import com.justneel.golfrangefinder.wear.data.round.InProgressRoundStore
 import com.justneel.golfrangefinder.wear.data.round.RoundRepository
 import com.justneel.golfrangefinder.wear.data.swing.SwingSource
 import com.justneel.golfrangefinder.wear.di.ApplicationScope
+import com.justneel.golfrangefinder.wear.BuildConfig
 import com.justneel.golfrangefinder.wear.haptics.Haptics
 import com.justneel.golfrangefinder.wear.service.RoundTrackingService
 import com.justneel.golfrangefinder.wear.sync.PhoneSync
@@ -130,9 +133,18 @@ class RoundSession @Inject constructor(
     /** Continues the round saved on this watch. Returns false if there isn't one. */
     suspend fun resume(): Boolean {
         if (stateFlow.value.round != null) return true
-        val snapshot = inProgressStore.load() ?: return false
-        val course = courseRepository.course(snapshot.courseId) ?: return false
-        val round = RoundEngine.restore(course, snapshot) ?: return false
+        val snapshot = inProgressStore.load()
+        val course = snapshot?.let { courseRepository.course(it.courseId) }
+        val round = if (snapshot != null && course != null) RoundEngine.restore(course, snapshot) else null
+        DebugLog.log("Watch round") {
+            "resume: " + when {
+                snapshot == null -> "no round saved on the watch"
+                course == null -> "saved ${snapshot.summary()} but the watch has no course ${snapshot.courseId}"
+                round == null -> "saved ${snapshot.summary()} doesn't fit the course"
+                else -> "continuing ${round.summary()}"
+            }
+        }
+        round ?: return false
         begin(round, publish = true)
         return true
     }
@@ -176,6 +188,14 @@ class RoundSession @Inject constructor(
     suspend fun onPhoneCopy(copy: RoundSnapshot) = remoteLock.withLock {
         seenRevision = maxOf(seenRevision, copy.revisionInfo.revision)
         val current = stateFlow.value.round
+        DebugLog.log("Watch sync") {
+            "got phone copy ${copy.summary()}: " + when {
+                current == null -> "the watch has no round, trying to follow it"
+                current.roundId == copy.roundId -> "merging with ${current.summary()}"
+                copy.startedAtMs > current.startedAtMs && !copy.complete -> "a newer round than ${current.roundId.take(8)}, moving on to it"
+                else -> "ignored, the watch's round is ${current.roundId.take(8)}"
+            }
+        }
         when {
             current == null -> follow(copy)
             current.roundId == copy.roundId -> merge(copy)
@@ -193,20 +213,29 @@ class RoundSession @Inject constructor(
 
     /** Call when a course has been saved on the watch, so a round that was waiting for it can start. */
     fun onCourseSaved(courseId: Long) {
-        val waiting = copyWaitingForCourse?.takeIf { it.courseId == courseId } ?: return
+        val waiting = copyWaitingForCourse?.takeIf { it.courseId == courseId }
+        DebugLog.log("Watch sync") { "course $courseId saved; " + if (waiting != null) "following the round that was waiting for it" else "no round was waiting for it" }
+        waiting ?: return
         copyWaitingForCourse = null
         scope.launch { onPhoneCopy(waiting) }
     }
 
     private suspend fun follow(copy: RoundSnapshot) {
-        if (copy.complete || roundRepository.get(copy.roundId) != null) return
+        val alreadySaved = roundRepository.get(copy.roundId) != null
+        if (copy.complete || alreadySaved) {
+            DebugLog.log("Watch sync") { "not following ${copy.summary()}: " + if (copy.complete) "it's already over" else "the watch already saved this round as finished" }
+            return
+        }
         val course = courseRepository.course(copy.courseId)
         if (course == null) {
+            DebugLog.log("Watch sync") { "can't follow ${copy.summary()} yet: the watch has no course ${copy.courseId}, waiting for it" }
             copyWaitingForCourse = copy
             return
         }
         copyWaitingForCourse = null
-        val round = RoundEngine.restore(course, copy) ?: return
+        val round = RoundEngine.restore(course, copy)
+        DebugLog.log("Watch sync") { if (round != null) "following ${round.summary()}" else "can't follow ${copy.summary()}: it doesn't fit the course" }
+        round ?: return
         begin(round, publish = false)
     }
 
@@ -220,6 +249,7 @@ class RoundSession @Inject constructor(
             s.copy(round = merged, tracking = tracking)
         }
         val merged = stateFlow.value.round ?: return
+        DebugLog.log("Watch sync") { if (merged !== before) "merge: took the phone's copy -> ${merged.summary()}" else "merge: kept the watch's round" }
         if (merged !== before) {
             // The phone's copy won, so the phone already has this state.
             lastPublished = RoundEngine.snapshot(merged)
@@ -264,6 +294,7 @@ class RoundSession @Inject constructor(
     private fun finishIfComplete() {
         val current = stateFlow.value.round ?: return
         if (!current.complete || !finishing.compareAndSet(false, true)) return
+        DebugLog.log("Watch round") { "round is over, saving it and closing out: ${current.summary()}" }
         scope.launch {
             val saved = RoundEngine.toRound(current, finishedAtMs = System.currentTimeMillis())
             roundRepository.save(saved)
@@ -290,8 +321,14 @@ class RoundSession @Inject constructor(
 
     private fun startSensors() {
         stopSensors()
+        DebugLog.log("Watch sensors") { "starting GPS and swing detection" }
+        var firstFix = true
         val location = locationSource.locations()
             .onEach { fix ->
+                if (firstFix) {
+                    firstFix = false
+                    DebugLog.log("Watch sensors") { "first GPS fix, accuracy ${fix.accuracyMeters} m" }
+                }
                 positionHistory.add(fix.timestampMs, fix.position)
                 stateFlow.update { it.copy(hasGpsFix = true, accuracyMeters = fix.accuracyMeters) }
                 change { HoleTracker.onPosition(it, fix.position) }
@@ -301,11 +338,16 @@ class RoundSession @Inject constructor(
 
         val swings = swingSource.swings()
             .onEach { swing ->
+                // Debug builds buzz for every swing the sensor detects, whether or not the round does anything with it, so a
+                // detector can be tested anywhere.
+                if (BuildConfig.DEBUG) haptics.swingDetected()
+                DebugLog.log("Watch sensors") { "swing detected (peak ${swing.peakDegPerSec.toInt()} deg/s for ${swing.durationMs} ms)" }
                 val current = stateFlow.value.round ?: return@onEach
                 val position = positionHistory.nearest(swing.timestampMs) ?: stateFlow.value.tracking.position ?: return@onEach
                 val before = stateFlow.value.tracking.pendingSwings.size
                 change { HoleTracker.onSwingDetected(it, position, swing.timestampMs) }
-                if (stateFlow.value.tracking.pendingSwings.size > before) haptics.swingDetected()
+                // Release builds buzz when a swing is queued to be confirmed.
+                if (!BuildConfig.DEBUG && stateFlow.value.tracking.pendingSwings.size > before) haptics.swingDetected()
             }
             .launchIn(scope)
 

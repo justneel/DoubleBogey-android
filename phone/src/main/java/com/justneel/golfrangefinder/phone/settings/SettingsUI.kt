@@ -39,7 +39,7 @@ import com.justneel.golfrangefinder.phone.ui.WhiteCard
 import com.justneel.golfrangefinder.shared.api.ApiException
 
 /** The app's settings: the watch, how shots are recorded, and, in debug builds, where the server is. */
-class SettingsUI(private val viewModel: SettingsViewModel) {
+class SettingsUI(private val viewModel: SettingsViewModel, private val onOpenDebugLog: () -> Unit = {}) {
     @Composable
     fun Content() {
         val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -81,6 +81,14 @@ class SettingsUI(private val viewModel: SettingsViewModel) {
     private fun Debug(state: SettingsViewState) {
         SectionTitle(stringResource(R.string.debug_section))
         WhiteCard {
+            Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                    Text(stringResource(R.string.debug_log_title), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                    Text(stringResource(R.string.debug_log_hint), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                OutlinedButton(onClick = onOpenDebugLog) { Text(stringResource(R.string.debug_log_open)) }
+            }
+            HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
             SwitchRow(stringResource(R.string.setting_simulate_title), stringResource(R.string.setting_simulate_hint), state.simulateLocation, viewModel::onSimulateLocationChanged)
         }
         WhiteCard {

@@ -67,7 +67,7 @@ class ShotMarker(val at: ScreenPoint, val label: String, val selected: Boolean =
  * Draws a [HoleScene]: the hole from the player's position, with distance labels.
  *
  * The phone lets the player move around the map. [view] is how far it's zoomed and moved, and [onViewChange] is called
- * as the player pinches and drags. [onTap] gets the tapped point of the scene. Pressing on the [measure] target and
+ * as the player pinches and drags. [onTap] gets the tapped point of the scene, and [onLongPress] is called when the map is pressed and held. Pressing on the [measure] target and
  * dragging moves it: [onTargetDrag] gets the point of the scene under the finger as it moves, and the map doesn't pan. [measure] draws a line from the player
  * to a tapped spot and on to the green, fading with [measureAlpha], and [shots] marks where the shots were hit, joined
  * by a faint trail that runs on to the player when [trailToPlayer] is true. Labels and lines keep their size as the map
@@ -89,6 +89,7 @@ fun HoleMap(
     view: MapView = MapView(),
     onViewChange: ((MapView) -> Unit)? = null,
     onTap: ((ScreenPoint) -> Unit)? = null,
+    onLongPress: (() -> Unit)? = null,
     onTargetDrag: ((ScreenPoint) -> Unit)? = null,
     measure: MapMeasure? = null,
     measureAlpha: Float = 1f,
@@ -108,6 +109,7 @@ fun HoleMap(
     val currentScene by rememberUpdatedState(scene)
     val currentOnViewChange by rememberUpdatedState(onViewChange)
     val currentOnTap by rememberUpdatedState(onTap)
+    val currentOnLongPress by rememberUpdatedState(onLongPress)
     val currentMeasure by rememberUpdatedState(measure)
     val currentOnTargetDrag by rememberUpdatedState(onTargetDrag)
     val gestures = modifier
@@ -125,11 +127,14 @@ fun HoleMap(
             },
         )
         .then(
-            if (onTap == null) Modifier else Modifier.pointerInput(scene) {
-                detectTapGestures { tap ->
-                    val frame = MapFrame(Size(size.width.toFloat(), size.height.toFloat()), currentScene, currentView)
-                    currentOnTap?.invoke(frame.scenePoint(tap))
-                }
+            if (onTap == null && onLongPress == null) Modifier else Modifier.pointerInput(scene) {
+                detectTapGestures(
+                    onLongPress = { currentOnLongPress?.invoke() },
+                    onTap = { tap ->
+                        val frame = MapFrame(Size(size.width.toFloat(), size.height.toFloat()), currentScene, currentView)
+                        currentOnTap?.invoke(frame.scenePoint(tap))
+                    },
+                )
             },
         )
         // Last, so it's first to see a touch: a press on the target and a drag from it move the target, and nothing else reacts.

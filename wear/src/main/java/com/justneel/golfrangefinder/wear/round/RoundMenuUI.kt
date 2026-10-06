@@ -22,6 +22,8 @@ data class RoundMenuActions(
     val onOpenScorecard: () -> Unit = {},
     /** Says the last shot ended where the player stands. Null unless the player is at the green with a shot to finish. */
     val onBallHere: (() -> Unit)? = null,
+    /** Opens the debug log. Null in release builds. */
+    val onOpenDebugLog: (() -> Unit)? = null,
 )
 
 @Composable
@@ -34,10 +36,12 @@ fun RoundMenuUI(actions: RoundMenuActions, onClose: () -> Unit) {
         TransformingLazyColumn(state = listState, contentPadding = contentPadding) {
             item { MenuButton(R.string.menu_add_shot, act(actions.onAddShot)) }
             actions.onBallHere?.let { ball -> item { MenuButton(R.string.menu_ball_here, act(ball)) } }
-            item { MenuButton(R.string.menu_on_green, act(actions.onOnGreen)) }
+            // Like the scorecard, it opens a screen of its own, so it doesn't close the menu afterward.
+            item { MenuButton(R.string.menu_on_green, actions.onOnGreen) }
             actions.onNextHole?.let { next -> item { MenuButton(R.string.menu_next_hole, act(next)) } }
             // The scorecard replaces the menu, so unlike the other items it doesn't close it afterward.
             item { MenuButton(R.string.menu_scorecard, actions.onOpenScorecard) }
+            actions.onOpenDebugLog?.let { open -> item { MenuButton(R.string.menu_debug_log, open) } }
             item { MenuButton(R.string.menu_close, onClose, subtle = true) }
         }
     }

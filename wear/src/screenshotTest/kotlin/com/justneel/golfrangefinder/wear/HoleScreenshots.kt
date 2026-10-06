@@ -98,3 +98,44 @@ fun HoleWaitingForGps() {
         HoleUI(state = RoundViewState(loading = false, holeRef = 1, holePar = 4, hasGpsFix = false), scene = null, onOpenMenu = {})
     }
 }
+
+@PreviewTest
+@Preview(name = "Hole 3 measuring a spot", device = ROUND_WATCH)
+@Composable
+fun HoleMeasuringASpot() {
+    val hole = Fixtures.hole(3)
+    val player = Fixtures.along(hole, 0.3)
+    val scene = HoleLayout.build(hole, player)
+    val spot = Fixtures.along(hole, 0.7)
+    val aim = hole.pin ?: com.justneel.golfrangefinder.shared.geo.Geo.centroid(hole.green!!)
+    val measure = com.justneel.golfrangefinder.holemap.MapMeasure(
+        target = scene.placement.toScreen(spot), aim = scene.placement.toScreen(aim),
+        yardsFromPlayer = com.justneel.golfrangefinder.shared.geo.Geo.distanceYards(player, spot).toInt(),
+        yardsToAim = com.justneel.golfrangefinder.shared.geo.Geo.distanceYards(spot, aim).toInt(),
+    )
+    WatchPreview {
+        HoleUI(
+            state = RoundViewState(loading = false, holeRef = 3, holePar = hole.effectivePar, scene = scene, imagery = Fixtures.imagery(hole.ref), hasGpsFix = true, measure = measure),
+            scene = scene,
+            onOpenMenu = {},
+        )
+    }
+}
+
+@PreviewTest
+@Preview(name = "Hole 3 on the green", device = ROUND_WATCH)
+@Composable
+fun HoleOnTheGreen() {
+    val hole = Fixtures.hole(3)
+    val scene = HoleLayout.build(hole, Fixtures.along(hole, 0.97), frame = SceneFrame.Watch.copy(mapBottom = 160.0))
+    WatchPreview {
+        HoleUI(
+            state = RoundViewState(
+                loading = false, holeRef = 3, holePar = hole.effectivePar, shots = 2, lastShotYards = 143,
+                scene = scene, imagery = Fixtures.imagery(hole.ref), hasGpsFix = true, onGreen = true, closeToGreen = true,
+            ),
+            scene = scene,
+            onOpenMenu = {},
+        )
+    }
+}

@@ -1,5 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- Debug builds may talk to a development server over plain HTTP. Release builds can't. -->
-    <application android:usesCleartextTraffic="true" />
+    <application android:usesCleartextTraffic="true">
+        <!-- Writes the phone's state to the debug log. See DebugDumpReceiver. -->
+        <receiver
+            android:name=".debug.DebugDumpReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.justneel.golfrangefinder.DEBUG_DUMP" />
+            </intent-filter>
+        </receiver>
+    </application>
 </manifest>

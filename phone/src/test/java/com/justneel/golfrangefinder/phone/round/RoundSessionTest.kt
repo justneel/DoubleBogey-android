@@ -246,6 +246,36 @@ class RoundSessionTest {
     }
 
     @Test
+    fun resumingARoundAfterTheAppWasClosedSendsItToTheWatchAgainAndOpensTheWatchApp() = runTest(dispatcher) {
+        createSession(backgroundScope).start(5L, 1)
+        events.clear()
+        openedOnWatch.clear()
+
+        // The app is closed and opened again, and the player resumes the round.
+        val restarted = createSession(backgroundScope)
+        assertThat(restarted.resume()).isTrue()
+
+        // Nothing is deleted, so the watch keeps its own copy. The watch gets the course, the bag, and the round.
+        // The watch waits for its course before it follows a round, so the order of the copy and the course doesn't matter.
+        assertThat(events).containsAtLeast("course:5", "bag", "copy", "open")
+        assertThat(events).doesNotContain("delete")
+        assertThat(events).doesNotContain("deleteCourse")
+        assertThat(openedOnWatch).hasSize(1)
+    }
+
+    @Test
+    fun resumingAgainInTheSameRunDoesNotSendEverythingAgain() = runTest(dispatcher) {
+        val session = createSession(backgroundScope)
+        session.start(5L, 1)
+        events.clear()
+
+        session.resume()
+        session.resume()
+
+        assertThat(events).doesNotContain("course:5")
+    }
+
+    @Test
     fun aChangeOnThePhoneGoesToTheWatchAsANewRevision() = runTest(dispatcher) {
         val session = createSession(backgroundScope)
         session.start(5L, 1)
@@ -331,13 +361,15 @@ class RoundSessionTest {
     }
 
     @Test
-    fun adoptsARoundTheWatchStartedThatThePhoneDoesNotKnow() = runTest(dispatcher) {
+    fun aWatchCopyOfARoundThePhoneDoesNotHaveDoesNotBringItBack() = runTest(dispatcher) {
         val session = createSession(backgroundScope)
-        val onTheWatch = RoundMerge.revised(RoundEngine.start(course, 1, "watch-round", 1_000L), Device.Watch, nowMs = 1_000L)
+        // The phone discarded this round. The watch's last copy of it is still on the Data Layer.
+        val oldWatchCopy = RoundMerge.revised(RoundEngine.start(course, 1, "discarded-round", 1_000L), Device.Watch, nowMs = 1_000L)
 
-        session.onWatchCopy(copyOf(onTheWatch))
+        session.onWatchCopy(copyOf(oldWatchCopy))
 
-        assertThat(session.state.value.round?.roundId).isEqualTo("watch-round")
+        assertThat(session.state.value.round).isNull()
+        assertThat(inProgress.snapshot).isNull()
         assertThat(sentCopies).isEmpty()
     }
 

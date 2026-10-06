@@ -1,5 +1,6 @@
 package com.justneel.golfrangefinder.phone
 
+import com.justneel.golfrangefinder.phone.debug.DebugLogUI
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -129,7 +130,10 @@ private fun PhoneApp() {
                 }
                 composable<SettingsRoute> {
                     val viewModel: SettingsViewModel = hiltViewModel()
-                    SettingsUI(viewModel).Content()
+                    SettingsUI(viewModel, onOpenDebugLog = { navController.navigate(DebugLogRoute) }).Content()
+                }
+                composable<DebugLogRoute> {
+                    DebugLogUI(onBack = { navController.popBackStack() }).Content()
                 }
                 composable<NearbyRoute> {
                     val viewModel: NearbyViewModel = hiltViewModel()

@@ -1,5 +1,10 @@
 package com.justneel.golfrangefinder.wear
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import com.justneel.golfrangefinder.wear.debug.DebugLogUI
+import com.justneel.golfrangefinder.wear.debug.DebugLog
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -13,6 +18,7 @@ import androidx.activity.compose.setContent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavType
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -34,9 +40,12 @@ import dagger.hilt.android.AndroidEntryPoint
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+    /** Counts the times the phone opened the app while it was already running. */
+    private val phoneOpens = mutableIntStateOf(0)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { WearApp() }
+        setContent { WearApp(phoneOpens.intValue) }
     }
 
     /**
@@ -46,11 +55,14 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        // The app was already open, such as on its first screen, so it looks again at what the phone has sent.
+        DebugLog.log("Watch app") { "opened by the phone while running: ${intent.data}" }
+        phoneOpens.intValue++
     }
 }
 
 @Composable
-private fun WearApp() {
+private fun WearApp(phoneOpens: Int) {
     GolfRangefinderTheme {
         // The hole map uses the top of the screen for the hole header, so the clock is hidden.
         AppScaffold(timeText = {}) {
@@ -60,8 +72,13 @@ private fun WearApp() {
             // The phone starts rounds. When one arrives while the start screen is showing, open it.
             val appViewModel: AppViewModel = hiltViewModel()
             val hasRound by appViewModel.hasRound.collectAsStateWithLifecycle()
+            // The phone opens the app when it starts or resumes a round. If it was already open, take in what the phone sent.
+            LaunchedEffect(phoneOpens) {
+                if (phoneOpens > 0) appViewModel.onOpenedByPhone()
+            }
             // GPS and the ongoing-round shortcut need these. The phone starts the round, so the watch asks when it arrives.
-            val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+            val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { answers ->
+                DebugLog.log("Watch app") { "permissions answered: $answers" }
                 appViewModel.onPermissionsAnswered()
             }
             val context = LocalContext.current
@@ -85,7 +102,13 @@ private fun WearApp() {
                 userSwipeEnabled = swipeEnabled,
             ) {
                 composable(Routes.WAITING) {
-                    WaitingUI().Content()
+                    // Debug builds can open the debug log from the first screen, to see why a round didn't arrive.
+                    var showDebugLog by remember { mutableStateOf(false) }
+                    if (showDebugLog) {
+                        DebugLogUI(onBack = { showDebugLog = false }).Content()
+                    } else {
+                        WaitingUI(onOpenDebugLog = if (BuildConfig.DEBUG) ({ showDebugLog = true }) else null).Content()
+                    }
                 }
                 composable(
                     Routes.ROUND,

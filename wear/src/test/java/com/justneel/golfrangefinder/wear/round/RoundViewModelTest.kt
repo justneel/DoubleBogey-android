@@ -9,6 +9,9 @@ import com.justneel.golfrangefinder.shared.geo.LatLng
 import com.justneel.golfrangefinder.shared.model.Course
 import com.justneel.golfrangefinder.shared.model.Hole
 import com.justneel.golfrangefinder.shared.round.Round
+import com.justneel.golfrangefinder.shared.round.Device
+import com.justneel.golfrangefinder.shared.round.RoundMerge
+import com.justneel.golfrangefinder.shared.round.RoundEngine
 import com.justneel.golfrangefinder.shared.round.ShotRating
 import com.justneel.golfrangefinder.wear.data.swing.SwingEvent
 import com.justneel.golfrangefinder.wear.Routes
@@ -402,6 +405,45 @@ class RoundViewModelTest {
         viewModel.onNotAShot()
         assertThat(viewModel.uiState.value.confirm).isNull()
         assertThat(session.state.value.round?.shots).isEmpty()
+    }
+
+    @Test
+    fun tappingASpotMeasuresToItAndTappingNowhereNearTheHoleIsIgnored() = runTest(dispatcher) {
+        val viewModel = createViewModel(backgroundScope)
+        locations.emit(fix(tee))
+
+        viewModel.onTargetChanged(north(tee, 100.0))
+        val measure = viewModel.uiState.value.measure
+        assertThat(measure).isNotNull()
+        assertThat(measure!!.yardsFromPlayer).isEqualTo(109)
+        assertThat(measure.yardsToAim).isGreaterThan(150)
+
+        // Far from the hole's ground, a tap leaves the target where it was.
+        viewModel.onTargetChanged(LatLng(tee.lat + 0.05, tee.lon))
+        assertThat(viewModel.uiState.value.measure?.yardsFromPlayer).isEqualTo(109)
+
+        viewModel.onTargetChanged(null)
+        assertThat(viewModel.uiState.value.measure).isNull()
+    }
+
+    @Test
+    fun aRoundThePhoneEndedClosesOutWhateverTheWatchWasShowing() = runTest(dispatcher) {
+        val session = createSession(backgroundScope)
+        val viewModel = createViewModel(backgroundScope, session)
+        locations.emit(fix(tee))
+        swings.emit(SwingEvent(System.currentTimeMillis(), 900.0, 700))
+        locations.emit(fix(north(tee, 310.0)))
+        // The watch is on the green with a swing waiting to be confirmed.
+        assertThat(viewModel.uiState.value.onGreen).isTrue()
+        val round = session.state.value.round!!
+
+        val ended = RoundMerge.revised(RoundEngine.endRound(round), Device.Phone, nowMs = 9_000L, seenRevision = 100)
+        session.onPhoneCopy(RoundEngine.snapshot(ended))
+
+        val state = viewModel.uiState.value
+        assertThat(state.finishedRoundId).isNotNull()
+        assertThat(state.onGreen).isFalse()
+        assertThat(state.confirm).isNull()
     }
 
     @Test

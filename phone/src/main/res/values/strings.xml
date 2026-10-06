@@ -148,6 +148,9 @@
     <string name="edit_score">Fix the score</string>
     <string name="choose_tee">Choose your tees</string>
     <string name="tee_rating">%1$.1f / %2$d</string>
+    <string name="debug_log_title">Debug log</string>
+    <string name="debug_log_hint">What this app did, for finding out why something went wrong.</string>
+    <string name="debug_log_open">Open</string>
     <string name="finish_tracking">Finish tracking</string>
     <string name="save_hole">Save hole</string>
     <string name="swing_waiting">Swing waiting for a club</string>

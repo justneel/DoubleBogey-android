@@ -1,5 +1,6 @@
 package com.justneel.golfrangefinder.wear.sync
 
+import com.justneel.golfrangefinder.wear.debug.DebugLog
 import android.content.Context
 import com.google.android.gms.wearable.DataItem
 import com.justneel.golfrangefinder.datalayer.items
@@ -37,7 +38,7 @@ class WatchDataIngester @Inject constructor(
     /** Stores one item the phone sent. Errors are dropped, so one bad item doesn't stop the rest. */
     suspend fun ingest(item: DataItem) {
         val path = item.uri.path ?: return
-        runCatching {
+        val result = runCatching {
             when {
                 SyncPaths.isImagery(path) -> saveImagery(path, item)
                 SyncPaths.isCourse(path) -> {
@@ -60,6 +61,7 @@ class WatchDataIngester @Inject constructor(
                 }
             }
         }
+        DebugLog.log("Watch ingest") { "$path: " + result.fold({ "taken in" }, { "failed: $it" }) }
     }
 
     /**
@@ -67,8 +69,11 @@ class WatchDataIngester @Inject constructor(
      * already has are skipped, because they're large. Everything else is small and is taken again.
      */
     suspend fun ingestExisting() {
+        DebugLog.log("Watch ingest") { "looking at what's already on the Data Layer" }
         listOf(SyncPaths.COURSES_PREFIX, SyncPaths.IMAGERY_PREFIX, SyncPaths.BAG, SyncPaths.SETTINGS, SyncPaths.ROUND_COPIES_PREFIX).forEach { prefix ->
-            runCatching { items(context, prefix) }.getOrNull().orEmpty().forEach { item ->
+            val found = runCatching { items(context, prefix) }
+            DebugLog.log("Watch ingest") { "$prefix: " + found.fold({ "${it.size} items ${it.map { item -> item.uri.path }.take(6)}" }, { "couldn't read: $it" }) }
+            found.getOrNull().orEmpty().forEach { item ->
                 val path = item.uri.path ?: return@forEach
                 val alreadyHere = when {
                     SyncPaths.isCourse(path) -> courseRepository.course(path.substringAfterLast('/').toLongOrNull() ?: -1L) != null
