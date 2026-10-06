@@ -48,8 +48,8 @@ fun RatingUI(
         Text(stringResource(R.string.how_was_the_hit), style = MaterialTheme.typography.labelSmall, color = GolfColors.Muted)
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            ThumbButton(thumbsUp = true, background = GolfColors.GoodHit) { onRated(ShotRating.Good) }
             ThumbButton(thumbsUp = false, background = GolfColors.BadHit) { onRated(ShotRating.Bad) }
+            ThumbButton(thumbsUp = true, background = GolfColors.GoodHit) { onRated(ShotRating.Good) }
         }
     }
 }

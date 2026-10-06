@@ -1,5 +1,6 @@
 package com.justneel.golfrangefinder.wear.round
 
+import androidx.compose.runtime.Immutable
 import com.justneel.golfrangefinder.shared.scene.WalkScene
 import com.justneel.golfrangefinder.shared.scene.HoleScene
 import com.justneel.golfrangefinder.holemap.HoleImagery
@@ -8,9 +9,11 @@ import com.justneel.golfrangefinder.holemap.ShotMarker
 
 enum class ConfirmStep { Club, Rating }
 
+@Immutable
 data class ClubOption(val id: String, val name: String, val shortName: String)
 
-/** The swing the player is confirming. */
+/** The swing the player is confirming. Immutable, so the picker isn't redrawn when a new but equal copy is published. */
+@Immutable
 data class ConfirmState(
     val step: ConfirmStep,
     val clubs: List<ClubOption>,

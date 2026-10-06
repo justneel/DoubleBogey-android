@@ -3,6 +3,9 @@ package com.justneel.golfrangefinder.phone.sync
 import com.justneel.golfrangefinder.phone.debug.DebugLog
 import com.google.android.gms.wearable.DataEvent
 import com.google.android.gms.wearable.DataEventBuffer
+import com.google.android.gms.wearable.MessageEvent
+import com.justneel.golfrangefinder.phone.debug.SwingDataLog
+import com.justneel.golfrangefinder.shared.sync.SyncPaths
 import com.google.android.gms.wearable.WearableListenerService
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
@@ -25,6 +28,10 @@ class PhoneDataListenerService : WearableListenerService() {
         val items = events.filter { it.type == DataEvent.TYPE_CHANGED }.map { it.dataItem.freeze() }
         DebugLog.log("Phone listener") { "data changed: ${events.map { (if (it.type == DataEvent.TYPE_CHANGED) "set " else "deleted ") + it.dataItem.uri.path }}" }
         scope.launch { items.forEach { ingester.ingest(it) } }
+    }
+
+    override fun onMessageReceived(event: MessageEvent) {
+        if (event.path == SyncPaths.DEBUG_SWING_DATA) SwingDataLog.save(this, event.data)
     }
 
     override fun onDestroy() {

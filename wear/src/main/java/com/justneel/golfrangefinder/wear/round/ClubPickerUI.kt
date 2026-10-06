@@ -67,7 +67,7 @@ fun ClubPickerUI(
                 Button(
                     onClick = onNotAShot,
                     modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.outlinedButtonColors(),
+                    colors = ButtonDefaults.filledTonalButtonColors(),
                 ) {
                     Text(stringResource(R.string.not_a_shot), Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
                 }

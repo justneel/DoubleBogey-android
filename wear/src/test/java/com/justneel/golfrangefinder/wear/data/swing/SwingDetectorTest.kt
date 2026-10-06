@@ -46,7 +46,38 @@ class SwingDetectorTest {
     @Test
     fun ignoresWalkingAndGentleArmMotion() {
         assertThat(run(burst(startMs = 0, peak = 200.0, durationMs = 600))).isEmpty()
-        assertThat(run(burst(startMs = 0, peak = 500.0, durationMs = 600))).isEmpty()
+        assertThat(run(burst(startMs = 0, peak = 250.0, durationMs = 900))).isEmpty()
+    }
+
+    /** A burst that turns back and forth [turns] times around one axis, as a shaking hand does. */
+    private fun shake(startMs: Long, peak: Double, durationMs: Long, turns: Int): List<MotionSample> {
+        val samples = mutableListOf<MotionSample>()
+        var t = startMs
+        while (t < startMs + durationMs) {
+            val phase = (t - startMs).toDouble() / durationMs
+            val signed = peak * sin(PI * turns * phase)
+            samples += MotionSample(t, kotlin.math.abs(signed).coerceAtLeast(300.0), doubleArrayOf(signed, 0.0, 0.0))
+            t += stepMs
+        }
+        while (t < startMs + durationMs + 400) {
+            samples += MotionSample(t, 20.0)
+            t += stepMs
+        }
+        return samples
+    }
+
+    @Test
+    fun ignoresAHandShake() {
+        // A shake is fast, but it turns back and forth.
+        assertThat(run(shake(startMs = 0, peak = 900.0, durationMs = 800, turns = 4))).isEmpty()
+        assertThat(run(shake(startMs = 0, peak = 1_200.0, durationMs = 1_200, turns = 3))).isEmpty()
+    }
+
+    @Test
+    fun acceptsASlowSwingThatTurnsOneWay() {
+        // The swings recorded on the watch peaked at 350 to 450 deg/s and lasted 700 to 1300 ms.
+        val swing = burst(startMs = 0, peak = 440.0, durationMs = 800).map { it.copy(axesDegPerSec = doubleArrayOf(0.0, 0.0, it.rotationDegPerSec)) }
+        assertThat(run(swing)).hasSize(1)
     }
 
     @Test
@@ -68,7 +99,7 @@ class SwingDetectorTest {
 
     @Test
     fun reportsTwoSwingsFarApart() {
-        val events = run(burst(1_000, 1_000.0, 800) + burst(8_000, 900.0, 700))
+        val events = run(burst(1_000, 1_000.0, 800) + burst(8_000, 1_100.0, 700))
         assertThat(events).hasSize(2)
     }
 }

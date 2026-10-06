@@ -6,6 +6,9 @@ import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.os.SystemClock
+import com.justneel.golfrangefinder.wear.BuildConfig
+import com.justneel.golfrangefinder.wear.debug.DebugLog
+import com.justneel.golfrangefinder.wear.debug.SwingRecorder
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -28,9 +31,30 @@ class SensorSwingSource @Inject constructor(
             close()
             return@callbackFlow
         }
-        val detector = SwingDetector()
+        val recentAccel = ArrayDeque<DoubleArray>()
+        val detector = SwingDetector(onBurst = { peak, durationMs, reversals, accepted ->
+            if (BuildConfig.DEBUG) {
+                val now = System.currentTimeMillis()
+                val accel = recentAccel.filter { it[0] >= now - durationMs - 200 }.maxOfOrNull { it[1] } ?: 0.0
+                SwingRecorder.onBurst(now, peak, durationMs, reversals, accel, accepted)
+                DebugLog.log("Swing") {
+                    "burst peak=${peak.toInt()} deg/s, $durationMs ms, reversals $reversals, " +
+                        "accel ${"%.1f".format(accel)} m/s2 -> ${if (accepted) "SWING" else "ignored"}"
+                }
+            }
+        })
         val listener = object : SensorEventListener {
             override fun onSensorChanged(event: SensorEvent) {
+                if (event.sensor.type == Sensor.TYPE_LINEAR_ACCELERATION) {
+                    val a = sqrt(event.values[0] * event.values[0] + event.values[1] * event.values[1] + event.values[2] * event.values[2])
+                    if (BuildConfig.DEBUG) {
+                        val ageMs = (SystemClock.elapsedRealtimeNanos() - event.timestamp) / 1_000_000
+                        SwingRecorder.onAcceleration(a.toDouble())
+                        recentAccel.addLast(doubleArrayOf((System.currentTimeMillis() - ageMs).toDouble(), a.toDouble()))
+                        while (recentAccel.size > 400) recentAccel.removeFirst()
+                    }
+                    return
+                }
                 val magnitudeRadPerSec = sqrt(
                     event.values[0] * event.values[0] +
                         event.values[1] * event.values[1] +
@@ -41,13 +65,18 @@ class SensorSwingSource @Inject constructor(
                 val sample = MotionSample(
                     timestampMs = System.currentTimeMillis() - ageMs,
                     rotationDegPerSec = Math.toDegrees(magnitudeRadPerSec.toDouble()),
+                    axesDegPerSec = DoubleArray(3) { Math.toDegrees(event.values[it].toDouble()) },
                 )
+                if (BuildConfig.DEBUG) SwingRecorder.onGyro(sample.timestampMs, sample.axesDegPerSec[0], sample.axesDegPerSec[1], sample.axesDegPerSec[2])
                 detector.onSample(sample)?.let { trySend(it) }
             }
 
             override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
         }
         sensorManager.registerListener(listener, gyroscope, SAMPLING_PERIOD_US)
+        if (BuildConfig.DEBUG && SwingRecorder.enabled) {
+            sensorManager.getDefaultSensor(Sensor.TYPE_LINEAR_ACCELERATION)?.let { sensorManager.registerListener(listener, it, SAMPLING_PERIOD_US) }
+        }
         awaitClose { sensorManager.unregisterListener(listener) }
     }
 

@@ -35,20 +35,16 @@ data class SettingsViewState(
     val simulateLocation: Boolean = false,
     /** Keep the last course's map tiles after its round. */
     val keepCourseTiles: Boolean = true,
-    /** The simulated location and the server's token are for debug builds only. */
+    /** Have the watch record its motion around each swing, for tuning swing detection. */
+    val recordSwingData: Boolean = false,
+    /** The debug switches are for debug builds only. */
     val showDebug: Boolean = false,
-    val token: String = "",
-    val loaded: Boolean = false,
-    /** Progress of the last connection test. */
-    val connection: Async<Unit> = Uninitialized,
 )
 
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
-    private val repository: ServerSettingsRepository,
     private val appSettings: AppSettingsRepository,
     private val watchSync: WatchSync,
-    private val http: HttpClient,
 ) : ViewModel() {
 
     private val uiStateFlow = MutableStateFlow(SettingsViewState(showDebug = BuildConfig.DEBUG))
@@ -56,12 +52,8 @@ class SettingsViewModel @Inject constructor(
 
     init {
         appSettings.settings
-            .onEach { settings -> uiStateFlow.update { it.copy(watchEnabled = settings.watchEnabled, rateHits = settings.rateHits, simulateLocation = settings.simulateLocation, keepCourseTiles = settings.keepCourseTiles) } }
+            .onEach { settings -> uiStateFlow.update { it.copy(watchEnabled = settings.watchEnabled, rateHits = settings.rateHits, simulateLocation = settings.simulateLocation, keepCourseTiles = settings.keepCourseTiles, recordSwingData = settings.recordSwingData) } }
             .launchIn(viewModelScope)
-        viewModelScope.launch {
-            val saved = repository.settings.first()
-            uiStateFlow.update { it.copy(token = saved.token, loaded = true) }
-        }
     }
 
     fun onWatchEnabledChanged(enabled: Boolean) = changeAppSettings { it.copy(watchEnabled = enabled) }
@@ -72,30 +64,14 @@ class SettingsViewModel @Inject constructor(
 
     fun onKeepCourseTilesChanged(enabled: Boolean) = changeAppSettings { it.copy(keepCourseTiles = enabled) }
 
+    fun onRecordSwingDataChanged(enabled: Boolean) = changeAppSettings { it.copy(recordSwingData = enabled) }
+
     /** Saves the change, then tells the watch. The settings go even while the watch is off, so it has them when it's turned on. */
     private fun changeAppSettings(change: (AppSettings) -> AppSettings) {
         viewModelScope.launch {
             val updated = change(appSettings.settings.first())
             appSettings.save(updated)
             runCatching { watchSync.sendSettings(updated.forWatch) }
-        }
-    }
-
-    fun onTokenChanged(value: String) = uiStateFlow.update { it.copy(token = value, connection = Uninitialized) }
-
-    fun save() {
-        val state = uiStateFlow.value
-        viewModelScope.launch { repository.save(ServerSettings(state.token)) }
-    }
-
-    /** Saves the settings, then asks the server for a short list to check that it answers and accepts the token. */
-    fun testConnection() {
-        save()
-        val state = uiStateFlow.value
-        uiStateFlow.update { it.copy(connection = Loading()) }
-        viewModelScope.launch {
-            val result = runCatching { GolfApiClient(http, BuildConfig.SERVER_URL, state.token).checkConnection() }
-            uiStateFlow.update { it.copy(connection = result.fold({ Success(Unit) }, { e -> Fail(e) })) }
         }
     }
 }

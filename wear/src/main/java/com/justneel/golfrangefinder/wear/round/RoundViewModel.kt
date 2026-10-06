@@ -27,6 +27,7 @@ import com.justneel.golfrangefinder.shared.scene.SceneFrame
 import com.justneel.golfrangefinder.wear.BuildConfig
 import com.justneel.golfrangefinder.wear.Routes
 import com.justneel.golfrangefinder.wear.data.bag.ClubBagRepository
+import com.justneel.golfrangefinder.wear.debug.SwingRecorder
 import com.justneel.golfrangefinder.wear.data.heading.HeadingSource
 import com.justneel.golfrangefinder.wear.data.imagery.ImageryRepository
 import com.justneel.golfrangefinder.wear.data.settings.WatchSettingsRepository
@@ -93,7 +94,10 @@ class RoundViewModel @Inject constructor(
             stats = ClubStats.compute(roundRepository.all().flatMap { it.allShots })
             beginOrResume()
             session.state.onEach { publish() }.launchIn(this)
-            settingsRepository.settings.onEach { rateHits = it.rateHits }.launchIn(this)
+            settingsRepository.settings.onEach {
+                rateHits = it.rateHits
+                SwingRecorder.enabled = it.recordSwingData
+            }.launchIn(this)
             // The images arrive after the round starts. When the one on screen, or the next, arrives, draw it.
             imageryRepository.saved.onEach { (courseId, holeRef) ->
                 // The image of the whole course arrives after the round starts. Load it again when it does.
@@ -146,6 +150,8 @@ class RoundViewModel @Inject constructor(
     /** Adds the shot the player picked a club for: the one added by hand, or else the oldest swing waiting. */
     private fun confirm(clubId: String, rating: ShotRating) {
         val manual = manualSwing
+        // The player's answer tells the swing detector what really happened: record the motion with that label.
+        SwingRecorder.label(if (manual != null) "missed" else "confirmed", if (manual == null) pendingSwingAt() else null)
         manualSwing = null
         if (manual != null) session.addShot(clubId, rating, manual.position, manual.timestampMs) else session.confirmShot(clubId, rating)
         resetConfirmation()
@@ -158,9 +164,13 @@ class RoundViewModel @Inject constructor(
     }
 
     fun onNotAShot() {
+        if (manualSwing == null) SwingRecorder.label("false_positive", pendingSwingAt())
         if (manualSwing != null) manualSwing = null else session.discardPending()
         resetConfirmation()
     }
+
+    /** When the detector reported the swing the player is being asked about. */
+    private fun pendingSwingAt(): Long? = session.state.value.tracking.pendingSwings.firstOrNull()?.timestampMs
 
     /** For a swing the watch missed. The round only changes once the player picks a club. */
     fun onAddShot() {
@@ -240,7 +250,10 @@ class RoundViewModel @Inject constructor(
         val hole = state.currentHole
         val tracking = sessionState.tracking
         val position = tracking.position
-        val scene = position?.let {
+        val confirm = buildConfirmState(state, tracking)
+        // While a swing is being confirmed the map isn't on screen, so a new GPS fix doesn't rebuild it.
+        val confirming = confirm != null && uiStateFlow.value.confirm != null && uiStateFlow.value.holeRef == hole.ref
+        val scene = if (confirming) uiStateFlow.value.scene else position?.let {
             HoleLayout.build(
                 hole, it,
                 accuracyMeters = sessionState.accuracyMeters?.toDouble(),
@@ -262,10 +275,10 @@ class RoundViewModel @Inject constructor(
             holePar = hole.effectivePar,
             shots = state.shots.size,
             scene = scene,
-            measure = scene?.let { s -> measureOf(s, hole, tracking.position) },
+            measure = if (confirming) uiStateFlow.value.measure else scene?.let { s -> measureOf(s, hole, tracking.position) },
             shotMarkers = scene?.let { s -> state.shots.map { shot -> ShotMarker(s.placement.toScreen(shot.from), bag.find(shot.clubId)?.shortName ?: shot.clubId) } }.orEmpty(),
             lastShotYards = lastShotYards(state, tracking),
-            confirm = buildConfirmState(state, tracking),
+            confirm = confirm,
             puttSuggestion = state.puttSuggestion,
             nextTee = buildNextTee(state, tracking, sessionState.accuracyMeters),
             scorecard = scorecardOf(state),
@@ -389,13 +402,25 @@ class RoundViewModel @Inject constructor(
         )
     }
 
+    /** The same list for every confirmation, so it isn't built again with each GPS fix. */
+    private var clubOptionsFor: ClubBag? = null
+    private var clubOptionsCache: List<ClubOption> = emptyList()
+    private val clubOptions: List<ClubOption>
+        get() {
+            if (clubOptionsFor !== bag) {
+                clubOptionsFor = bag
+                clubOptionsCache = bag.clubs.map { ClubOption(it.id, it.name, it.shortName) }
+            }
+            return clubOptionsCache
+        }
+
     private fun buildConfirmState(state: RoundState, tracking: HoleTracking): ConfirmState? {
         val swing = manualSwing ?: tracking.pendingSwings.firstOrNull() ?: return null
         val hole = state.currentHole
         val distance = Geo.distanceYards(swing.position, hole.green?.let(Geo::centroid) ?: hole.line.last())
         return ConfirmState(
             step = confirmStep,
-            clubs = bag.clubs.map { ClubOption(it.id, it.name, it.shortName) },
+            clubs = clubOptions,
             suggestedClubId = ClubSuggester.suggest(bag, stats, distance.roundToInt())?.id,
             selectedClub = bag.find(selectedClubId ?: "")?.let { ClubOption(it.id, it.name, it.shortName) },
             pendingCount = tracking.pendingSwings.size + if (manualSwing != null) 1 else 0,

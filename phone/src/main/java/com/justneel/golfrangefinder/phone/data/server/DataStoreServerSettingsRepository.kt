@@ -19,7 +19,7 @@ class DataStoreServerSettingsRepository @Inject constructor(
 ) : ServerSettingsRepository {
     private val tokenKey = stringPreferencesKey("token")
 
-    // The token starts as the one built in from local.properties. Debug builds can replace it in Settings.
+    // The token is the one built in from local.properties. Settings has no field for it, so a value saved earlier still wins.
     override val settings: Flow<ServerSettings> = context.serverDataStore.data.map { prefs ->
         ServerSettings(token = prefs[tokenKey] ?: BuildConfig.SERVER_TOKEN)
     }

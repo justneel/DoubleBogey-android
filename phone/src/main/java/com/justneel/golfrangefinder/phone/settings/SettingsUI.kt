@@ -92,34 +92,8 @@ class SettingsUI(private val viewModel: SettingsViewModel, private val onOpenDeb
             SwitchRow(stringResource(R.string.setting_simulate_title), stringResource(R.string.setting_simulate_hint), state.simulateLocation, viewModel::onSimulateLocationChanged)
             HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
             SwitchRow(stringResource(R.string.setting_keep_tiles_title), stringResource(R.string.setting_keep_tiles_hint), state.keepCourseTiles, viewModel::onKeepCourseTilesChanged)
-        }
-        WhiteCard {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(stringResource(R.string.server_explainer), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
-                OutlinedTextField(
-                    value = state.token,
-                    onValueChange = viewModel::onTokenChanged,
-                    label = { Text(stringResource(R.string.api_token)) },
-                    singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Button(onClick = viewModel::save) { Text(stringResource(R.string.save)) }
-                    OutlinedButton(onClick = viewModel::testConnection, enabled = state.connection !is Loading) {
-                        Text(stringResource(R.string.test_connection))
-                    }
-                }
-                when (val connection = state.connection) {
-                    is Loading -> CircularProgressIndicator()
-                    is Success -> Text(stringResource(R.string.connection_ok), color = MaterialTheme.colorScheme.primary)
-                    is Fail -> Text(
-                        stringResource(if (connection.error is ApiException && (connection.error as ApiException).status == 401) R.string.server_wrong_token else R.string.server_unreachable),
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                    else -> Unit
-                }
-            }
+            HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+            SwitchRow(stringResource(R.string.setting_record_swings_title), stringResource(R.string.setting_record_swings_hint), state.recordSwingData, viewModel::onRecordSwingDataChanged)
         }
     }
 }

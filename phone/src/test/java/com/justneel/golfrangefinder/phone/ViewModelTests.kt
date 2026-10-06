@@ -332,11 +332,7 @@ class ViewModelTests {
     }
 
     private fun settingsViewModel(settings: FakeAppSettings, sync: WatchSync): com.justneel.golfrangefinder.phone.settings.SettingsViewModel {
-        val server = object : com.justneel.golfrangefinder.phone.data.server.ServerSettingsRepository {
-            override val settings = MutableStateFlow(com.justneel.golfrangefinder.phone.data.server.ServerSettings())
-            override suspend fun save(settings: com.justneel.golfrangefinder.phone.data.server.ServerSettings) = Unit
-        }
-        return com.justneel.golfrangefinder.phone.settings.SettingsViewModel(server, settings, sync, mockk())
+        return com.justneel.golfrangefinder.phone.settings.SettingsViewModel(settings, sync)
     }
 
     @Test

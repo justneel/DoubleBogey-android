@@ -20,6 +20,7 @@ class DataStoreAppSettingsRepository @Inject constructor(
     private val rateHitsKey = booleanPreferencesKey("rate_hits")
     private val simulateLocationKey = booleanPreferencesKey("simulate_location")
     private val keepCourseTilesKey = booleanPreferencesKey("keep_course_tiles")
+    private val recordSwingDataKey = booleanPreferencesKey("record_swing_data")
 
     override val settings: Flow<AppSettings> = context.appSettingsDataStore.data.map { prefs ->
         AppSettings(
@@ -27,6 +28,7 @@ class DataStoreAppSettingsRepository @Inject constructor(
             rateHits = prefs[rateHitsKey] ?: true,
             simulateLocation = prefs[simulateLocationKey] ?: false,
             keepCourseTiles = prefs[keepCourseTilesKey] ?: true,
+            recordSwingData = prefs[recordSwingDataKey] ?: false,
         )
     }
 
@@ -36,6 +38,7 @@ class DataStoreAppSettingsRepository @Inject constructor(
             it[rateHitsKey] = settings.rateHits
             it[simulateLocationKey] = settings.simulateLocation
             it[keepCourseTilesKey] = settings.keepCourseTiles
+            it[recordSwingDataKey] = settings.recordSwingData
         }
     }
 }

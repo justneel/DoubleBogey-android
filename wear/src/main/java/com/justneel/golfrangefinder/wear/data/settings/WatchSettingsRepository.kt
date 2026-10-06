@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.preferencesDataStore
 import com.justneel.golfrangefinder.shared.settings.WatchSettings
+import com.justneel.golfrangefinder.wear.debug.SwingRecorder
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -24,12 +25,17 @@ class DataStoreWatchSettingsRepository @Inject constructor(
     @ApplicationContext private val context: Context,
 ) : WatchSettingsRepository {
     private val rateHitsKey = booleanPreferencesKey("rate_hits")
+    private val recordSwingDataKey = booleanPreferencesKey("record_swing_data")
 
     override val settings: Flow<WatchSettings> = context.settingsDataStore.data.map { prefs ->
-        WatchSettings(rateHits = prefs[rateHitsKey] ?: true)
+        WatchSettings(rateHits = prefs[rateHitsKey] ?: true, recordSwingData = prefs[recordSwingDataKey] ?: false)
     }
 
     override suspend fun save(settings: WatchSettings) {
-        context.settingsDataStore.edit { it[rateHitsKey] = settings.rateHits }
+        SwingRecorder.enabled = settings.recordSwingData
+        context.settingsDataStore.edit {
+            it[rateHitsKey] = settings.rateHits
+            it[recordSwingDataKey] = settings.recordSwingData
+        }
     }
 }

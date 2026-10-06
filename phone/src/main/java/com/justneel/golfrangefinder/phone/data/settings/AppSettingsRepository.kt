@@ -1,5 +1,6 @@
 package com.justneel.golfrangefinder.phone.data.settings
 
+import com.justneel.golfrangefinder.phone.BuildConfig
 import com.justneel.golfrangefinder.shared.settings.WatchSettings
 import kotlinx.coroutines.flow.Flow
 
@@ -13,9 +14,11 @@ data class AppSettings(
     val simulateLocation: Boolean = false,
     /** Debug builds only: keep the last course's map tiles after its round, so testing doesn't download them again. */
     val keepCourseTiles: Boolean = true,
+    /** Debug builds only: have the watch record its motion around each swing and send it here, for tuning swing detection. */
+    val recordSwingData: Boolean = false,
 ) {
     /** What the watch follows. */
-    val forWatch: WatchSettings get() = WatchSettings(rateHits = rateHits)
+    val forWatch: WatchSettings get() = WatchSettings(rateHits = rateHits, recordSwingData = BuildConfig.DEBUG && recordSwingData)
 }
 
 interface AppSettingsRepository {
