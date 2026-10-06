@@ -17,20 +17,15 @@ private val Context.serverDataStore: DataStore<Preferences> by preferencesDataSt
 class DataStoreServerSettingsRepository @Inject constructor(
     @ApplicationContext private val context: Context,
 ) : ServerSettingsRepository {
-    private val urlKey = stringPreferencesKey("base_url")
     private val tokenKey = stringPreferencesKey("token")
 
-    // Debug builds start with the address of the development server, as seen from the Android emulator.
+    // The token starts as the one built in from local.properties. Debug builds can replace it in Settings.
     override val settings: Flow<ServerSettings> = context.serverDataStore.data.map { prefs ->
-        ServerSettings(
-            baseUrl = prefs[urlKey] ?: BuildConfig.DEFAULT_SERVER_URL,
-            token = prefs[tokenKey] ?: BuildConfig.DEFAULT_SERVER_TOKEN,
-        )
+        ServerSettings(token = prefs[tokenKey] ?: BuildConfig.SERVER_TOKEN)
     }
 
     override suspend fun save(settings: ServerSettings) {
         context.serverDataStore.edit {
-            it[urlKey] = settings.baseUrl.trim()
             it[tokenKey] = settings.token.trim()
         }
     }

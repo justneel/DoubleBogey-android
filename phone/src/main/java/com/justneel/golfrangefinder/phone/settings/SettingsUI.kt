@@ -38,7 +38,7 @@ import com.justneel.golfrangefinder.phone.ui.SectionTitle
 import com.justneel.golfrangefinder.phone.ui.WhiteCard
 import com.justneel.golfrangefinder.shared.api.ApiException
 
-/** The app's settings: the watch, how shots are recorded, and, in debug builds, where the server is. */
+/** The app's settings: the watch, how shots are recorded, and, in debug builds, the server's token. */
 class SettingsUI(private val viewModel: SettingsViewModel, private val onOpenDebugLog: () -> Unit = {}) {
     @Composable
     fun Content() {
@@ -96,15 +96,6 @@ class SettingsUI(private val viewModel: SettingsViewModel, private val onOpenDeb
         WhiteCard {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(stringResource(R.string.server_explainer), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
-                OutlinedTextField(
-                    value = state.baseUrl,
-                    onValueChange = viewModel::onBaseUrlChanged,
-                    label = { Text(stringResource(R.string.server_address)) },
-                    placeholder = { Text(stringResource(R.string.server_address_hint)) },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                    modifier = Modifier.fillMaxWidth(),
-                )
                 OutlinedTextField(
                     value = state.token,
                     onValueChange = viewModel::onTokenChanged,

@@ -35,9 +35,8 @@ data class SettingsViewState(
     val simulateLocation: Boolean = false,
     /** Keep the last course's map tiles after its round. */
     val keepCourseTiles: Boolean = true,
-    /** The simulated location and the server's address and token are for debug builds only. */
+    /** The simulated location and the server's token are for debug builds only. */
     val showDebug: Boolean = false,
-    val baseUrl: String = "",
     val token: String = "",
     val loaded: Boolean = false,
     /** Progress of the last connection test. */
@@ -61,7 +60,7 @@ class SettingsViewModel @Inject constructor(
             .launchIn(viewModelScope)
         viewModelScope.launch {
             val saved = repository.settings.first()
-            uiStateFlow.update { it.copy(baseUrl = saved.baseUrl, token = saved.token, loaded = true) }
+            uiStateFlow.update { it.copy(token = saved.token, loaded = true) }
         }
     }
 
@@ -82,22 +81,20 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    fun onBaseUrlChanged(value: String) = uiStateFlow.update { it.copy(baseUrl = value, connection = Uninitialized) }
-
     fun onTokenChanged(value: String) = uiStateFlow.update { it.copy(token = value, connection = Uninitialized) }
 
     fun save() {
         val state = uiStateFlow.value
-        viewModelScope.launch { repository.save(ServerSettings(state.baseUrl, state.token)) }
+        viewModelScope.launch { repository.save(ServerSettings(state.token)) }
     }
 
-    /** Saves the settings, then asks the server for a short list to check the address and token. */
+    /** Saves the settings, then asks the server for a short list to check that it answers and accepts the token. */
     fun testConnection() {
         save()
         val state = uiStateFlow.value
         uiStateFlow.update { it.copy(connection = Loading()) }
         viewModelScope.launch {
-            val result = runCatching { GolfApiClient(http, state.baseUrl, state.token).checkConnection() }
+            val result = runCatching { GolfApiClient(http, BuildConfig.SERVER_URL, state.token).checkConnection() }
             uiStateFlow.update { it.copy(connection = result.fold({ Success(Unit) }, { e -> Fail(e) })) }
         }
     }

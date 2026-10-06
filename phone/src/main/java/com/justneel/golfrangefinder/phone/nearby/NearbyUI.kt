@@ -51,7 +51,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.justneel.golfrangefinder.phone.Fail
 import com.justneel.golfrangefinder.phone.R
 import com.justneel.golfrangefinder.phone.Success
-import com.justneel.golfrangefinder.phone.data.server.ServerNotConfiguredException
 import com.justneel.golfrangefinder.phone.ui.SectionTitle
 import com.justneel.golfrangefinder.phone.ui.WhiteCard
 import com.justneel.golfrangefinder.shared.api.ApiException
@@ -237,7 +236,6 @@ class NearbyUI(
 
     private fun errorMessage(error: Throwable): Int = when {
         error is LocationUnavailableException -> R.string.location_unavailable
-        error is ServerNotConfiguredException -> R.string.server_not_configured
         error is ApiException && error.status == 401 -> R.string.server_wrong_token
         else -> R.string.server_unreachable
     }

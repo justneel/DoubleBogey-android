@@ -2,10 +2,8 @@ package com.justneel.golfrangefinder.phone.data.server
 
 import kotlinx.coroutines.flow.Flow
 
-/** Where the backend server is, and the token that lets the app use it. */
-data class ServerSettings(val baseUrl: String = "", val token: String = "") {
-    val isConfigured: Boolean get() = baseUrl.isNotBlank()
-}
+/** The token that lets the app use the server. The server's address is built in (`BuildConfig.SERVER_URL`). */
+data class ServerSettings(val token: String = "")
 
 interface ServerSettingsRepository {
     val settings: Flow<ServerSettings>

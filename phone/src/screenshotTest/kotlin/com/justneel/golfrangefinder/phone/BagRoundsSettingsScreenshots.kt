@@ -95,7 +95,7 @@ fun RoundDetailScreen() {
 fun SettingsWithServer() {
     PhonePreview {
         SettingsUI(unused()).Content(
-            SettingsViewState(showDebug = true, simulateLocation = true, baseUrl = "http://192.168.1.20:8099", token = "devtoken", loaded = true, connection = Success(Unit)),
+            SettingsViewState(showDebug = true, simulateLocation = true, token = "devtoken", loaded = true, connection = Success(Unit)),
         )
     }
 }
@@ -106,7 +106,7 @@ fun SettingsWithServer() {
 fun SettingsWithServerFailed() {
     PhonePreview {
         SettingsUI(unused()).Content(
-            SettingsViewState(showDebug = true, simulateLocation = true, baseUrl = "http://192.168.1.20:8099", token = "wrong", loaded = true, connection = Fail(RuntimeException("401"))),
+            SettingsViewState(showDebug = true, simulateLocation = true, token = "wrong", loaded = true, connection = Fail(RuntimeException("401"))),
         )
     }
 }

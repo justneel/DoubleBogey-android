@@ -9,13 +9,13 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
-// Where debug builds look for the development server. Set `devServerUrl` and `devServerToken` in local.properties
-// (which git ignores) to point a phone at the computer running the server. Without them, the address is the one
-// the Android emulator uses for its host computer.
+// The server the app talks to. The address is built in, so there's one primary URL to change here when it moves.
+// `serverUrl` in local.properties (which git ignores) overrides it, for pointing a build at another server.
+// The API token isn't in the repository: set `serverToken` in local.properties. Debug builds can also change it in Settings.
 val localProperties = Properties()
 rootProject.file("local.properties").takeIf { it.exists() }?.reader()?.use { localProperties.load(it) }
-val devServerUrl = localProperties.getProperty("devServerUrl") ?: "http://10.0.2.2:8099"
-val devServerToken = localProperties.getProperty("devServerToken") ?: "devtoken"
+val serverUrl = localProperties.getProperty("serverUrl") ?: "https://golf.maplehacker.com"
+val serverToken = localProperties.getProperty("serverToken") ?: ""
 
 android {
     namespace = "com.justneel.golfrangefinder.phone"
@@ -31,13 +31,13 @@ android {
 
     buildTypes {
         debug {
-            buildConfigField("String", "DEFAULT_SERVER_URL", "\"$devServerUrl\"")
-            buildConfigField("String", "DEFAULT_SERVER_TOKEN", "\"$devServerToken\"")
+            buildConfigField("String", "SERVER_URL", "\"$serverUrl\"")
+            buildConfigField("String", "SERVER_TOKEN", "\"$serverToken\"")
         }
         release {
             isMinifyEnabled = false
-            buildConfigField("String", "DEFAULT_SERVER_URL", "\"\"")
-            buildConfigField("String", "DEFAULT_SERVER_TOKEN", "\"\"")
+            buildConfigField("String", "SERVER_URL", "\"$serverUrl\"")
+            buildConfigField("String", "SERVER_TOKEN", "\"$serverToken\"")
         }
     }
     compileOptions {
