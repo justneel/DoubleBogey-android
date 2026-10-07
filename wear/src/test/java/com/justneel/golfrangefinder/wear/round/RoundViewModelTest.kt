@@ -31,6 +31,7 @@ import com.justneel.golfrangefinder.wear.sync.PhoneSync
 import com.justneel.golfrangefinder.shared.round.RoundSnapshot
 import kotlinx.coroutines.CoroutineScope
 import com.justneel.golfrangefinder.wear.data.sim.SimulationController
+import com.justneel.golfrangefinder.wear.data.sim.SimulationMode
 import com.justneel.golfrangefinder.wear.data.swing.SwingSource
 import com.justneel.golfrangefinder.wear.haptics.Haptics
 import io.mockk.mockk
@@ -130,7 +131,13 @@ class RoundViewModelTest {
 
     private fun imagery() = HoleImagery(mockk(relaxed = true), ImageBounds(0.0, 0.0, 1.0, 1.0, 1, 1))
 
-    private val watchSettings = MutableStateFlow(WatchSettings())
+    // The virtual player is on in these tests, as in a debug build that hasn't heard from the phone.
+    private val watchSettings = MutableStateFlow(WatchSettings(simulateLocation = true))
+
+    private val settingsRepository = object : WatchSettingsRepository {
+        override val settings = watchSettings
+        override suspend fun save(settings: WatchSettings) { watchSettings.value = settings }
+    }
 
     private fun createViewModel(
         scope: CoroutineScope,
@@ -147,10 +154,8 @@ class RoundViewModelTest {
         headingSource = object : HeadingSource { override fun headingDegrees() = flowOf(0f) },
         simulation = SimulationController(),
         imageryRepository = imageryRepository,
-        settingsRepository = object : WatchSettingsRepository {
-            override val settings = watchSettings
-            override suspend fun save(settings: WatchSettings) { watchSettings.value = settings }
-        },
+        settingsRepository = settingsRepository,
+        simulationMode = SimulationMode(settingsRepository),
     )
 
     private fun fix(position: LatLng) = PlayerLocation(position, accuracyMeters = 4f, timestampMs = System.currentTimeMillis())

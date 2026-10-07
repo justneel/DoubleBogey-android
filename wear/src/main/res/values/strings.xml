@@ -7,6 +7,8 @@
     <string name="hole_and_par">Hole %1$d  ·  Par %2$d</string>
     <string name="shot_number">Shot %1$d</string>
     <string name="last_shot_yards">last %1$d yd</string>
+    <string name="yards_value">%1$d yd</string>
+    <string name="to_pin">to pin</string>
     <string name="par_number">Par %1$d</string>
     <string name="shot_and_last_shot">Shot %1$d · last %2$d yd</string>
     <string name="front_back">F %1$d  ·  B %2$d</string>
@@ -25,6 +27,8 @@
     <string name="actions_title">Actions</string>
     <string name="action_add_shot">Add shot</string>
     <string name="action_save_score">Save score</string>
+    <string name="finish_tracking_title">Finish tracking?</string>
+    <string name="finish_tracking_message">Your last shot ends here. Putts start from this spot.</string>
     <string name="action_finish_tracking">Finish tracking</string>
     <string name="action_debug_log">Debug log</string>
     <plurals name="scorecard_through">

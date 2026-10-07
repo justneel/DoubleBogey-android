@@ -5,6 +5,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -38,7 +41,8 @@ fun NextTeeUI(nextTee: NextTeeState, imagery: HoleImagery?, backdrop: HoleImager
         // The dot travels from the player to the tee, waits, and goes again.
         WalkMap(nextTee.scene, imagery, backdrop = backdrop, routeProgress = rememberRouteProgress(active = true), plainStyle = PlainMapStyle.Dark)
         // The round is already on this hole, so the title names it, and the way to its tee fills the screen.
-        CurvedHoleHeader(nextTee.holeRef, nextTee.par)
+        TimeText()
+        HoleInfoList(nextTee.holeRef, nextTee.par, modifier = Modifier.align(Alignment.CenterStart).padding(start = 8.dp))
         val turn = nextTee.scene.turnDegrees
         if (turn != null) {
             val advice = when {

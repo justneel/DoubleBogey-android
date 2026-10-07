@@ -62,6 +62,8 @@ fun HoleUI(
     onTargetChanged: (LatLng?) -> Unit = {},
     /** Opens the screen that saves the hole. */
     onSaveHole: () -> Unit = {},
+    /** Says the last shot ended where the player stands. */
+    onFinishTracking: () -> Unit = {},
 ) {
     // The measurement fades out after a few seconds, like the phone's.
     val measureFade = remember { Animatable(1f) }
@@ -85,6 +87,7 @@ fun HoleUI(
                 scene, state.imagery,
                 backdrop = state.backdrop,
                 shots = state.shotMarkers,
+                ball = state.ball,
                 // Tap a spot to see how far it is and how far from there to the green. Tap the spot again to take it away.
                 // Turned off with WatchFeatures.TAP_TO_MEASURE.
                 onTap = if (WatchFeatures.TAP_TO_MEASURE) { point ->
@@ -113,20 +116,31 @@ fun HoleUI(
                 color = GolfColors.Muted,
             )
         }
-        // On the green, the way to save the hole is on the map. It isn't opened for the player.
-        if (state.onGreen) {
-            CompactButton(onClick = onSaveHole, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 26.dp + PAGE_DOTS_CLEARANCE)) {
+        // Coming up to the green with a shot still being tracked, the button finishes that shot. Once it's finished, and on the
+        // green, the button saves the hole. The saving screen isn't opened for the player.
+        if (state.canMarkBall) {
+            CompactButton(onClick = onFinishTracking, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = SAVE_HOLE_BOTTOM)) {
+                Text(stringResource(R.string.action_finish_tracking))
+            }
+        } else if (state.onGreen) {
+            CompactButton(onClick = onSaveHole, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = SAVE_HOLE_BOTTOM)) {
                 Text(stringResource(R.string.save_hole))
             }
         }
-        // The hole, the time, and the par along the top edge.
-        CurvedHoleHeader(state.holeRef, state.holePar)
-        // After the first shot, a pill on the left says which shot it is and how far the last one went.
-        if (state.shots > 0) {
-            ShotPill(state.strokeNumber, state.lastShotYards, Modifier.align(Alignment.CenterStart).padding(start = 8.dp))
-        }
+        // The time curves along the top edge. The hole, the par, and the shot are a short list on the left.
+        TimeText()
+        HoleInfoList(
+            state.holeRef, state.holePar,
+            yardsToPin = state.yardsToPin,
+            strokeNumber = state.strokeNumber.takeIf { state.shots > 0 },
+            lastShotYards = state.lastShotYards.takeIf { state.shots > 0 },
+            modifier = Modifier.align(Alignment.CenterStart).padding(start = 8.dp),
+        )
     }
 }
 
 /** How far things along the bottom edge sit above it, to clear the dots that show the page. */
 internal val PAGE_DOTS_CLEARANCE = 16.dp
+
+/** How far the Finish tracking and Save hole button sits above the bottom edge: just over the dots that show the page. */
+private val SAVE_HOLE_BOTTOM = 18.dp

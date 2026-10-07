@@ -22,6 +22,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.wear.compose.material3.AlertDialog
+import androidx.wear.compose.material3.AlertDialogDefaults
 import androidx.wear.compose.material3.Text
 import com.justneel.golfrangefinder.wear.R
 
@@ -63,6 +65,8 @@ class RoundUI(
         // The screen on top of the pages. A hole whose score is being fixed is [editing].
         var overlay by remember { mutableStateOf(Overlay.None) }
         var editing by remember { mutableStateOf<Int?>(null) }
+        // Finishing the tracking asks first, so a stray tap doesn't end the shot in the wrong place.
+        var confirmingFinish by remember { mutableStateOf(false) }
         val confirm = state.confirm
         // The pages' state is kept here, so it survives a shot confirmation or the saving of a hole taking over the screen.
         val pagerState = rememberPagerState(initialPage = PAGE_MAP) { PAGE_COUNT }
@@ -75,6 +79,21 @@ class RoundUI(
             if (overlay == Overlay.Save) overlay = Overlay.None
             pagerState.scrollToPage(PAGE_MAP)
         }
+
+        AlertDialog(
+            visible = confirmingFinish && state.canMarkBall,
+            onDismissRequest = { confirmingFinish = false },
+            title = { Text(stringResource(R.string.finish_tracking_title)) },
+            text = { Text(stringResource(R.string.finish_tracking_message)) },
+            confirmButton = {
+                AlertDialogDefaults.ConfirmButton(onClick = {
+                    confirmingFinish = false
+                    viewModel.onBallHere()
+                    showMap()
+                })
+            },
+            dismissButton = { AlertDialogDefaults.DismissButton(onClick = { confirmingFinish = false }) },
+        )
 
         when {
             // A round the phone ended closes out whatever is on screen. Nothing is asked of the player.
@@ -134,16 +153,11 @@ class RoundUI(
                                         viewModel.onMarkOnGreen()
                                         overlay = Overlay.Save
                                     },
-                                    onFinishTracking = viewModel::onBallHere.takeIf { state.canMarkBall }?.let { ball ->
-                                        {
-                                            ball()
-                                            showMap()
-                                        }
-                                    },
+                                    onFinishTracking = { confirmingFinish = true }.takeIf { state.canMarkBall },
                                     onOpenDebugLog = { overlay = Overlay.DebugLog }.takeIf { BuildConfig.DEBUG },
                                 ),
                             )
-                            else -> MapPage(state, onSaveHole = { overlay = Overlay.Save })
+                            else -> MapPage(state, onSaveHole = { overlay = Overlay.Save }, onFinishTracking = { confirmingFinish = true })
                         }
                     }
                 }
@@ -153,7 +167,7 @@ class RoundUI(
 
     /** The way to the tee of the hole being played, until the player gets there, and then the hole's map. */
     @Composable
-    private fun MapPage(state: RoundViewState, onSaveHole: () -> Unit) {
+    private fun MapPage(state: RoundViewState, onSaveHole: () -> Unit, onFinishTracking: () -> Unit) {
         // When the player reaches the tee, the walk gives way to the hole's map by fading, not by a cut.
         var lastTee by remember { mutableStateOf(state.nextTee) }
         state.nextTee?.let { lastTee = it }
@@ -164,7 +178,7 @@ class RoundUI(
             } else {
                 HoleUI(
                     state, state.scene,
-                    onTargetChanged = viewModel::onTargetChanged, onSaveHole = onSaveHole,
+                    onTargetChanged = viewModel::onTargetChanged, onSaveHole = onSaveHole, onFinishTracking = onFinishTracking,
                 )
             }
         }

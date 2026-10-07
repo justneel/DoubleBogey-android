@@ -226,6 +226,7 @@ class RoundUI(
                     // Dragging the target moves it, and the distances follow the finger. A spot the view model won't measure to leaves the target where it was.
                     onTargetDrag = { point -> viewModel.onTargetChanged(placement.toLatLng(point)) },
                     measure = measure, measureAlpha = measureFade.value, shots = shotMarkers,
+                    ball = state.ballAt?.let { placement.toScreen(it) },
                     // On another hole the map starts at the tee, so the trail stops at the last shot.
                     trailToPlayer = state.isCurrentHole,
                     backdrop = state.backdrop,

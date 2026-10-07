@@ -374,10 +374,11 @@ class RoundViewModel @Inject constructor(
             return
         }
         val playing = round.currentHole
-        // A new round starts with the virtual player on the tee. Moving publishes again, so the round is marked as placed first.
+        // A new round starts with the virtual player on the tee, or, when the hole in play already has shots, where the last one
+        // was hit, so a round picked up part way through carries on from there. Moving publishes again, so the round is marked as placed first.
         if (simulating && simulator.placedForRound != round.roundId) {
             simulator.placedForRound = round.roundId
-            moveSimulatedPlayer(round.currentHole.tee)
+            moveSimulatedPlayer(round.shots.lastOrNull()?.from ?: round.currentHole.tee)
         }
         // A new hole starts with a clean slate: the map follows the player, and nothing is half-confirmed.
         if (lastPlayedHoleRef != playing.ref) {
@@ -442,6 +443,7 @@ class RoundViewModel @Inject constructor(
             confirm = buildConfirmState(round),
             nextHoleRef = round.holes.getOrNull(viewedIndex + 1)?.ref,
             shots = shotsOnMap(round, viewed.ref),
+            ballAt = tracking.ballAt.takeIf { viewed.ref == round.currentHole.ref },
             measureTarget = target.takeIf { targetHoleRef == viewed.ref },
             simulating = simulating,
             finishedRoundId = sessionState.finishedRoundId,

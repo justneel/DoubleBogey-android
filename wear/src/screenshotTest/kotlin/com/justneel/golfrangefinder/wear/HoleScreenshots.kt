@@ -60,8 +60,45 @@ fun HoleAfterTheFirstShot() {
     WatchPreview {
         HoleUI(
             state = RoundViewState(
-                loading = false, holeRef = 3, holePar = hole.effectivePar, shots = 1, lastShotYards = 250,
+                loading = false, holeRef = 3, holePar = hole.effectivePar, shots = 1, lastShotYards = 250, yardsToPin = 85,
                 scene = scene, imagery = Fixtures.imagery(hole.ref), hasGpsFix = true,
+            ),
+            scene = scene,
+        )
+    }
+}
+
+@PreviewTest
+@Preview(name = "Hole 3 finish tracking", device = ROUND_WATCH)
+@Composable
+fun HoleFinishTracking() {
+    val hole = Fixtures.hole(3)
+    val scene = HoleLayout.build(hole, Fixtures.along(hole, 0.85), frame = SceneFrame.Watch)
+    WatchPreview {
+        HoleUI(
+            state = RoundViewState(
+                loading = false, holeRef = 3, holePar = hole.effectivePar, shots = 2, lastShotYards = 143, yardsToPin = 38,
+                scene = scene, imagery = Fixtures.imagery(hole.ref), hasGpsFix = true, canMarkBall = true,
+            ),
+            scene = scene,
+        )
+    }
+}
+
+@PreviewTest
+@Preview(name = "Hole 3 last shot marked", device = ROUND_WATCH)
+@Composable
+fun HoleLastShotMarked() {
+    val hole = Fixtures.hole(3)
+    // The player said the last shot ended a little way back, before the putts, and the map keeps it in view.
+    val ballSpot = Fixtures.along(hole, 0.74)
+    val scene = HoleLayout.build(hole, Fixtures.along(hole, 0.8), alsoShow = listOf(ballSpot), frame = SceneFrame.Watch)
+    val ball = scene.placement.toScreen(ballSpot)
+    WatchPreview {
+        HoleUI(
+            state = RoundViewState(
+                loading = false, holeRef = 3, holePar = hole.effectivePar, shots = 2, lastShotYards = 143, yardsToPin = 12,
+                scene = scene, imagery = Fixtures.imagery(hole.ref), hasGpsFix = true, ball = ball,
             ),
             scene = scene,
         )

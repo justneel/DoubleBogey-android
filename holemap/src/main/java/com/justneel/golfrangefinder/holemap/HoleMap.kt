@@ -94,6 +94,8 @@ fun HoleMap(
     measure: MapMeasure? = null,
     measureAlpha: Float = 1f,
     shots: List<ShotMarker> = emptyList(),
+    /** Where the player said the last shot ended, before putting, or null. It's marked like a shot, and the trail ends there. */
+    ball: ScreenPoint? = null,
     trailToPlayer: Boolean = true,
     backdrop: HoleImagery? = null,
     route: MapRoute? = null,
@@ -289,7 +291,12 @@ fun HoleMap(
         }
 
         // A faint trail from each shot to the next, and on to where the player stands.
-        val trail = shots.map { it.at.px() } + if (trailToPlayer) listOf(scene.player.px()) else emptyList()
+        // The trail ends at the ball when the player has said where the last shot ended, and otherwise at the player.
+        val trail = shots.map { it.at.px() } + when {
+            ball != null -> listOf(ball.px())
+            trailToPlayer -> listOf(scene.player.px())
+            else -> emptyList()
+        }
         trail.zipWithNext().forEach { (a, b) ->
             drawLine(Color.White.copy(alpha = 0.4f), a, b, strokeWidth = 1.3f * scale, cap = StrokeCap.Round)
         }
@@ -304,6 +311,14 @@ fun HoleMap(
             val pill = measurePill(textMeasurer, shot.label, scale, density, textUnits = 10f)
             val center = Offset(p.x + 9f * scale + pill.width / 2, p.y)
             drawPill(textMeasurer, PlacedLabel(shot.label, Color.White, Rect(Offset(center.x - pill.width / 2, center.y - pill.height / 2), pill)), scale, density)
+        }
+
+        // Where the last shot ended, before the putts: the same size of marker as a shot, with a white center in place of the accent one.
+        ball?.let { b ->
+            val p = b.px()
+            drawCircle(Color.Black.copy(alpha = 0.6f), radius = 6f * scale, center = p)
+            drawCircle(Color.White, radius = 6f * scale, center = p, style = Stroke(1.6f * scale))
+            drawCircle(Color.White, radius = 2.4f * scale, center = p)
         }
 
         // A spot the player tapped: a line from the player to it and on to the green, with the distance of each part.

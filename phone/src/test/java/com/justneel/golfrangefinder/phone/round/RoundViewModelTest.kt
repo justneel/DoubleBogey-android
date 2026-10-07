@@ -565,6 +565,19 @@ class RoundViewModelTest {
     }
 
     @Test
+    fun aRoundWithShotsOnTheCurrentHoleStartsTheVirtualPlayerWhereTheLastShotWasHit() = runTest(dispatcher) {
+        simulate()
+        startRound()
+        val firstShot = com.justneel.golfrangefinder.shared.round.Shot(1, 1, "driver", ShotRating.Good, course.holes[0].tee, 0L, 230)
+        val lastShot = com.justneel.golfrangefinder.shared.round.Shot(1, 2, "7i", ShotRating.Good, north(tee, 230.0), 0L, 150)
+        update { it.copy(shots = listOf(firstShot, lastShot)) }
+        createViewModel()
+
+        assertThat(simulator.position.value).isEqualTo(lastShot.from)
+        assertThat(sentPositions).containsExactly(lastShot.from)
+    }
+
+    @Test
     fun aRoundStartedOnALaterHoleStartsOnThatTee() = runTest(dispatcher) {
         simulate()
         startRound(startingHole = 2)

@@ -3,6 +3,7 @@ package com.justneel.golfrangefinder.wear.round
 import androidx.compose.runtime.Immutable
 import com.justneel.golfrangefinder.shared.scene.WalkScene
 import com.justneel.golfrangefinder.shared.scene.HoleScene
+import com.justneel.golfrangefinder.shared.scene.ScreenPoint
 import com.justneel.golfrangefinder.holemap.HoleImagery
 import com.justneel.golfrangefinder.holemap.MapMeasure
 import com.justneel.golfrangefinder.holemap.ShotMarker
@@ -89,6 +90,10 @@ data class RoundViewState(
     val backdrop: HoleImagery? = null,
     /** The shots taken on this hole, where each was hit, for the map. */
     val shotMarkers: List<ShotMarker> = emptyList(),
+    /** Where the player said the last shot ended, before putting. */
+    val ball: ScreenPoint? = null,
+    /** How far the player is from the pin, or from the middle of the green when the pin isn't mapped. Null until there's a position. */
+    val yardsToPin: Int? = null,
     /** A spot the player tapped on the map, with the distances to it. Null when nothing is being measured. */
     val measure: MapMeasure? = null,
 ) {

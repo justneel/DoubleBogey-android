@@ -33,6 +33,7 @@ import com.justneel.golfrangefinder.wear.data.imagery.ImageryRepository
 import com.justneel.golfrangefinder.wear.data.settings.WatchSettingsRepository
 import com.justneel.golfrangefinder.wear.data.round.RoundRepository
 import com.justneel.golfrangefinder.wear.data.sim.SimulationController
+import com.justneel.golfrangefinder.wear.data.sim.SimulationMode
 import com.justneel.golfrangefinder.wear.round.session.RoundSession
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.delay
@@ -61,6 +62,7 @@ class RoundViewModel @Inject constructor(
     private val simulation: SimulationController,
     private val imageryRepository: ImageryRepository,
     private val settingsRepository: WatchSettingsRepository,
+    private val simulationMode: SimulationMode,
 ) : ViewModel() {
 
     private val courseId: Long = checkNotNull(savedStateHandle[Routes.ARG_COURSE_ID])
@@ -124,7 +126,7 @@ class RoundViewModel @Inject constructor(
             }
             else -> session.start(courseId, startingHole)
         }
-        if (BuildConfig.SIMULATE_SENSORS) {
+        if (simulationMode.enabled.value) {
             session.state.first { it.round != null }.round?.let { if (simulation.position.value == null) simulation.teleport(session.state.value.tracking.position ?: it.currentHole.tee) }
         }
     }
@@ -257,9 +259,8 @@ class RoundViewModel @Inject constructor(
                 // Near the green, the map goes back to the hole's own direction instead of turning to face the green, and
                 // a shot just behind the player stays on the map.
                 holdDirectionNearGreen = true,
-                alsoShow = state.shots.map { shot -> Geo.pullToward(it, shot.from, SHOT_ROOM_METERS) },
-                // After the first shot, a line of text curves along the bottom edge, so the map ends higher.
-                frame = if (state.shots.isEmpty()) SceneFrame.Watch else SceneFrame.Watch.copy(mapBottom = MAP_BOTTOM_WITH_SHOT_LINE),
+                alsoShow = (state.shots.map { shot -> shot.from } + listOfNotNull(tracking.ballAt)).map { spot -> Geo.pullToward(it, spot, SHOT_ROOM_METERS) },
+                frame = SceneFrame.Watch,
             )
         }
         uiStateFlow.value = uiStateFlow.value.copy(
@@ -273,6 +274,8 @@ class RoundViewModel @Inject constructor(
             shots = state.shots.size,
             scene = scene,
             measure = if (confirming) uiStateFlow.value.measure else scene?.let { s -> measureOf(s, hole, tracking.position) },
+            yardsToPin = position?.let { Geo.distanceYards(it, hole.pin ?: hole.green?.let(Geo::centroid) ?: hole.line.last()).roundToInt() },
+            ball = scene?.let { s -> tracking.ballAt?.let { s.placement.toScreen(it) } },
             shotMarkers = scene?.let { s -> state.shots.map { shot -> ShotMarker(s.placement.toScreen(shot.from), bag.find(shot.clubId)?.shortName ?: shot.clubId) } }.orEmpty(),
             lastShotYards = lastShotYards(state, tracking),
             confirm = confirm,
@@ -438,7 +441,6 @@ class RoundViewModel @Inject constructor(
         /** The map makes room for a shot this far behind the player, and no farther, so it keeps zooming in as they walk to the green. */
         const val SHOT_ROOM_METERS = 25.0
         const val HEADING_NOISE_DEGREES = 3.0
-        const val MAP_BOTTOM_WITH_SHOT_LINE = 160.0
 
         /** Below this, the player is still standing at the spot they hit from. */
         const val MIN_SHOT_YARDS_TO_SHOW = 10

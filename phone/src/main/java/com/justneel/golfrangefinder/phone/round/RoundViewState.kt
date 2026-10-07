@@ -90,6 +90,8 @@ data class RoundViewState(
     val nextHoleRef: Int? = null,
     /** The shots taken on the hole on the map, with the club of each. */
     val shots: List<ShotOnMap> = emptyList(),
+    /** Where the player said the last shot ended, before putting. Only for the hole in play. */
+    val ballAt: LatLng? = null,
     /** A spot the player tapped on the map, to measure to. */
     val measureTarget: LatLng? = null,
     /** True while the "Simulate location" setting is on, in debug builds. The map then offers the arrows that move the virtual player. */

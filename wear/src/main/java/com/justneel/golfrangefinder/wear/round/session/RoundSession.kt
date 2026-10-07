@@ -271,7 +271,11 @@ class RoundSession @Inject constructor(
     fun markOnGreen() = change { HoleTracker.markOnGreen(it) }
 
     /** Says the last shot ended where the player stands. */
-    fun markBallHere() = change { HoleTracker.markBallHere(it) }
+    /** Says the last shot ended where the player stands. The watch buzzes once, so the player knows it counted. */
+    fun markBallHere() {
+        change { HoleTracker.markBallHere(it) }
+        haptics.saved()
+    }
 
     fun deleteShot(strokeNumber: Int) = change { HoleTracker.deleteShot(it, strokeNumber) }
 

@@ -6,8 +6,8 @@ import com.google.android.gms.wearable.DataEventBuffer
 import com.google.android.gms.wearable.MessageEvent
 import com.google.android.gms.wearable.WearableListenerService
 import com.justneel.golfrangefinder.shared.sync.SyncPaths
-import com.justneel.golfrangefinder.wear.BuildConfig
 import com.justneel.golfrangefinder.wear.data.sim.SimulationController
+import com.justneel.golfrangefinder.wear.data.sim.SimulationMode
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -25,6 +25,9 @@ class WatchDataListenerService : WearableListenerService() {
     @Inject
     lateinit var simulation: SimulationController
 
+    @Inject
+    lateinit var simulationMode: SimulationMode
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     override fun onDataChanged(events: DataEventBuffer) {
@@ -35,7 +38,7 @@ class WatchDataListenerService : WearableListenerService() {
     }
 
     override fun onMessageReceived(event: MessageEvent) {
-        if (!BuildConfig.SIMULATE_SENSORS) return
+        if (!simulationMode.enabled.value) return
         when (event.path) {
             SyncPaths.DEBUG_POSITION -> SyncPaths.decodePosition(event.data)?.let(simulation::teleport)
         }

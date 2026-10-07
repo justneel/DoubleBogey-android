@@ -31,7 +31,13 @@ class SettingsAwareWatchSync @Inject constructor(
         if (enabled()) delegate.sendImagery(courseId, holeRef, jpeg, boundsJson)
     }
 
-    override suspend fun sendBag(bag: ClubBag) { if (enabled()) delegate.sendBag(bag) }
+    // The bag goes at the start and the resume of every round, so the settings go with it. The watch then follows the phone's
+    // Simulate location setting from the first moment of the round, not only after the player changes it.
+    override suspend fun sendBag(bag: ClubBag) {
+        if (!enabled()) return
+        delegate.sendBag(bag)
+        delegate.sendSettings(settings.settings.first().forWatch)
+    }
 
     override suspend fun sendSettings(settings: WatchSettings) = delegate.sendSettings(settings)
 
