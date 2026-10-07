@@ -81,7 +81,6 @@ data class RoundViewState(
     /** Every hole of the round, for the scorecard. */
     val scorecard: List<ScorecardRow> = emptyList(),
     /** True when there is a hole after this one, so the player can move on to it. */
-    val canSkipHole: Boolean = false,
     /** True when the player is on the green or close to it, so the distances to the hole's features are left off. */
     val closeToGreen: Boolean = false,
     /** True when the last shot has no end yet and the player is at the green, so they can say the ball is here. */

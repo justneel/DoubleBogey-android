@@ -6,8 +6,8 @@ import com.android.tools.screenshot.PreviewTest
 import com.justneel.golfrangefinder.shared.scene.WalkLayout
 import com.justneel.golfrangefinder.wear.round.NextTeeState
 import com.justneel.golfrangefinder.wear.round.NextTeeUI
-import com.justneel.golfrangefinder.wear.round.RoundMenuActions
-import com.justneel.golfrangefinder.wear.round.RoundMenuUI
+import com.justneel.golfrangefinder.wear.round.ActionsPageUI
+import com.justneel.golfrangefinder.wear.round.RoundActions
 
 private fun nextTee(headingDegrees: Double?): NextTeeState {
     val finished = Fixtures.hole(1)
@@ -21,42 +21,35 @@ private fun nextTee(headingDegrees: Double?): NextTeeState {
 @Preview(name = "Walk to the next tee, facing away", device = ROUND_WATCH)
 @Composable
 fun WalkToNextTeeTurnRight() {
-    WatchPreview { NextTeeUI(nextTee(headingDegrees = 20.0), Fixtures.imagery(2), backdrop = Fixtures.imagery(1), onOpenMenu = {}) }
+    WatchPreview { NextTeeUI(nextTee(headingDegrees = 20.0), Fixtures.imagery(2), backdrop = Fixtures.imagery(1)) }
 }
 
 @PreviewTest
 @Preview(name = "Walk to the next tee, no compass", device = ROUND_WATCH)
 @Composable
 fun WalkToNextTeeNoCompass() {
-    WatchPreview { NextTeeUI(nextTee(headingDegrees = null), Fixtures.imagery(2), backdrop = null, onOpenMenu = {}) }
+    WatchPreview { NextTeeUI(nextTee(headingDegrees = null), Fixtures.imagery(2), backdrop = null) }
 }
 
 @PreviewTest
 @Preview(name = "Walk to the next tee, no imagery", device = ROUND_WATCH)
 @Composable
 fun WalkToNextTeeNoImagery() {
-    WatchPreview { NextTeeUI(nextTee(headingDegrees = null), imagery = null, backdrop = null, onOpenMenu = {}) }
+    WatchPreview { NextTeeUI(nextTee(headingDegrees = null), imagery = null, backdrop = null) }
 }
 
 private val noop = {}
 
 @PreviewTest
-@Preview(name = "Menu during a hole", device = ROUND_WATCH)
+@Preview(name = "Actions page", device = ROUND_WATCH)
 @Composable
-fun MenuDuringAHole() {
-    WatchPreview {
-        RoundMenuActions(onAddShot = noop, onOnGreen = noop, onNextHole = noop, onOpenScorecard = noop)
-            .let { RoundMenuUI(it, onClose = {}) }
-    }
+fun ActionsPage() {
+    WatchPreview { ActionsPageUI(RoundActions(onAddShot = noop, onSaveScore = noop)) }
 }
 
 @PreviewTest
-@Preview(name = "Menu with debug controls", device = ROUND_WATCH)
+@Preview(name = "Actions page near the green with debug controls", device = ROUND_WATCH)
 @Composable
-fun MenuWithDebugControls() {
-    WatchPreview {
-        RoundMenuActions(
-            onAddShot = noop, onOnGreen = noop, onNextHole = noop, onOpenScorecard = noop,
-        ).let { RoundMenuUI(it, onClose = {}) }
-    }
+fun ActionsPageNearTheGreen() {
+    WatchPreview { ActionsPageUI(RoundActions(onAddShot = noop, onSaveScore = noop, onFinishTracking = noop, onOpenDebugLog = noop)) }
 }

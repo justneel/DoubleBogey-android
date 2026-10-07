@@ -1,0 +1,115 @@
+package com.justneel.golfrangefinder.wear.round
+
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
+import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
+import androidx.wear.compose.material3.Button
+import androidx.wear.compose.material3.ButtonDefaults
+import androidx.wear.compose.material3.ListHeader
+import androidx.wear.compose.material3.MaterialTheme
+import androidx.wear.compose.material3.ScreenScaffold
+import androidx.wear.compose.material3.Text
+import androidx.wear.compose.material3.TimeText
+import com.justneel.golfrangefinder.holemap.GolfColors
+import com.justneel.golfrangefinder.wear.R
+import kotlin.math.abs
+
+/**
+ * The page to the left of the map: every hole with its score, the one being played highlighted. Tapping a later hole makes
+ * it the hole in play, tapping the hole in play goes back to the map, and tapping an earlier hole fixes its score, or
+ * enters one that was skipped.
+ */
+@Composable
+fun HolesPageUI(rows: List<ScorecardRow>, onSelect: (ScorecardRow) -> Unit) {
+    val listState = rememberTransformingLazyColumnState()
+    val played = rows.filter { it.strokes != null }
+    val strokes = played.sumOf { it.strokes ?: 0 }
+    val toPar = strokes - played.sumOf { it.par }
+    val currentIndex = rows.indexOfFirst { it.status == RowStatus.Current }
+    // Opens on the hole in play, and follows it when it changes. The header and totals come first in the list.
+    LaunchedEffect(currentIndex) {
+        if (currentIndex >= 0) listState.scrollToItem(currentIndex + 2)
+    }
+    ScreenScaffold(scrollState = listState, timeText = { TimeText() }) { contentPadding ->
+        TransformingLazyColumn(state = listState, contentPadding = contentPadding) {
+            item { ListHeader { Text(stringResource(R.string.holes_title)) } }
+            item {
+                Text(
+                    stringResource(R.string.scorecard_totals, strokes, signed(toPar)),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    pluralStringResource(R.plurals.scorecard_through, played.size, played.size),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = GolfColors.Muted,
+                )
+            }
+            items(rows.size) { i ->
+                val row = rows[i]
+                Button(
+                    onClick = { onSelect(row) },
+                    modifier = Modifier.fillMaxWidth(),
+                    // The hole in play is filled. The others are tonal, so it stands out.
+                    colors = if (row.status == RowStatus.Current) ButtonDefaults.buttonColors() else ButtonDefaults.filledTonalButtonColors(),
+                    label = { Text(stringResource(R.string.hole_number, row.holeRef)) },
+                    secondaryLabel = {
+                        Text(
+                            when (row.status) {
+                                RowStatus.Played -> stringResource(R.string.scorecard_row_played, row.strokes ?: 0, row.par)
+                                RowStatus.Skipped -> stringResource(R.string.scorecard_row_skipped, row.par)
+                                RowStatus.Current -> stringResource(R.string.scorecard_row_current, row.par)
+                                RowStatus.Upcoming -> stringResource(R.string.scorecard_row_upcoming, row.par)
+                            },
+                        )
+                    },
+                )
+            }
+        }
+    }
+}
+
+/** What the player can do from the page to the right of the map. */
+data class RoundActions(
+    val onAddShot: () -> Unit,
+    val onSaveScore: () -> Unit,
+    /** Says the last shot ended where the player stands. Null unless the player is at the green with a shot to finish. */
+    val onFinishTracking: (() -> Unit)? = null,
+    /** Opens the debug log. Null in release builds. */
+    val onOpenDebugLog: (() -> Unit)? = null,
+)
+
+/** The page to the right of the map: add a shot, and save the score. */
+@Composable
+fun ActionsPageUI(actions: RoundActions) {
+    val listState = rememberTransformingLazyColumnState()
+    ScreenScaffold(scrollState = listState, timeText = { TimeText() }) { contentPadding ->
+        TransformingLazyColumn(state = listState, contentPadding = contentPadding) {
+            item { ListHeader { Text(stringResource(R.string.actions_title)) } }
+            item { ActionButton(R.string.action_add_shot, actions.onAddShot) }
+            item { ActionButton(R.string.action_save_score, actions.onSaveScore) }
+            actions.onFinishTracking?.let { finish -> item { ActionButton(R.string.action_finish_tracking, finish) } }
+            actions.onOpenDebugLog?.let { open -> item { ActionButton(R.string.action_debug_log, open) } }
+        }
+    }
+}
+
+@Composable
+private fun ActionButton(label: Int, onClick: () -> Unit) {
+    Button(onClick = onClick, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.filledTonalButtonColors()) {
+        Text(stringResource(label))
+    }
+}
+
+/** A score against par: E, +2, or −1. */
+private fun signed(n: Int) = when {
+    n == 0 -> "E"
+    n > 0 -> "+$n"
+    else -> "−${abs(n)}"
+}

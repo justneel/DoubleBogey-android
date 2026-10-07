@@ -194,11 +194,8 @@ class RoundViewModel @Inject constructor(
     /** Saves the hole. [strokeAdjustment] is the shots the player added to, or took off, the ones the watch recorded. */
     fun onPuttsConfirmed(putts: Int, strokeAdjustment: Int = 0) = session.finishHole(putts, strokeAdjustment)
 
-    /** For a player who is on a later hole than the round thinks: moves the round on to the next hole. */
-    fun onNextHole() {
-        val next = session.state.value.round?.nextHole ?: return
-        session.goToHole(next.ref)
-    }
+    /** Makes a later hole the hole in play, for a player who is further along than the round thinks. The holes between stay unscored. */
+    fun onGoToHole(holeRef: Int) = session.goToHole(holeRef)
 
     /** Sets the score of an earlier hole, or enters one that was skipped. */
     fun onEditScore(holeRef: Int, shots: Int, putts: Int) = session.editHoleScore(holeRef, shots, putts)
@@ -282,7 +279,6 @@ class RoundViewModel @Inject constructor(
             puttSuggestion = state.puttSuggestion,
             nextTee = buildNextTee(state, tracking, sessionState.accuracyMeters),
             scorecard = scorecardOf(state),
-            canSkipHole = state.nextHole != null,
             closeToGreen = tracking.position?.let { hole.distanceToGreenMeters(it) <= CLOSE_TO_GREEN_METERS } == true,
             canMarkBall = canMarkBall(state, tracking),
             hasGpsFix = sessionState.hasGpsFix,
@@ -421,7 +417,11 @@ class RoundViewModel @Inject constructor(
         return ConfirmState(
             step = confirmStep,
             clubs = clubOptions,
-            suggestedClubId = ClubSuggester.suggest(bag, stats, distance.roundToInt())?.id,
+            suggestedClubId = ClubSuggester.suggest(
+                bag, stats, distance.roundToInt(),
+                firstShotOfHole = state.nextStrokeNumber == 1,
+                nearBunker = hole.isNearBunker(swing.position, ClubSuggester.NEAR_BUNKER_METERS),
+            )?.id,
             selectedClub = bag.find(selectedClubId ?: "")?.let { ClubOption(it.id, it.name, it.shortName) },
             pendingCount = tracking.pendingSwings.size + if (manualSwing != null) 1 else 0,
         )

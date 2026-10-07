@@ -31,6 +31,8 @@ data class SettingsViewState(
     val watchEnabled: Boolean = true,
     /** Ask for a thumbs up or down after each shot. */
     val rateHits: Boolean = true,
+    /** Download aerial map images. Off draws the maps from the hole's shapes. */
+    val aerialImagery: Boolean = true,
     /** Use a virtual player instead of the GPS. */
     val simulateLocation: Boolean = false,
     /** Keep the last course's map tiles after its round. */
@@ -52,13 +54,15 @@ class SettingsViewModel @Inject constructor(
 
     init {
         appSettings.settings
-            .onEach { settings -> uiStateFlow.update { it.copy(watchEnabled = settings.watchEnabled, rateHits = settings.rateHits, simulateLocation = settings.simulateLocation, keepCourseTiles = settings.keepCourseTiles, recordSwingData = settings.recordSwingData) } }
+            .onEach { settings -> uiStateFlow.update { it.copy(watchEnabled = settings.watchEnabled, rateHits = settings.rateHits, aerialImagery = settings.aerialImagery, simulateLocation = settings.simulateLocation, keepCourseTiles = settings.keepCourseTiles, recordSwingData = settings.recordSwingData) } }
             .launchIn(viewModelScope)
     }
 
     fun onWatchEnabledChanged(enabled: Boolean) = changeAppSettings { it.copy(watchEnabled = enabled) }
 
     fun onRateHitsChanged(enabled: Boolean) = changeAppSettings { it.copy(rateHits = enabled) }
+
+    fun onAerialImageryChanged(enabled: Boolean) = changeAppSettings { it.copy(aerialImagery = enabled) }
 
     fun onSimulateLocationChanged(enabled: Boolean) = changeAppSettings { it.copy(simulateLocation = enabled) }
 

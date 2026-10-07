@@ -282,12 +282,13 @@ class RoundViewModelTest {
     }
 
     @Test
-    fun aDetectedSwingAsksForTheClubThenTheRating() = runTest(dispatcher) {
+    fun addingAShotAsksForTheClubThenTheRating() = runTest(dispatcher) {
         startRound()
+        track { it.copy(position = tee) }
         val viewModel = createViewModel()
         assertThat(viewModel.uiState.value.confirm).isNull()
 
-        updateLive { HoleTracker.onSwingDetected(it, tee, 1_000L) }
+        viewModel.onAddShot()
         val club = viewModel.uiState.value.confirm!!
         assertThat(club.step).isEqualTo(ConfirmStep.Club)
         assertThat(club.strokeNumber).isEqualTo(1)
@@ -300,76 +301,103 @@ class RoundViewModelTest {
         assertThat(rating.selectedClub?.name).isEqualTo("Driver")
 
         viewModel.onShotRated(ShotRating.Good)
-        verify { session.confirmShot("driver", ShotRating.Good) }
-        assertThat(viewModel.uiState.value.confirm?.step).isEqualTo(ConfirmStep.Club)
+        verify { session.addShot("driver", ShotRating.Good, tee, any()) }
+        assertThat(viewModel.uiState.value.confirm).isNull()
     }
 
     @Test
     fun ratingUsesTheSuggestedClubWhenNoneWasPicked() = runTest(dispatcher) {
         startRound()
+        val spot = north(tee.copy(lon = tee.lon + 0.01), 170.0)
+        track { it.copy(position = spot) }
         val viewModel = createViewModel()
-        updateLive { HoleTracker.onSwingDetected(it, north(tee.copy(lon = tee.lon + 0.01), 170.0), 1_000L) }
+        viewModel.onAddShot()
 
         viewModel.onShotRated(ShotRating.Good)
 
-        verify { session.confirmShot("7i", ShotRating.Good) }
+        verify { session.addShot("7i", ShotRating.Good, spot, any()) }
     }
 
     @Test
     fun aPickedClubWinsOverTheSuggestion() = runTest(dispatcher) {
         startRound()
+        val spot = north(tee.copy(lon = tee.lon + 0.01), 170.0)
+        track { it.copy(position = spot) }
         val viewModel = createViewModel()
-        updateLive { HoleTracker.onSwingDetected(it, north(tee.copy(lon = tee.lon + 0.01), 170.0), 1_000L) }
+        viewModel.onAddShot()
         viewModel.onClubSelected("pw")
 
         viewModel.onShotRated(ShotRating.Bad)
 
-        verify { session.confirmShot("pw", ShotRating.Bad) }
+        verify { session.addShot("pw", ShotRating.Bad, spot, any()) }
     }
 
     @Test
-    fun ratingDoesNothingWithoutASwing() = runTest(dispatcher) {
+    fun ratingDoesNothingWithoutAShotBeingAdded() = runTest(dispatcher) {
         startRound()
 
         createViewModel().onShotRated(ShotRating.Good)
 
-        verify(exactly = 0) { session.confirmShot(any(), any()) }
+        verify(exactly = 0) { session.addShot(any(), any(), any(), any()) }
     }
 
     @Test
     fun theSuggestedClubFitsTheDistanceToThePin() = runTest(dispatcher) {
         startRound()
+        // The green's center is about 7.5 m past the hole's end. A spot 137.5 m short of it is about 150 yards out.
+        track { it.copy(position = north(tee.copy(lon = tee.lon + 0.01), 170.0)) }
         val viewModel = createViewModel()
-        // The green's center is about 7.5 m past the hole's end. A swing 137.5 m short of it is about 150 yards out.
-        updateLive { HoleTracker.onSwingDetected(it, north(tee.copy(lon = tee.lon + 0.01), 170.0), 1_000L) }
+        viewModel.onAddShot()
 
         assertThat(viewModel.uiState.value.confirm?.suggestedClubId).isEqualTo("7i")
     }
 
     @Test
-    fun aSwingCanBeSetAsideAndConfirmedLater() = runTest(dispatcher) {
+    fun onlyTheFirstShotOfAHoleSuggestsTheDriver() = runTest(dispatcher) {
         startRound()
+        track { it.copy(position = tee) }
         val viewModel = createViewModel()
-        updateLive { HoleTracker.onSwingDetected(it, tee, 1_000L) }
-
+        viewModel.onAddShot()
+        assertThat(viewModel.uiState.value.confirm?.suggestedClubId).isEqualTo("driver")
         viewModel.onConfirmDismissed()
-        assertThat(viewModel.uiState.value.confirm?.dismissed).isTrue()
 
-        viewModel.onConfirmReopened()
-        assertThat(viewModel.uiState.value.confirm?.dismissed).isFalse()
+        // With a shot taken, the same long distance to the green suggests another wood.
+        update { it.copy(shots = listOf(com.justneel.golfrangefinder.shared.round.Shot(1, 1, "driver", ShotRating.Good, tee, 0L, 100))) }
+        viewModel.onAddShot()
+        assertThat(viewModel.uiState.value.confirm?.suggestedClubId).isEqualTo("3w")
     }
 
     @Test
-    fun notAShotDiscardsTheSwing() = runTest(dispatcher) {
+    fun withRatingOffSaveAddsAGoodHitWithTheSelectedClub() = runTest(dispatcher) {
         startRound()
+        track { it.copy(position = tee) }
+        appSettings.value = AppSettings(rateHits = false)
         val viewModel = createViewModel()
-        updateLive { HoleTracker.onSwingDetected(it, tee, 1_000L) }
+        viewModel.onAddShot()
+
+        viewModel.onClubSelected("7i")
+        // Picking a club only selects it. Save adds the shot.
+        verify(exactly = 0) { session.addShot(any(), any(), any(), any()) }
+        assertThat(viewModel.uiState.value.confirm?.rateHits).isFalse()
+        viewModel.onSaveShot()
+
+        verify { session.addShot("7i", ShotRating.Good, tee, any()) }
+        assertThat(viewModel.uiState.value.confirm).isNull()
+    }
+
+    @Test
+    fun cancelClosesTheSheetWithoutAddingTheShot() = runTest(dispatcher) {
+        startRound()
+        track { it.copy(position = tee) }
+        appSettings.value = AppSettings(rateHits = false)
+        val viewModel = createViewModel()
+        viewModel.onAddShot()
         viewModel.onClubSelected("7i")
 
-        viewModel.onNotAShot()
+        viewModel.onConfirmDismissed()
 
-        verify { session.discardPending() }
-        assertThat(viewModel.uiState.value.confirm?.selectedClub).isNull()
+        verify(exactly = 0) { session.addShot(any(), any(), any(), any()) }
+        assertThat(viewModel.uiState.value.confirm).isNull()
     }
 
     @Test
@@ -382,7 +410,6 @@ class RoundViewModelTest {
 
         assertThat(viewModel.uiState.value.confirm).isNotNull()
         verify(exactly = 0) { session.addShot(any(), any(), any(), any()) }
-        verify(exactly = 0) { session.confirmShot(any(), any()) }
     }
 
     @Test
@@ -397,7 +424,6 @@ class RoundViewModelTest {
         viewModel.onShotRated(ShotRating.Good)
 
         verify { session.addShot("7i", ShotRating.Good, tee, any()) }
-        verify(exactly = 0) { session.confirmShot(any(), any()) }
         assertThat(viewModel.uiState.value.confirm).isNull()
     }
 
@@ -412,7 +438,6 @@ class RoundViewModelTest {
 
         assertThat(viewModel.uiState.value.confirm).isNull()
         verify(exactly = 0) { session.addShot(any(), any(), any(), any()) }
-        verify(exactly = 0) { session.discardPending() }
     }
 
     @Test
@@ -739,23 +764,11 @@ class RoundViewModelTest {
     }
 
     @Test
-    fun withRatingOffPickingAClubConfirmsAGoodHit() = runTest(dispatcher) {
-        startRound()
-        track { it.copy(pendingSwings = listOf(com.justneel.golfrangefinder.shared.round.PendingSwing(tee, 0L))) }
-        appSettings.value = AppSettings(rateHits = false)
-        val viewModel = createViewModel()
-
-        viewModel.onClubSelected("7i")
-
-        verify { session.confirmShot("7i", ShotRating.Good) }
-        assertThat(viewModel.uiState.value.confirm?.step).isNotEqualTo(ConfirmStep.Rating)
-    }
-
-    @Test
     fun withRatingOnPickingAClubMovesToTheRatingStep() = runTest(dispatcher) {
         startRound()
-        track { it.copy(pendingSwings = listOf(com.justneel.golfrangefinder.shared.round.PendingSwing(tee, 0L))) }
+        track { it.copy(position = tee) }
         val viewModel = createViewModel()
+        viewModel.onAddShot()
 
         viewModel.onClubSelected("7i")
 
@@ -807,20 +820,6 @@ class RoundViewModelTest {
         viewModel.onShotTapped(shot)
 
         assertThat(viewModel.uiState.value.selectedShot).isNull()
-    }
-
-    @Test
-    fun aSwingWaitingForAClubIsOnTheMapAndCanBeDeleted() = runTest(dispatcher) {
-        startRound()
-        updateLive { HoleTracker.onSwingDetected(it, course.holes[0].tee, 1_000L) }
-        val viewModel = createViewModel()
-        val waiting = viewModel.uiState.value.shots.single()
-        assertThat(waiting.club).isEqualTo("?")
-
-        viewModel.onShotTapped(waiting)
-        viewModel.onDeleteSelectedShot()
-
-        verify { session.deletePendingSwing(0) }
     }
 
     @Test

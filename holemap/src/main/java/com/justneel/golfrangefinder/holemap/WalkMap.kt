@@ -63,7 +63,7 @@ fun WalkMap(
                 boxes.forEach { drawPath(it, Color.White) }
             }
         } else {
-            drawPlainWalkMap(route, scene.holeStart.polyline(), tee, boxes, (unitsPerMeter * scale).toFloat(), plainStyle)
+            drawPlainWalkMap(route, scene.holeStart.polyline(), tee, boxes, (unitsPerMeter * scale).toFloat(), plainStyle, scene.placement, offset, scale)
         }
 
         // Where the next hole goes from the tee.

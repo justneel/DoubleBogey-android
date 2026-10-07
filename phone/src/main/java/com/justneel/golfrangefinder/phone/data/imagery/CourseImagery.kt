@@ -47,6 +47,7 @@ interface CourseImagery {
     /**
      * Starts downloading the tiles [course] needs, the holes in [holeOrder] first, and returns at once. Tiles already
      * saved aren't fetched again, so it's safe to call it again for the same round. Tiles of other courses are deleted.
+     * With aerial images off in Settings it downloads nothing, and no image is ever ready.
      */
     fun begin(course: Course, holeOrder: List<Int>)
 
@@ -83,6 +84,11 @@ class TileCourseImagery @Inject constructor(
         job?.cancel()
         readyFlow.value = ReadyImagery(course.osmId, emptyList())
         job = scope.launch(ioDispatcher) {
+            // With aerial images off in Settings, nothing is fetched, and the maps are drawn from the hole's shapes.
+            if (!appSettings.settings.first().aerialImagery) {
+                DebugLog.log("Tiles") { "aerial imagery is off in Settings: no tiles for course ${course.osmId}" }
+                return@launch
+            }
             // A round's tiles don't outlive it, so any left from another course are from a round that never ended.
             store.courseIds().filter { it != course.osmId }.forEach { store.delete(it) }
             synchronized(missingAtSource) { missingAtSource.clear() }
@@ -137,6 +143,7 @@ class TileCourseImagery @Inject constructor(
     }
 
     override suspend fun image(courseId: Long, ref: Int): HoleImagery? = withContext(ioDispatcher) {
+        if (!appSettings.settings.first().aerialImagery) return@withContext null
         val course = courseRepository.get(courseId) ?: return@withContext null
         val layout = ImageryPlan.layout(course, ref) ?: return@withContext null
         if (!layout.tiles.all { isSaved(courseId, it) }) return@withContext null

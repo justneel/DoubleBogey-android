@@ -76,6 +76,19 @@ class TileCourseImageryTest {
     private fun tilesOf(ref: Int) = ImageryPlan.layout(course, ref)!!.tiles
 
     @Test
+    fun withAerialImageryOffNothingIsFetchedAndNoImageIsReady() = runTest {
+        settings.value = AppSettings(aerialImagery = false)
+        val imagery = imagery()
+
+        imagery.begin(course, listOf(1, 2, 3, 4))
+        advanceUntilIdle()
+
+        assertThat(source.fetched).isEmpty()
+        assertThat(imagery.ready.value.refs).isEmpty()
+        assertThat(imagery.image(5L, 1)).isNull()
+    }
+
+    @Test
     fun savesEveryTileTheRoundNeedsAndMarksEachImageReadyInPlayOrder() = runTest {
         val imagery = imagery()
 

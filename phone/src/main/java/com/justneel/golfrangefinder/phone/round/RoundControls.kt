@@ -160,7 +160,6 @@ internal fun FinishTrackingButton(onClick: () -> Unit, modifier: Modifier = Modi
 @Composable
 internal fun SelectedShotCard(shot: ShotOnMap, onDelete: () -> Unit, onClose: () -> Unit, modifier: Modifier = Modifier) {
     val title = when {
-        shot.pendingIndex >= 0 -> stringResource(R.string.swing_waiting)
         shot.yards != null -> stringResource(R.string.shot_summary_yards, shot.strokeNumber, shot.club, shot.yards)
         else -> stringResource(R.string.shot_summary, shot.strokeNumber, shot.club)
     }
@@ -300,19 +299,17 @@ private fun StepperButton(label: String, description: String, onClick: () -> Uni
     }
 }
 
-/** The contents of the sheet that asks which club a swing was, then how the hit was. */
+/** The contents of the sheet that adds a shot by hand: which club, then how the hit was (or Cancel and Save, with rating off). */
 @Composable
 internal fun ConfirmSheetContent(
     confirm: ConfirmState,
     onClubSelected: (String) -> Unit,
     onRated: (com.justneel.golfrangefinder.shared.round.ShotRating) -> Unit,
-    onNotAShot: () -> Unit,
+    onSave: () -> Unit = {},
+    onCancel: () -> Unit = {},
 ) {
     Column(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, bottom = 24.dp)) {
         Text(stringResource(R.string.shot_number, confirm.strokeNumber), color = OnDark, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
-        if (confirm.pendingCount > 1) {
-            Text(stringResource(R.string.swings_waiting, confirm.pendingCount), color = OnDarkMuted, fontSize = 13.sp)
-        }
         Spacer(Modifier.height(14.dp))
         Text(stringResource(R.string.which_club), color = OnDark, fontSize = 15.sp, fontWeight = FontWeight.Bold)
         val suggested = confirm.clubs.firstOrNull { it.id == confirm.suggestedClubId }
@@ -338,20 +335,34 @@ internal fun ConfirmSheetContent(
                 repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
-        Spacer(Modifier.height(10.dp))
-        Text(stringResource(R.string.how_was_the_hit), color = OnDark, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.CenterHorizontally))
-        Spacer(Modifier.height(12.dp))
-        // The suggested club counts until another is picked, so one tap on a thumb confirms the shot.
-        val enabled = confirm.selectedClub != null || confirm.suggestedClubId != null
-        Row(Modifier.align(Alignment.CenterHorizontally), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            RatingButton(thumbsUp = false, background = BadHitTint, enabled = enabled, description = stringResource(R.string.bad_hit)) { onRated(com.justneel.golfrangefinder.shared.round.ShotRating.Bad) }
-            RatingButton(thumbsUp = true, background = GoodHitTint, enabled = enabled, description = stringResource(R.string.good_hit)) { onRated(com.justneel.golfrangefinder.shared.round.ShotRating.Good) }
+        // With rating off in Settings, there is nothing to rate: Cancel and Save close the sheet or save the shot.
+        if (!confirm.rateHits) {
+            Spacer(Modifier.height(10.dp))
+            // The suggested club counts until another is picked.
+            val canSave = confirm.selectedClub != null || confirm.suggestedClubId != null
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Box(
+                    Modifier.weight(1f).height(56.dp).clip(RoundedCornerShape(18.dp)).background(ControlTint).clickable(onClick = onCancel),
+                    contentAlignment = Alignment.Center,
+                ) { Text(stringResource(R.string.cancel), color = OnDark, fontSize = 16.sp, fontWeight = FontWeight.Bold) }
+                Box(
+                    Modifier.weight(1f).height(56.dp).clip(RoundedCornerShape(18.dp))
+                        .background(if (canSave) BrightGreen else ControlTint)
+                        .then(if (canSave) Modifier.clickable(onClick = onSave) else Modifier),
+                    contentAlignment = Alignment.Center,
+                ) { Text(stringResource(R.string.save), color = if (canSave) OnBrightGreen else OnDarkMuted.copy(alpha = 0.5f), fontSize = 16.sp, fontWeight = FontWeight.Bold) }
+            }
+        } else {
+            Spacer(Modifier.height(10.dp))
+            Text(stringResource(R.string.how_was_the_hit), color = OnDark, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.CenterHorizontally))
+            Spacer(Modifier.height(12.dp))
+            // The suggested club counts until another is picked, so one tap on a thumb confirms the shot.
+            val enabled = confirm.selectedClub != null || confirm.suggestedClubId != null
+            Row(Modifier.align(Alignment.CenterHorizontally), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                RatingButton(thumbsUp = false, background = BadHitTint, enabled = enabled, description = stringResource(R.string.bad_hit)) { onRated(com.justneel.golfrangefinder.shared.round.ShotRating.Bad) }
+                RatingButton(thumbsUp = true, background = GoodHitTint, enabled = enabled, description = stringResource(R.string.good_hit)) { onRated(com.justneel.golfrangefinder.shared.round.ShotRating.Good) }
+            }
         }
-        Spacer(Modifier.height(14.dp))
-        Text(
-            stringResource(R.string.not_a_shot), color = OnDarkMuted, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.align(Alignment.CenterHorizontally).clickable(onClick = onNotAShot).padding(8.dp),
-        )
     }
 }
 

@@ -245,10 +245,6 @@ class RoundSession @Inject constructor(
 
     // --- Actions ---
 
-    fun confirmShot(clubId: String, rating: ShotRating) = change { HoleTracker.confirmShot(it, clubId, rating) }
-
-    fun discardPending() = change { HoleTracker.discardPending(it) }
-
     /** Adds a shot the player hit that wasn't detected, once they've picked its club. */
     fun addShot(clubId: String, rating: ShotRating, position: LatLng, timestampMs: Long) =
         change { HoleTracker.addShot(it, clubId, rating, position, timestampMs) }
@@ -259,8 +255,6 @@ class RoundSession @Inject constructor(
     fun markBallHere() = change { HoleTracker.markBallHere(it) }
 
     fun deleteShot(strokeNumber: Int) = change { HoleTracker.deleteShot(it, strokeNumber) }
-
-    fun deletePendingSwing(index: Int) = change { HoleTracker.deletePendingSwing(it, index) }
 
     /** Moves the round on to a later hole, leaving the holes in between unscored. */
     fun goToHole(holeRef: Int) = change { HoleTracker.goToHole(it, holeRef) }

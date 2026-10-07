@@ -6,7 +6,7 @@ import com.android.tools.screenshot.PreviewTest
 import com.justneel.golfrangefinder.wear.round.RowStatus
 import com.justneel.golfrangefinder.wear.round.ScoreCountersUI
 import com.justneel.golfrangefinder.wear.round.ScorecardRow
-import com.justneel.golfrangefinder.wear.round.ScorecardUI
+import com.justneel.golfrangefinder.wear.round.HolesPageUI
 
 /** Hole 5 is being played. Hole 3 was skipped, and the others before it are scored. */
 private val rows = listOf(
@@ -19,10 +19,10 @@ private val rows = listOf(
 )
 
 @PreviewTest
-@Preview(name = "Scorecard", device = ROUND_WATCH)
+@Preview(name = "Holes page", device = ROUND_WATCH)
 @Composable
-fun ScorecardDuringARound() {
-    WatchPreview { ScorecardUI(rows, onEdit = {}, onClose = {}) }
+fun HolesPage() {
+    WatchPreview { HolesPageUI(rows, onSelect = {}) }
 }
 
 @PreviewTest

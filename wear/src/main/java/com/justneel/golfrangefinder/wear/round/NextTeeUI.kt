@@ -13,6 +13,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import androidx.wear.compose.foundation.CurvedDirection
 import androidx.wear.compose.foundation.CurvedLayout
+import androidx.wear.compose.foundation.CurvedModifier
+import androidx.wear.compose.foundation.padding
+import androidx.wear.compose.material3.TimeText
 import androidx.wear.compose.foundation.CurvedTextStyle
 import androidx.wear.compose.foundation.basicCurvedText
 import com.justneel.golfrangefinder.holemap.PlainMapStyle
@@ -25,25 +28,17 @@ import com.justneel.golfrangefinder.holemap.HoleImagery
 import com.justneel.golfrangefinder.holemap.GolfColors
 
 /** After a hole: a map that leads the player to the next tee. */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun NextTeeUI(nextTee: NextTeeState, imagery: HoleImagery?, backdrop: HoleImagery?, onOpenMenu: () -> Unit) {
+fun NextTeeUI(nextTee: NextTeeState, imagery: HoleImagery?, backdrop: HoleImagery?) {
     Box(
         Modifier
             .fillMaxSize()
-            .background(GolfColors.Rough)
-            .combinedClickable(onClick = {}, onLongClick = onOpenMenu),
+            .background(GolfColors.Rough),
     ) {
         // The dot travels from the player to the tee, waits, and goes again.
         WalkMap(nextTee.scene, imagery, backdrop = backdrop, routeProgress = rememberRouteProgress(active = true), plainStyle = PlainMapStyle.Dark)
         // The round is already on this hole, so the title names it, and the way to its tee fills the screen.
-        val title = stringResource(R.string.hole_and_par, nextTee.holeRef, nextTee.par)
-        CurvedLayout(Modifier.fillMaxSize()) {
-            basicCurvedText(
-                title,
-                style = CurvedTextStyle(fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFFE6ECE6)),
-            )
-        }
+        CurvedHoleHeader(nextTee.holeRef, nextTee.par)
         val turn = nextTee.scene.turnDegrees
         if (turn != null) {
             val advice = when {
@@ -58,6 +53,7 @@ fun NextTeeUI(nextTee: NextTeeState, imagery: HoleImagery?, backdrop: HoleImager
             ) {
                 basicCurvedText(
                     advice,
+                    modifier = CurvedModifier.padding(radial = PAGE_DOTS_CLEARANCE),
                     style = CurvedTextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = GolfColors.Accent),
                     angularDirection = CurvedDirection.Angular.CounterClockwise,
                 )

@@ -24,6 +24,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.wear.compose.foundation.CurvedDirection
 import androidx.wear.compose.foundation.CurvedLayout
+import androidx.wear.compose.foundation.CurvedModifier
+import androidx.wear.compose.foundation.padding
+import androidx.wear.compose.material3.TimeText
 import androidx.wear.compose.foundation.CurvedTextStyle
 import androidx.wear.compose.foundation.basicCurvedText
 import androidx.wear.compose.material3.CompactButton
@@ -54,7 +57,6 @@ private const val TARGET_TAP_UNITS = 12.0
 fun HoleUI(
     state: RoundViewState,
     scene: HoleScene?,
-    onOpenMenu: () -> Unit,
     modifier: Modifier = Modifier,
     /** Puts the measuring target at a spot, or takes it away with null. */
     onTargetChanged: (LatLng?) -> Unit = {},
@@ -74,9 +76,7 @@ fun HoleUI(
     Box(
         modifier
             .fillMaxSize()
-            .background(GolfColors.Rough)
-            // Before there's a map, a long press still opens the menu. With a map, the map takes the long press.
-            .then(if (scene == null) Modifier.combinedClickable(onClick = {}, onLongClick = onOpenMenu) else Modifier),
+            .background(GolfColors.Rough),
     ) {
         if (scene != null) {
             // Off the fairway, more of the ground around the player and toward the green is lit, easing in and out.
@@ -86,13 +86,15 @@ fun HoleUI(
                 backdrop = state.backdrop,
                 shots = state.shotMarkers,
                 // Tap a spot to see how far it is and how far from there to the green. Tap the spot again to take it away.
-                onTap = { point ->
+                // Turned off with WatchFeatures.TAP_TO_MEASURE.
+                onTap = if (WatchFeatures.TAP_TO_MEASURE) { point ->
                     val current = state.measure?.target
                     val onTarget = current != null && hypot(point.x - current.x, point.y - current.y) <= TARGET_TAP_UNITS
                     onTargetChanged(if (onTarget) null else scene.placement.toLatLng(point))
+                } else {
+                    null
                 },
-                onTargetDrag = { point -> onTargetChanged(scene.placement.toLatLng(point)) },
-                onLongPress = onOpenMenu,
+                onTargetDrag = if (WatchFeatures.TAP_TO_MEASURE) { point -> onTargetChanged(scene.placement.toLatLng(point)) } else null,
                 measure = state.measure,
                 measureAlpha = measureFade.value,
                 // A straight line to the green, and a route around a dogleg. The rough beside the fairways and the green is lit too.
@@ -113,36 +115,18 @@ fun HoleUI(
         }
         // On the green, the way to save the hole is on the map. It isn't opened for the player.
         if (state.onGreen) {
-            CompactButton(onClick = onSaveHole, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 26.dp)) {
+            CompactButton(onClick = onSaveHole, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 26.dp + PAGE_DOTS_CLEARANCE)) {
                 Text(stringResource(R.string.save_hole))
             }
         }
-        // The title follows the curve of the watch's edge, at the top.
-        val title = stringResource(R.string.hole_and_par, state.holeRef, state.holePar)
-        CurvedLayout(Modifier.fillMaxSize()) {
-            basicCurvedText(
-                title,
-                style = CurvedTextStyle(fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFFE6ECE6)),
-            )
-        }
-        // After the first shot, say which shot it is and how far the last one went. This follows the bottom edge.
+        // The hole, the time, and the par along the top edge.
+        CurvedHoleHeader(state.holeRef, state.holePar)
+        // After the first shot, a pill on the left says which shot it is and how far the last one went.
         if (state.shots > 0) {
-            val shotText = if (state.lastShotYards != null) {
-                stringResource(R.string.shot_and_last_shot, state.strokeNumber, state.lastShotYards)
-            } else {
-                stringResource(R.string.shot_number, state.strokeNumber)
-            }
-            CurvedLayout(
-                Modifier.fillMaxSize(),
-                anchor = 90f,
-                angularDirection = CurvedDirection.Angular.CounterClockwise,
-            ) {
-                basicCurvedText(
-                    shotText,
-                    style = CurvedTextStyle(fontSize = 13.sp, color = Color(0xFFC3CEC3)),
-                    angularDirection = CurvedDirection.Angular.CounterClockwise,
-                )
-            }
+            ShotPill(state.strokeNumber, state.lastShotYards, Modifier.align(Alignment.CenterStart).padding(start = 8.dp))
         }
     }
 }
+
+/** How far things along the bottom edge sit above it, to clear the dots that show the page. */
+internal val PAGE_DOTS_CLEARANCE = 16.dp

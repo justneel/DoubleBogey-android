@@ -61,6 +61,8 @@ class SettingsUI(private val viewModel: SettingsViewModel, private val onOpenDeb
                 SwitchRow(stringResource(R.string.setting_watch_title), stringResource(R.string.setting_watch_hint), state.watchEnabled, viewModel::onWatchEnabledChanged)
                 HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
                 SwitchRow(stringResource(R.string.setting_rate_title), stringResource(R.string.setting_rate_hint), state.rateHits, viewModel::onRateHitsChanged)
+                HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                SwitchRow(stringResource(R.string.setting_imagery_title), stringResource(R.string.setting_imagery_hint), state.aerialImagery, viewModel::onAerialImageryChanged)
             }
             if (state.showDebug) Debug(state)
         }

@@ -18,10 +18,8 @@ data class ConfirmState(
     val strokeNumber: Int,
     /** How far the swing was from the pin, when the hole has a green. */
     val yardsToPin: Int? = null,
-    /** How many swings are waiting, including this one. */
-    val pendingCount: Int = 1,
-    /** True when the player closed the sheet. The map then offers a button to open it again. */
-    val dismissed: Boolean = false,
+    /** False when Settings turn rating off: the sheet then has no thumbs, and choosing a club confirms the shot. */
+    val rateHits: Boolean = true,
 )
 
 /** A shot already taken, to show on the map where it was hit. */
@@ -30,12 +28,10 @@ data class ShotOnMap(
     val club: String,
     /** The stroke it is, for a confirmed shot of the hole being played. Zero for a shot on another hole. */
     val strokeNumber: Int = 0,
-    /** Where it is in the queue of swings waiting for a club, or -1 for a confirmed shot. */
-    val pendingIndex: Int = -1,
     val yards: Int? = null,
 ) {
     /** Only the hole being played can have a shot taken away. */
-    val canDelete: Boolean get() = strokeNumber > 0 || pendingIndex >= 0
+    val canDelete: Boolean get() = strokeNumber > 0
 }
 
 /** A direction on the phone's screen. The map turns so the target is up, so Up walks toward it. */

@@ -278,9 +278,6 @@ class RoundUI(
                     }
                 }
                 state.lastShotYards?.takeIf { state.isCurrentHole }?.let { InfoChip(stringResource(R.string.last_shot_yards, it), Modifier.padding(top = 8.dp)) }
-                state.confirm?.takeIf { it.dismissed }?.let {
-                    InfoChip(stringResource(R.string.confirm_shot), Modifier.padding(top = 8.dp), onClick = viewModel::onConfirmReopened)
-                }
             }
 
             if (padVisible) {
@@ -324,14 +321,14 @@ class RoundUI(
             }
         }
 
-        state.confirm?.takeIf { !it.dismissed }?.let { confirm ->
+        state.confirm?.let { confirm ->
             ModalBottomSheet(
                 onDismissRequest = viewModel::onConfirmDismissed,
                 sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
                 containerColor = SheetColor,
                 contentColor = OnDark,
             ) {
-                ConfirmSheetContent(confirm, viewModel::onClubSelected, viewModel::onShotRated, viewModel::onNotAShot)
+                ConfirmSheetContent(confirm, viewModel::onClubSelected, viewModel::onShotRated, onSave = viewModel::onSaveShot, onCancel = viewModel::onConfirmDismissed)
             }
         }
     }

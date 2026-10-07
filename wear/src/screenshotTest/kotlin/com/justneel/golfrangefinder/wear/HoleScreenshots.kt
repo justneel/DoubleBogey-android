@@ -18,7 +18,6 @@ fun HoleOnTheTee() {
         HoleUI(
             state = RoundViewState(loading = false, holeRef = 1, holePar = hole.effectivePar, scene = scene, imagery = Fixtures.imagery(hole.ref), hasGpsFix = true),
             scene = scene,
-            onOpenMenu = {},
         )
     }
 }
@@ -33,7 +32,6 @@ fun HoleWithoutImagery() {
         HoleUI(
             state = RoundViewState(loading = false, holeRef = 1, holePar = hole.effectivePar, scene = scene, hasGpsFix = true),
             scene = scene,
-            onOpenMenu = {},
         )
     }
 }
@@ -48,7 +46,6 @@ fun HoleWithDoglegAndWater() {
         HoleUI(
             state = RoundViewState(loading = false, holeRef = 3, holePar = hole.effectivePar, scene = scene, imagery = Fixtures.imagery(hole.ref), hasGpsFix = true),
             scene = scene,
-            onOpenMenu = {},
         )
     }
 }
@@ -67,7 +64,6 @@ fun HoleAfterTheFirstShot() {
                 scene = scene, imagery = Fixtures.imagery(hole.ref), hasGpsFix = true,
             ),
             scene = scene,
-            onOpenMenu = {},
         )
     }
 }
@@ -85,7 +81,6 @@ fun HoleApproachOverWater() {
                 scene = scene, imagery = Fixtures.imagery(hole.ref), hasGpsFix = true,
             ),
             scene = scene,
-            onOpenMenu = {},
         )
     }
 }
@@ -95,7 +90,7 @@ fun HoleApproachOverWater() {
 @Composable
 fun HoleWaitingForGps() {
     WatchPreview {
-        HoleUI(state = RoundViewState(loading = false, holeRef = 1, holePar = 4, hasGpsFix = false), scene = null, onOpenMenu = {})
+        HoleUI(state = RoundViewState(loading = false, holeRef = 1, holePar = 4, hasGpsFix = false), scene = null)
     }
 }
 
@@ -117,7 +112,6 @@ fun HoleMeasuringASpot() {
         HoleUI(
             state = RoundViewState(loading = false, holeRef = 3, holePar = hole.effectivePar, scene = scene, imagery = Fixtures.imagery(hole.ref), hasGpsFix = true, measure = measure),
             scene = scene,
-            onOpenMenu = {},
         )
     }
 }
@@ -135,7 +129,6 @@ fun HoleOnTheGreen() {
                 scene = scene, imagery = Fixtures.imagery(hole.ref), hasGpsFix = true, onGreen = true, closeToGreen = true,
             ),
             scene = scene,
-            onOpenMenu = {},
         )
     }
 }

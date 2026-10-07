@@ -10,6 +10,8 @@ data class AppSettings(
     val watchEnabled: Boolean = true,
     /** Ask for a thumbs up or down after each shot. */
     val rateHits: Boolean = true,
+    /** Download the aerial map images from Esri, and send them to the watch. Off, the maps are drawn from the hole's shapes alone, and nothing is fetched. */
+    val aerialImagery: Boolean = true,
     /** Debug builds only: use a virtual player instead of the GPS, moved with the arrows on the round screen. */
     val simulateLocation: Boolean = false,
     /** Debug builds only: keep the last course's map tiles after its round, so testing doesn't download them again. */

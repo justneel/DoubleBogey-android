@@ -72,7 +72,7 @@ fun RoundLookingAtAnotherHole() = Round(playing(4).copy(currentHoleRef = 3, isCu
 @Composable
 fun RoundSwingSetAside() = Round(
     playing(3, fraction = 0.4, shots = 1)
-        .copy(confirm = ConfirmState(ConfirmStep.Club, clubs, "7i", strokeNumber = 2, yardsToPin = 150, dismissed = true)),
+        .copy(confirm = ConfirmState(ConfirmStep.Club, clubs, "7i", strokeNumber = 2, yardsToPin = 150)),
 )
 
 @PreviewTest
@@ -110,7 +110,14 @@ private fun SheetOverMap(content: @Composable () -> Unit) = PhonePreview {
 @Preview(name = "Shot sheet, choose a club", device = PHONE)
 @Composable
 fun ShotSheetChooseAClub() = SheetOverMap {
-    ConfirmSheetContent(ConfirmState(ConfirmStep.Club, clubs, "7i", strokeNumber = 2, yardsToPin = 152), {}, {}, {})
+    ConfirmSheetContent(ConfirmState(ConfirmStep.Club, clubs, "7i", strokeNumber = 2, yardsToPin = 152), {}, {})
+}
+
+@PreviewTest
+@Preview(name = "Shot sheet, rating off", device = PHONE)
+@Composable
+fun ShotSheetRatingOff() = SheetOverMap {
+    ConfirmSheetContent(ConfirmState(ConfirmStep.Club, clubs, "7i", strokeNumber = 2, yardsToPin = 152, rateHits = false), {}, {})
 }
 
 @PreviewTest
@@ -118,8 +125,8 @@ fun ShotSheetChooseAClub() = SheetOverMap {
 @Composable
 fun ShotSheetRateTheHit() = SheetOverMap {
     ConfirmSheetContent(
-        ConfirmState(ConfirmStep.Rating, clubs, "7i", selectedClub = clubs.first { it.id == "7i" }, strokeNumber = 2, yardsToPin = 152, pendingCount = 2),
-        {}, {}, {},
+        ConfirmState(ConfirmStep.Rating, clubs, "7i", selectedClub = clubs.first { it.id == "7i" }, strokeNumber = 2, yardsToPin = 152),
+        {}, {},
     )
 }
 

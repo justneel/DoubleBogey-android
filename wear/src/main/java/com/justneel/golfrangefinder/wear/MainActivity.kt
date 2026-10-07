@@ -64,7 +64,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun WearApp(phoneOpens: Int) {
     GolfRangefinderTheme {
-        // The hole map uses the top of the screen for the hole header, so the clock is hidden.
+        // The clock is hidden by default, because the club picker and other screens put their own title at the top. The hole map and the pages beside it show it themselves.
         AppScaffold(timeText = {}) {
             val navController = rememberSwipeDismissableNavController()
             val route by navController.currentBackStackEntryAsState()

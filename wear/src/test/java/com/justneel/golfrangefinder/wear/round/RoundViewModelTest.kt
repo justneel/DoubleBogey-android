@@ -465,27 +465,24 @@ class RoundViewModelTest {
     }
 
     @Test
-    fun theNextHoleCanBeSkippedToAndTheHoleLeftBehindIsMarkedSkipped() = runTest(dispatcher) {
+    fun aLaterHoleCanBeMadeTheHoleInPlayAndTheHoleLeftBehindIsMarkedSkipped() = runTest(dispatcher) {
         val viewModel = createViewModel(backgroundScope)
         locations.emit(fix(tee))
-        assertThat(viewModel.uiState.value.canSkipHole).isTrue()
 
-        viewModel.onNextHole()
+        viewModel.onGoToHole(2)
 
         val state = viewModel.uiState.value
         assertThat(state.holeRef).isEqualTo(2)
         assertThat(state.scorecard.map { it.status }).containsExactly(RowStatus.Skipped, RowStatus.Current).inOrder()
         assertThat(state.scorecard[0].strokes).isNull()
         assertThat(state.scorecard[0].editable).isTrue()
-        // It's the last hole, so there's nowhere further to skip to.
-        assertThat(state.canSkipHole).isFalse()
     }
 
     @Test
     fun aSkippedHoleCanGetAScoreLater() = runTest(dispatcher) {
         val viewModel = createViewModel(backgroundScope)
         locations.emit(fix(tee))
-        viewModel.onNextHole()
+        viewModel.onGoToHole(2)
 
         viewModel.onEditScore(holeRef = 1, shots = 3, putts = 2)
 
