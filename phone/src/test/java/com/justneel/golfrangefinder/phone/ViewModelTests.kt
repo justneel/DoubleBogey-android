@@ -6,6 +6,7 @@ import com.justneel.golfrangefinder.phone.coursedetail.CourseDetailViewModel
 import com.justneel.golfrangefinder.phone.data.bag.ClubBagRepository
 import com.justneel.golfrangefinder.phone.data.course.CourseRepository
 import com.justneel.golfrangefinder.phone.data.location.CurrentLocationProvider
+import com.justneel.golfrangefinder.phone.data.network.NetworkMonitor
 import com.justneel.golfrangefinder.phone.nearby.LocationUnavailableException
 import com.justneel.golfrangefinder.phone.nearby.NearbyViewModel
 import com.justneel.golfrangefinder.shared.club.ClubBag
@@ -54,7 +55,7 @@ class ViewModelTests {
     fun nearbySearchFailsWithoutALocation() = runTest(dispatcher) {
         val locationProvider = mockk<CurrentLocationProvider>()
         coEvery { locationProvider.currentPosition() } returns null
-        val viewModel = NearbyViewModel(mockk(), locationProvider, starter)
+        val viewModel = NearbyViewModel(mockk(), locationProvider, starter, onlineNetwork)
 
         viewModel.search()
 
@@ -68,7 +69,7 @@ class ViewModelTests {
         val repo = mockk<CourseRepository>()
         val buchanan = CourseSummaryDto(5L, "Buchanan Fields", here, holeCount = 9, hasScorecard = true)
         coEvery { repo.search("buc") } returns listOf(buchanan)
-        val viewModel = NearbyViewModel(repo, mockk<CurrentLocationProvider>(), starter)
+        val viewModel = NearbyViewModel(repo, mockk<CurrentLocationProvider>(), starter, onlineNetwork)
 
         viewModel.onQueryChanged("bu")
         advanceTimeBy(1_000)
@@ -85,7 +86,7 @@ class ViewModelTests {
     fun keepingOnTypingOnlySearchesForTheLastText() = runTest(dispatcher) {
         val repo = mockk<CourseRepository>()
         coEvery { repo.search(any()) } returns emptyList()
-        val viewModel = NearbyViewModel(repo, mockk<CurrentLocationProvider>(), starter)
+        val viewModel = NearbyViewModel(repo, mockk<CurrentLocationProvider>(), starter, onlineNetwork)
 
         viewModel.onQueryChanged("buc")
         advanceTimeBy(100)
@@ -103,18 +104,72 @@ class ViewModelTests {
         coEvery { repo.findNearby(here) } returns listOf(nearby)
         val locationProvider = mockk<CurrentLocationProvider>()
         coEvery { locationProvider.currentPosition() } returns here
-        val viewModel = NearbyViewModel(repo, locationProvider, starter)
+        val viewModel = NearbyViewModel(repo, locationProvider, starter, onlineNetwork)
 
         viewModel.onQueryChanged("")
 
         assertThat(viewModel.uiState.value.search()).containsExactly(nearby)
     }
 
+    private val onlineNetwork = object : NetworkMonitor {
+        override val online = kotlinx.coroutines.flow.flowOf(true)
+    }
+
+    @Test
+    fun aFailedSearchRetriesAfterAPause() = runTest(dispatcher) {
+        val repo = mockk<CourseRepository>()
+        val nearby = CourseSummaryDto(5L, "Buchanan Fields", here, holeCount = 9, hasScorecard = true)
+        var calls = 0
+        coEvery { repo.findNearby(here) } answers { if (calls++ == 0) throw java.io.IOException("offline") else listOf(nearby) }
+        val locationProvider = mockk<CurrentLocationProvider>()
+        coEvery { locationProvider.currentPosition() } returns here
+        val viewModel = NearbyViewModel(repo, locationProvider, starter, onlineNetwork)
+
+        viewModel.search()
+        assertThat(viewModel.uiState.value.search).isInstanceOf(Fail::class.java)
+        advanceTimeBy(3_500)
+
+        assertThat(viewModel.uiState.value.search()).containsExactly(nearby)
+    }
+
+    @Test
+    fun aFailedSearchRetriesAtOnceWhenTheNetworkComesBack() = runTest(dispatcher) {
+        val repo = mockk<CourseRepository>()
+        val nearby = CourseSummaryDto(5L, "Buchanan Fields", here, holeCount = 9, hasScorecard = true)
+        var calls = 0
+        coEvery { repo.findNearby(here) } answers { if (calls++ == 0) throw java.io.IOException("offline") else listOf(nearby) }
+        val locationProvider = mockk<CurrentLocationProvider>()
+        coEvery { locationProvider.currentPosition() } returns here
+        val network = kotlinx.coroutines.flow.MutableStateFlow(true)
+        val monitor = object : NetworkMonitor { override val online = network }
+        val viewModel = NearbyViewModel(repo, locationProvider, starter, monitor)
+
+        network.value = false
+        viewModel.search()
+        assertThat(viewModel.uiState.value.search).isInstanceOf(Fail::class.java)
+        assertThat(viewModel.uiState.value.online).isFalse()
+        network.value = true
+
+        assertThat(viewModel.uiState.value.search()).containsExactly(nearby)
+    }
+
+    @Test
+    fun aRefusedTokenIsNotRetried() = runTest(dispatcher) {
+        val repo = mockk<CourseRepository>()
+        coEvery { repo.search(any()) } throws com.justneel.golfrangefinder.shared.api.ApiException(401, "no")
+        val viewModel = NearbyViewModel(repo, mockk<CurrentLocationProvider>(), starter, onlineNetwork)
+
+        viewModel.onQueryChanged("buc")
+        advanceTimeBy(60_000)
+
+        io.mockk.coVerify(exactly = 1) { repo.search(any()) }
+    }
+
     @Test
     fun aCourseWithSeveralTeesAsksWhichToPlayFromAndStartsFromTheChosenOne() = runTest(dispatcher) {
         val tees = listOf(com.justneel.golfrangefinder.shared.scorecard.Tee("white", "White"), com.justneel.golfrangefinder.shared.scorecard.Tee("blue", "Blue"))
         coEvery { starter.tees(5L) } returns tees
-        val viewModel = NearbyViewModel(mockk(), mockk<CurrentLocationProvider>(), starter)
+        val viewModel = NearbyViewModel(mockk(), mockk<CurrentLocationProvider>(), starter, onlineNetwork)
 
         viewModel.onCourseSelected(CourseSummaryDto(5L, "Test Course", here, holeCount = 9, hasScorecard = true))
 
@@ -132,7 +187,7 @@ class ViewModelTests {
     @Test
     fun aCourseWithOneTeeOrNoneStartsWithoutAsking() = runTest(dispatcher) {
         coEvery { starter.tees(5L) } returns listOf(com.justneel.golfrangefinder.shared.scorecard.Tee("white", "White"))
-        val viewModel = NearbyViewModel(mockk(), mockk<CurrentLocationProvider>(), starter)
+        val viewModel = NearbyViewModel(mockk(), mockk<CurrentLocationProvider>(), starter, onlineNetwork)
 
         viewModel.onCourseSelected(CourseSummaryDto(5L, "Test Course", here, holeCount = 9, hasScorecard = true))
 
@@ -143,7 +198,7 @@ class ViewModelTests {
     @Test
     fun closingTheTeeChoiceStartsNothing() = runTest(dispatcher) {
         coEvery { starter.tees(5L) } returns listOf(com.justneel.golfrangefinder.shared.scorecard.Tee("white", "White"), com.justneel.golfrangefinder.shared.scorecard.Tee("blue", "Blue"))
-        val viewModel = NearbyViewModel(mockk(), mockk<CurrentLocationProvider>(), starter)
+        val viewModel = NearbyViewModel(mockk(), mockk<CurrentLocationProvider>(), starter, onlineNetwork)
         viewModel.onCourseSelected(CourseSummaryDto(5L, "Test Course", here, holeCount = 9, hasScorecard = true))
 
         viewModel.onTeeChoiceDismissed()
@@ -154,7 +209,7 @@ class ViewModelTests {
 
     @Test
     fun selectingANearbyCourseStartsARound() = runTest(dispatcher) {
-        val viewModel = NearbyViewModel(mockk(), mockk<CurrentLocationProvider>(), starter)
+        val viewModel = NearbyViewModel(mockk(), mockk<CurrentLocationProvider>(), starter, onlineNetwork)
 
         viewModel.onCourseSelected(CourseSummaryDto(5L, "Test Course", here, holeCount = 9, hasScorecard = true))
 
@@ -165,7 +220,7 @@ class ViewModelTests {
 
     @Test
     fun theScreenForgetsTheStartOnceItMovedOn() = runTest(dispatcher) {
-        val viewModel = NearbyViewModel(mockk(), mockk<CurrentLocationProvider>(), starter)
+        val viewModel = NearbyViewModel(mockk(), mockk<CurrentLocationProvider>(), starter, onlineNetwork)
         viewModel.onCourseSelected(CourseSummaryDto(5L, "Test Course", here, holeCount = 9, hasScorecard = true))
 
         viewModel.onRoundStartHandled()
@@ -175,7 +230,7 @@ class ViewModelTests {
 
     @Test
     fun selectingACourseWithNoMapDataSaysSoWithoutStartingAnything() = runTest(dispatcher) {
-        val viewModel = NearbyViewModel(mockk(), mockk<CurrentLocationProvider>(), starter)
+        val viewModel = NearbyViewModel(mockk(), mockk<CurrentLocationProvider>(), starter, onlineNetwork)
 
         viewModel.onCourseSelected(CourseSummaryDto(7L, "Half Moon Bay Ocean", here, holeCount = 0, hasScorecard = true, mapped = false))
 
@@ -189,7 +244,7 @@ class ViewModelTests {
         coEvery { starter.start(7L) } throws com.justneel.golfrangefinder.shared.api.ApiException(
             404, "We don't have this course's data yet.", com.justneel.golfrangefinder.shared.api.ERROR_COURSE_NOT_MAPPED,
         )
-        val viewModel = NearbyViewModel(mockk(), mockk<CurrentLocationProvider>(), starter)
+        val viewModel = NearbyViewModel(mockk(), mockk<CurrentLocationProvider>(), starter, onlineNetwork)
 
         viewModel.onCourseSelected(CourseSummaryDto(7L, "Out of date", here, holeCount = 9, hasScorecard = false))
 
@@ -201,7 +256,7 @@ class ViewModelTests {
     @Test
     fun aFailureStartingTheRoundIsShown() = runTest(dispatcher) {
         coEvery { starter.start(5L) } throws RuntimeException("All Overpass endpoints failed")
-        val viewModel = NearbyViewModel(mockk(), mockk<CurrentLocationProvider>(), starter)
+        val viewModel = NearbyViewModel(mockk(), mockk<CurrentLocationProvider>(), starter, onlineNetwork)
 
         viewModel.onCourseSelected(CourseSummaryDto(5L, "Test Course", here, holeCount = 9, hasScorecard = true))
 
@@ -212,7 +267,7 @@ class ViewModelTests {
     @Test
     fun startingWhileARoundIsUnderwayIsReportedAsThat() = runTest(dispatcher) {
         coEvery { starter.start(5L) } throws RoundInProgressException()
-        val viewModel = NearbyViewModel(mockk(), mockk<CurrentLocationProvider>(), starter)
+        val viewModel = NearbyViewModel(mockk(), mockk<CurrentLocationProvider>(), starter, onlineNetwork)
 
         viewModel.onCourseSelected(CourseSummaryDto(5L, "Test Course", here, holeCount = 9, hasScorecard = true))
 

@@ -54,6 +54,7 @@ import com.justneel.golfrangefinder.phone.Success
 import com.justneel.golfrangefinder.phone.ui.SectionTitle
 import com.justneel.golfrangefinder.phone.ui.WhiteCard
 import com.justneel.golfrangefinder.shared.api.ApiException
+import java.io.IOException
 import com.justneel.golfrangefinder.shared.api.CourseSummaryDto
 
 /** Finds golf courses near the phone, or by name. Tapping one downloads it, if needed, and starts a round. */
@@ -112,7 +113,7 @@ class NearbyUI(
                         Results(search(), state, onCourseSelected)
                     }
                     is Fail -> Column(Modifier.align(Alignment.Center).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                        Message(stringResource(errorMessage(search.error)))
+                        Message(stringResource(errorMessage(search.error, state.online)))
                         PillButton(stringResource(R.string.try_again), onRetry)
                     }
                     else -> CircularProgressIndicator(Modifier.align(Alignment.Center), color = MaterialTheme.colorScheme.primary)
@@ -175,6 +176,7 @@ class NearbyUI(
             }
             if (state.roundInProgress) item { Message(stringResource(R.string.round_already_in_progress), error = true) }
             if (state.courseNotMapped) item { Message(stringResource(R.string.course_not_mapped_error), error = true) }
+            if (state.downloadNetworkError) item { Message(stringResource(if (state.online) R.string.server_unreachable_start else R.string.network_offline_start), error = true) }
             state.downloadError?.let { error -> item { Message(error, error = true) } }
             item {
                 WhiteCard {
@@ -234,9 +236,10 @@ class NearbyUI(
         ) { Text(label, color = MaterialTheme.colorScheme.onPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold) }
     }
 
-    private fun errorMessage(error: Throwable): Int = when {
+    private fun errorMessage(error: Throwable, online: Boolean): Int = when {
         error is LocationUnavailableException -> R.string.location_unavailable
         error is ApiException && error.status == 401 -> R.string.server_wrong_token
+        !online || error is IOException -> R.string.network_offline
         else -> R.string.server_unreachable
     }
 

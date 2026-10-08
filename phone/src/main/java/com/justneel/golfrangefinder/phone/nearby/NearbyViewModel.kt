@@ -9,8 +9,10 @@ import com.justneel.golfrangefinder.phone.Success
 import com.justneel.golfrangefinder.phone.Uninitialized
 import com.justneel.golfrangefinder.phone.data.course.CourseRepository
 import com.justneel.golfrangefinder.phone.data.location.CurrentLocationProvider
+import com.justneel.golfrangefinder.phone.data.network.NetworkMonitor
 import com.justneel.golfrangefinder.phone.round.session.CourseRoundStarter
 import com.justneel.golfrangefinder.phone.round.session.RoundInProgressException
+import com.justneel.golfrangefinder.shared.api.ApiException
 import com.justneel.golfrangefinder.shared.api.CourseSummaryDto
 import com.justneel.golfrangefinder.shared.scorecard.Tee
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -22,6 +24,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.io.IOException
 import javax.inject.Inject
 
 /** Why a search found nothing useful. */
@@ -35,6 +38,10 @@ data class NearbyViewState(
     val roundStarted: Boolean = false,
     val roundInProgress: Boolean = false,
     val downloadError: String? = null,
+    /** Starting the round failed because the network or the server couldn't be reached. */
+    val downloadNetworkError: Boolean = false,
+    /** False while the phone has no internet connection. */
+    val online: Boolean = true,
     /** The player tried to download a course the server has no map data for yet. */
     val courseNotMapped: Boolean = false,
     /** What the player typed in the search box. */
@@ -51,6 +58,7 @@ class NearbyViewModel @Inject constructor(
     private val courseRepository: CourseRepository,
     private val locationProvider: CurrentLocationProvider,
     private val roundStarter: CourseRoundStarter,
+    private val networkMonitor: NetworkMonitor,
 ) : ViewModel() {
 
     private val uiStateFlow = MutableStateFlow(NearbyViewState())
@@ -58,6 +66,22 @@ class NearbyViewModel @Inject constructor(
 
     /** The search in progress. Starting another one cancels it, so an old answer never replaces a newer one. */
     private var searchJob: Job? = null
+
+    /** The text of the search in progress, or null for courses near the phone. */
+    private var lastName: String? = null
+
+    init {
+        viewModelScope.launch {
+            var wasOnline = true
+            networkMonitor.online.collect { online ->
+                uiStateFlow.update { it.copy(online = online) }
+                // When the network comes back, try again at once instead of waiting for the next timed retry.
+                val failure = (uiStateFlow.value.search as? Fail)?.error
+                if (online && !wasOnline && failure != null && isRetryable(failure)) startSearch(lastName)
+                wasOnline = online
+            }
+        }
+    }
 
     /**
      * Keeps the search box. Once there are [MIN_LETTERS] letters, it searches by name after a short pause, so the
@@ -69,11 +93,7 @@ class NearbyViewModel @Inject constructor(
         when {
             trimmed.isEmpty() -> search()
             trimmed.length >= MIN_LETTERS -> {
-                searchJob?.cancel()
-                searchJob = viewModelScope.launch {
-                    delay(TYPING_PAUSE_MS)
-                    runNameSearch(trimmed)
-                }
+                startSearch(trimmed, TYPING_PAUSE_MS)
             }
         }
     }
@@ -81,17 +101,46 @@ class NearbyViewModel @Inject constructor(
     /** Searches the server by name. An empty search goes back to courses near the phone. */
     fun searchByName() {
         val text = uiStateFlow.value.query.trim()
-        if (text.isEmpty()) return search()
-        searchJob?.cancel()
-        searchJob = viewModelScope.launch { runNameSearch(text) }
+        startSearch(text.ifEmpty { null })
     }
 
-    private suspend fun runNameSearch(text: String) {
-        uiStateFlow.update { it.copy(search = Loading(it.search())) }
-        val result = catching { courseRepository.search(text) }
-        uiStateFlow.update {
-            it.copy(search = result.fold({ list -> Success(list) }, { error -> Fail(error, it.search()) }))
+    /**
+     * Runs a search, by name or (with a null [name]) around the phone. If it fails for a reason that can pass, such as
+     * no network or a server error, it tries again after a growing pause, up to [MAX_RETRIES] times.
+     */
+    private fun startSearch(name: String?, pauseMs: Long = 0) {
+        searchJob?.cancel()
+        lastName = name
+        searchJob = viewModelScope.launch {
+            delay(pauseMs)
+            var attempt = 0
+            while (true) {
+                // A retry keeps the error on screen until it has an answer, so the message doesn't flicker.
+                if (attempt == 0) uiStateFlow.update { it.copy(search = Loading(it.search())) }
+                val result = catching {
+                    if (name != null) {
+                        courseRepository.search(name)
+                    } else {
+                        val position = locationProvider.currentPosition() ?: throw LocationUnavailableException()
+                        courseRepository.findNearby(position)
+                    }
+                }
+                uiStateFlow.update {
+                    it.copy(search = result.fold({ list -> Success(list) }, { error -> Fail(error, it.search()) }))
+                }
+                val error = result.exceptionOrNull() ?: return@launch
+                if (!isRetryable(error) || attempt >= MAX_RETRIES) return@launch
+                delay(minOf(RETRY_BASE_MS shl attempt, RETRY_MAX_MS))
+                attempt++
+            }
         }
+    }
+
+    /** A missing location or a refused token won't fix itself. A lost network or a server error might. */
+    private fun isRetryable(error: Throwable): Boolean = when (error) {
+        is LocationUnavailableException -> false
+        is ApiException -> error.status >= 500
+        else -> true
     }
 
     /** Like [runCatching], but a cancelled search stays cancelled instead of showing up as a failure. */
@@ -105,19 +154,7 @@ class NearbyViewModel @Inject constructor(
         }
 
     /** Searches around the phone's position. Call again after the user grants location permission. */
-    fun search() {
-        searchJob?.cancel()
-        uiStateFlow.update { it.copy(search = Loading(it.search())) }
-        searchJob = viewModelScope.launch {
-            val result = catching {
-                val position = locationProvider.currentPosition() ?: throw LocationUnavailableException()
-                courseRepository.findNearby(position)
-            }
-            uiStateFlow.update {
-                it.copy(search = result.fold({ list -> Success(list) }, { error -> Fail(error, it.search()) }))
-            }
-        }
-    }
+    fun search() = startSearch(null)
 
     /** Downloads the course if the phone doesn't have it, then starts a round on it. */
     fun onCourseSelected(course: CourseSummaryDto) {
@@ -127,7 +164,7 @@ class NearbyViewModel @Inject constructor(
             uiStateFlow.update { it.copy(courseNotMapped = true, downloadError = null, roundInProgress = false) }
             return
         }
-        uiStateFlow.update { it.copy(starting = course.id, downloadError = null, courseNotMapped = false, roundInProgress = false) }
+        uiStateFlow.update { it.copy(starting = course.id, downloadError = null, downloadNetworkError = false, courseNotMapped = false, roundInProgress = false) }
         viewModelScope.launch {
             // A course with more than one tee asks which to play from. With one or none there's nothing to choose.
             val tees = runCatching { roundStarter.tees(course.id) }
@@ -152,7 +189,8 @@ class NearbyViewModel @Inject constructor(
     private suspend fun finishStarting(earlier: Throwable?, start: suspend () -> Unit) {
         val result = if (earlier != null) Result.failure(earlier) else runCatching { start() }
         val error = result.exceptionOrNull()
-        val notMapped = (error as? com.justneel.golfrangefinder.shared.api.ApiException)?.isCourseNotMapped == true
+        val notMapped = (error as? ApiException)?.isCourseNotMapped == true
+        val network = error != null && !notMapped && error !is RoundInProgressException && (error is IOException || !uiStateFlow.value.online || (error is ApiException && error.status >= 500))
         uiStateFlow.update {
             it.copy(
                 starting = null,
@@ -160,7 +198,8 @@ class NearbyViewModel @Inject constructor(
                 roundInProgress = error is RoundInProgressException,
                 // The server can still say a course has no data, if the list was out of date.
                 courseNotMapped = notMapped,
-                downloadError = error?.takeUnless { e -> notMapped || e is RoundInProgressException }?.let { e -> e.message ?: "Couldn't start the round" },
+                downloadNetworkError = network,
+                downloadError = error?.takeUnless { e -> notMapped || network || e is RoundInProgressException }?.let { e -> e.message ?: "Couldn't start the round" },
             )
         }
     }
@@ -174,5 +213,10 @@ class NearbyViewModel @Inject constructor(
 
         /** How long the player has to stop typing before the search starts. */
         const val TYPING_PAUSE_MS = 300L
+
+        /** Automatic retries of a failed search, with pauses of 3 s, 6 s, 12 s, then 30 s. */
+        const val MAX_RETRIES = 8
+        const val RETRY_BASE_MS = 3_000L
+        const val RETRY_MAX_MS = 30_000L
     }
 }

@@ -34,6 +34,8 @@ import com.justneel.golfrangefinder.phone.data.server.ApiProvider
 import com.justneel.golfrangefinder.phone.data.server.DataStoreServerSettingsRepository
 import com.justneel.golfrangefinder.phone.data.server.ServerSettingsRepository
 import com.justneel.golfrangefinder.phone.data.server.SettingsApiProvider
+import com.justneel.golfrangefinder.phone.data.network.ConnectivityNetworkMonitor
+import com.justneel.golfrangefinder.phone.data.network.NetworkMonitor
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -65,6 +67,9 @@ internal interface RepositoryModule {
 
     @Binds
     fun apiProvider(impl: SettingsApiProvider): ApiProvider
+
+    @Binds
+    fun networkMonitor(impl: ConnectivityNetworkMonitor): NetworkMonitor
 
     @Binds
     fun currentLocationProvider(impl: FusedCurrentLocationProvider): CurrentLocationProvider

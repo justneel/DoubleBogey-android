@@ -91,3 +91,12 @@ fun NearbyNoLocation() {
         NearbyUI(unused(), onBack = {}).Content(NearbyViewState(search = Fail(LocationUnavailableException())), onCourseSelected = {}, onRetry = {})
     }
 }
+
+@PreviewTest
+@Preview(name = "Nearby courses, offline", device = PHONE)
+@Composable
+fun NearbyOffline() {
+    PhonePreview {
+        NearbyUI(unused(), onBack = {}).Content(NearbyViewState(search = Fail(java.io.IOException("offline")), online = false), onCourseSelected = {}, onRetry = {})
+    }
+}
