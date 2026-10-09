@@ -19,6 +19,7 @@ import com.justneel.golfrangefinder.phone.rounds.ClubStatsRow
 import com.justneel.golfrangefinder.phone.rounds.RoundsData
 import com.justneel.golfrangefinder.phone.rounds.RoundsUI
 import com.justneel.golfrangefinder.phone.rounds.RoundsViewState
+import com.justneel.golfrangefinder.phone.licenses.LicensesUI
 import com.justneel.golfrangefinder.phone.settings.SettingsUI
 import com.justneel.golfrangefinder.phone.settings.SettingsViewState
 import com.justneel.golfrangefinder.shared.club.ClubBag
@@ -155,4 +156,11 @@ fun SettingsDebugBuild() {
 @Composable
 fun SettingsRelease() {
     PhonePreview { SettingsUI(unused()).Content(SettingsViewState(watchEnabled = true, rateHits = false)) }
+}
+
+@PreviewTest
+@Preview(name = "Licenses and attributions", device = PHONE)
+@Composable
+fun LicensesScreen() {
+    PhonePreview { LicensesUI(onBack = {}).Content() }
 }

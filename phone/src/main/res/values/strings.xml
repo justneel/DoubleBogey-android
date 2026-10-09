@@ -11,6 +11,16 @@
     <string name="setting_imagery_hint">Download aerial photos of each hole from Esri, and send them to the watch. When this is off, nothing is downloaded and the maps are drawn from the hole\'s shapes. It applies to rounds you start after you change it.</string>
     <string name="setting_rate_title">Rate each hit</string>
     <string name="setting_rate_hint">After a shot, give it a thumbs up or down. Good and bad hits are averaged apart. When this is off, every shot counts as a good hit.</string>
+    <string name="setting_licenses_title">Licenses and attributions</string>
+    <string name="setting_licenses_hint">Credits for the course data, aerial photos, and software this app uses.</string>
+    <string name="setting_licenses_open">Open</string>
+    <string name="licenses_intro">Course data and aerial photos come from the sources below. They ask for these credits and licenses. The app is built with the open-source software listed after them.</string>
+    <string name="licenses_data_section">Course data and imagery</string>
+    <string name="licenses_software_section">Open-source software</string>
+    <string name="licenses_license_label">License: %1$s</string>
+    <string name="licenses_open_link">Open the website</string>
+    <string name="licenses_show_text">Show the Apache License 2.0</string>
+    <string name="licenses_hide_text">Hide the license text</string>
     <string name="debug_section">Debug builds</string>
     <string name="setting_simulate_title">Simulate location</string>
     <string name="imagery_attribution">Imagery: Esri, Vantor, Earthstar Geographics, and the GIS User Community</string>

@@ -39,6 +39,10 @@ data class RoundSummaryRoute(val roundId: String)
 @Serializable
 object SettingsRoute
 
+/** The credits and licenses the app has to show. Opens from Settings. */
+@Serializable
+object LicensesRoute
+
 /** The debug log screen. Only debug builds can reach it. */
 @Serializable
 object DebugLogRoute

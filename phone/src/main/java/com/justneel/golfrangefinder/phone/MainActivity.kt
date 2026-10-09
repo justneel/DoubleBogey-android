@@ -43,6 +43,7 @@ import com.justneel.golfrangefinder.phone.summary.RoundSummaryViewModel
 import com.justneel.golfrangefinder.phone.rounddetail.RoundDetailUI
 import com.justneel.golfrangefinder.phone.rounddetail.RoundDetailViewModel
 import com.justneel.golfrangefinder.phone.rounds.RoundsUI
+import com.justneel.golfrangefinder.phone.licenses.LicensesUI
 import com.justneel.golfrangefinder.phone.settings.SettingsUI
 import com.justneel.golfrangefinder.phone.settings.SettingsViewModel
 import com.justneel.golfrangefinder.phone.rounds.RoundsViewModel
@@ -136,7 +137,14 @@ private fun PhoneApp() {
                 }
                 composable<SettingsRoute> {
                     val viewModel: SettingsViewModel = hiltViewModel()
-                    SettingsUI(viewModel, onOpenDebugLog = { navController.navigate(DebugLogRoute) }).Content()
+                    SettingsUI(
+                        viewModel,
+                        onOpenDebugLog = { navController.navigate(DebugLogRoute) },
+                        onOpenLicenses = { navController.navigate(LicensesRoute) },
+                    ).Content()
+                }
+                composable<LicensesRoute> {
+                    LicensesUI(onBack = { navController.popBackStack() }).Content()
                 }
                 composable<DebugLogRoute> {
                     DebugLogUI(onBack = { navController.popBackStack() }).Content()

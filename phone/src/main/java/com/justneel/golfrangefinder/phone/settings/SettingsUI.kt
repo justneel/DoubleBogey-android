@@ -38,8 +38,12 @@ import com.justneel.golfrangefinder.phone.ui.SectionTitle
 import com.justneel.golfrangefinder.phone.ui.WhiteCard
 import com.justneel.golfrangefinder.shared.api.ApiException
 
-/** The app's settings: the watch, how shots are recorded, and, in debug builds, the server's token. */
-class SettingsUI(private val viewModel: SettingsViewModel, private val onOpenDebugLog: () -> Unit = {}) {
+/** The app's settings: the watch, how shots are recorded, the credits and licenses, and, in debug builds, the debug switches. */
+class SettingsUI(
+    private val viewModel: SettingsViewModel,
+    private val onOpenDebugLog: () -> Unit = {},
+    private val onOpenLicenses: () -> Unit = {},
+) {
     @Composable
     fun Content() {
         val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -63,6 +67,15 @@ class SettingsUI(private val viewModel: SettingsViewModel, private val onOpenDeb
                 SwitchRow(stringResource(R.string.setting_rate_title), stringResource(R.string.setting_rate_hint), state.rateHits, viewModel::onRateHitsChanged)
                 HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
                 SwitchRow(stringResource(R.string.setting_imagery_title), stringResource(R.string.setting_imagery_hint), state.aerialImagery, viewModel::onAerialImageryChanged)
+            }
+            WhiteCard {
+                Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                        Text(stringResource(R.string.setting_licenses_title), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                        Text(stringResource(R.string.setting_licenses_hint), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    OutlinedButton(onClick = onOpenLicenses) { Text(stringResource(R.string.setting_licenses_open)) }
+                }
             }
             if (state.showDebug) Debug(state)
         }
