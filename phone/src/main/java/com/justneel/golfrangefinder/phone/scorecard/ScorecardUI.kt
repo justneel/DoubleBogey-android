@@ -190,7 +190,7 @@ class ScorecardUI(
                     Text("${row.yards}", color = if (upcoming) textColor else muted, fontSize = 14.sp)
                 }
             }
-            Text("${row.par}", Modifier.width(46.dp), textAlign = TextAlign.Center, color = textColor)
+            Text(row.par?.toString() ?: "–", Modifier.width(46.dp), textAlign = TextAlign.Center, color = textColor)
             Text(row.putts?.toString() ?: "·", Modifier.width(52.dp), textAlign = TextAlign.Center, color = if (row.putts == null) muted.copy(alpha = 0.6f) else textColor)
             Box(Modifier.width(52.dp), contentAlignment = Alignment.Center) {
                 if (upcoming) Text("·", color = muted.copy(alpha = 0.6f)) else ScoreMark(row.strokes, row.par)
@@ -199,8 +199,9 @@ class ScorecardUI(
     }
 
     @Composable
-    private fun toParText(scoreToPar: Int, holesPlayed: Int): String = when {
+    private fun toParText(scoreToPar: Int?, holesPlayed: Int): String = when {
         holesPlayed == 0 -> stringResource(R.string.even_par)
+        scoreToPar == null -> "–"
         scoreToPar > 0 -> "+$scoreToPar"
         scoreToPar < 0 -> "$scoreToPar"
         else -> stringResource(R.string.even_par)

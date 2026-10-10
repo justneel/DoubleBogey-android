@@ -417,7 +417,7 @@ class RoundViewModel @Inject constructor(
             hasRound = true,
             hole = viewed,
             holeRef = viewed.ref,
-            par = viewed.effectivePar,
+            par = viewed.par,
             lengthYards = viewed.lengthYards.roundToInt(),
             isCurrentHole = viewed.ref == playing.ref,
             editingPastHole = editing,

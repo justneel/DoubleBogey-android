@@ -23,7 +23,8 @@ import javax.inject.Inject
 data class LiveRound(
     val courseName: String?,
     val holeRef: Int,
-    val par: Int,
+    /** Null when neither the scorecard nor the map gives the hole's par. */
+    val par: Int?,
     val holesDone: Int,
     val strokes: Int,
     val putts: Int,
@@ -89,7 +90,7 @@ class HomeViewModel @Inject constructor(
                         liveRound = round?.let { r ->
                             val done = RoundEngine.toRound(r, finishedAtMs = null)
                             LiveRound(
-                                courseName = r.course.name, holeRef = r.currentHole.ref, par = r.currentHole.effectivePar,
+                                courseName = r.course.name, holeRef = r.currentHole.ref, par = r.currentHole.par,
                                 holesDone = done.holes.size, strokes = done.totalStrokes, putts = done.totalPutts, scoreToPar = done.scoreToPar,
                             )
                         },

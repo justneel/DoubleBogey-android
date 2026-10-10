@@ -35,7 +35,7 @@ private val clubs = ClubBag.Default.clubs.map { ClubOption(it.id, it.name, it.sh
 private fun playing(holeRef: Int, fraction: Double = 0.0, shots: Int = 0, lastShotYards: Int? = null): RoundViewState {
     val hole = Fixtures.course.holes.first { it.ref == holeRef }
     return RoundViewState(
-        loading = false, hasRound = true, hole = hole, holeRef = holeRef, par = hole.effectivePar,
+        loading = false, hasRound = true, hole = hole, holeRef = holeRef, par = hole.par ?: 4,
         lengthYards = hole.lengthYards.roundToInt(), currentHoleRef = holeRef,
         canGoToPreviousHole = holeRef > 1, canGoToNextHole = true,
         shotsOnHole = shots, lastShotYards = lastShotYards,

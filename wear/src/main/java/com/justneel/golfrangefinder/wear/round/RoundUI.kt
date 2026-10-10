@@ -110,7 +110,7 @@ class RoundUI(
                 } else {
                     ScoreCountersUI(
                         key = row.holeRef,
-                        title = stringResource(R.string.hole_and_par, row.holeRef, row.par),
+                        title = if (row.par != null) stringResource(R.string.hole_and_par, row.holeRef, row.par) else stringResource(R.string.hole_number, row.holeRef),
                         initialShots = row.shots ?: 0,
                         initialPutts = row.putts ?: state.puttSuggestion,
                         onSave = { shots, putts ->

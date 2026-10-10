@@ -49,12 +49,13 @@ class RoundViewModelTest {
     private val tee = LatLng(37.98, -122.06)
     private fun north(p: LatLng, meters: Double) = LatLng(p.lat + meters / 111_195.0, p.lon)
 
-    private fun hole(ref: Int, lengthMeters: Double = 300.0): Hole {
+    private fun hole(ref: Int, lengthMeters: Double = 300.0, par: Int? = 4): Hole {
         val start = tee.copy(lon = tee.lon + ref * 0.01)
         val green = north(start, lengthMeters)
         return Hole(
             ref = ref,
             line = listOf(start, green),
+            par = par,
             green = listOf(
                 green.copy(lon = green.lon - 0.0001), green.copy(lon = green.lon + 0.0001),
                 north(green, 15.0).copy(lon = green.lon + 0.0001), north(green, 15.0).copy(lon = green.lon - 0.0001),

@@ -270,7 +270,7 @@ class RoundViewModel @Inject constructor(
             onGreen = tracking.onGreen,
             holeRef = hole.ref,
             holeLengthYards = hole.lengthYards.roundToInt(),
-            holePar = hole.effectivePar,
+            holePar = hole.par,
             shots = state.shots.size,
             scene = scene,
             measure = if (confirming) uiStateFlow.value.measure else scene?.let { s -> measureOf(s, hole, tracking.position) },
@@ -370,7 +370,7 @@ class RoundViewModel @Inject constructor(
             val score = scores[hole.ref]
             ScorecardRow(
                 holeRef = hole.ref,
-                par = hole.effectivePar,
+                par = hole.par,
                 shots = score?.let { it.shots.size + it.strokeAdjustment },
                 putts = score?.putts,
                 status = when {
@@ -396,7 +396,7 @@ class RoundViewModel @Inject constructor(
         if (arrivedAtTeeOf == hole.ref || !HoleTracker.isWalkingToTee(LiveRound(state, tracking))) return null
         return NextTeeState(
             holeRef = hole.ref,
-            par = hole.effectivePar,
+            par = hole.par,
             scene = WalkLayout.build(hole, position, accuracyMeters?.toDouble(), headingDegrees = trueHeading(position)),
         )
     }

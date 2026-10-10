@@ -26,7 +26,8 @@ data class ConfirmState(
 
 data class NextTeeState(
     val holeRef: Int,
-    val par: Int,
+    /** Null when neither the scorecard nor the map gives the hole's par. */
+    val par: Int?,
     val scene: WalkScene,
 ) {
     val yards: Int get() = scene.yardsToTee
@@ -47,7 +48,7 @@ enum class RowStatus {
 }
 
 /** One hole on the scorecard. [shots] and [putts] are null until the hole has a score. */
-data class ScorecardRow(val holeRef: Int, val par: Int, val shots: Int?, val putts: Int?, val status: RowStatus) {
+data class ScorecardRow(val holeRef: Int, val par: Int?, val shots: Int?, val putts: Int?, val status: RowStatus) {
     val strokes: Int? get() = if (shots != null && putts != null) shots + putts else null
 
     /** True for a hole whose score can be fixed or entered: an earlier hole. */
@@ -61,7 +62,8 @@ data class RoundViewState(
     val onGreen: Boolean = false,
     val holeRef: Int = 1,
     val holeLengthYards: Int = 0,
-    val holePar: Int = 4,
+    /** Null when neither the scorecard nor the map gives the hole's par. */
+    val holePar: Int? = null,
     /** Confirmed shots on this hole. */
     val shots: Int = 0,
     /** How far the previous shot went, once the player has walked to the ball. */

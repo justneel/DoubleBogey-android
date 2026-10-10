@@ -83,7 +83,7 @@ internal fun Modifier.glass(shape: Shape = RoundedCornerShape(22.dp), solid: Boo
 
 /** The hole number, par, and length, at the top left of the map. */
 @Composable
-internal fun HoleChip(holeRef: Int, par: Int, lengthYards: Int, modifier: Modifier = Modifier) {
+internal fun HoleChip(holeRef: Int, par: Int?, lengthYards: Int, modifier: Modifier = Modifier) {
     Row(modifier.glass().padding(start = 14.dp, end = 18.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Column {
             Text(stringResource(R.string.hole_label).uppercase(), color = OnDarkMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
@@ -92,7 +92,7 @@ internal fun HoleChip(holeRef: Int, par: Int, lengthYards: Int, modifier: Modifi
         Spacer(Modifier.width(14.dp))
         Box(Modifier.width(1.dp).height(38.dp).background(GlassBorder))
         Spacer(Modifier.width(14.dp))
-        Text(stringResource(R.string.par_and_yards, par, lengthYards), color = OnDark, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        Text(if (par != null) stringResource(R.string.par_and_yards, par, lengthYards) else stringResource(R.string.yards_value, lengthYards), color = OnDark, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -252,9 +252,11 @@ internal fun PuttsPanel(state: RoundViewState, onShotsChanged: (Int) -> Unit, on
         Text(
             buildAnnotatedString {
                 append(stringResource(R.string.hole_title, state.holeRef))
-                withStyle(SpanStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = OnDarkMuted)) {
-                    append(" · ")
-                    append(stringResource(R.string.par_label, state.par))
+                if (state.par != null) {
+                    withStyle(SpanStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = OnDarkMuted)) {
+                        append(" · ")
+                        append(stringResource(R.string.par_label, state.par))
+                    }
                 }
             },
             color = OnDark, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold,

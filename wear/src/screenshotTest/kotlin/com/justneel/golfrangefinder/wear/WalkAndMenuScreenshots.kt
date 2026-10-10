@@ -14,7 +14,7 @@ private fun nextTee(headingDegrees: Double?): NextTeeState {
     val next = Fixtures.hole(2)
     // The player stands at the green of hole 1 and walks to the tee of hole 2.
     val player = finished.line.last()
-    return NextTeeState(holeRef = next.ref, par = next.effectivePar, scene = WalkLayout.build(next, player, headingDegrees = headingDegrees))
+    return NextTeeState(holeRef = next.ref, par = (next.par ?: 4), scene = WalkLayout.build(next, player, headingDegrees = headingDegrees))
 }
 
 @PreviewTest

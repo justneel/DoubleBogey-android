@@ -11,14 +11,14 @@ import com.justneel.golfrangefinder.wear.R
 @Composable
 fun GreenUI(
     holeRef: Int,
-    par: Int,
+    par: Int?,
     recordedShots: Int,
     suggestedPutts: Int,
     onSave: (putts: Int, strokeAdjustment: Int) -> Unit,
 ) {
     ScoreCountersUI(
         key = holeRef,
-        title = stringResource(R.string.hole_and_par, holeRef, par),
+        title = if (par != null) stringResource(R.string.hole_and_par, holeRef, par) else stringResource(R.string.hole_number, holeRef),
         initialShots = recordedShots,
         initialPutts = suggestedPutts,
         onSave = { shots, putts -> onSave(putts, shots - recordedShots) },

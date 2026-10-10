@@ -30,7 +30,8 @@ fun HolesPageUI(rows: List<ScorecardRow>, onSelect: (ScorecardRow) -> Unit) {
     val listState = rememberTransformingLazyColumnState()
     val played = rows.filter { it.strokes != null }
     val strokes = played.sumOf { it.strokes ?: 0 }
-    val toPar = strokes - played.sumOf { it.par }
+    // The score reads against par only when every hole played has a known par.
+    val toPar = if (played.any { it.par == null }) null else strokes - played.sumOf { it.par ?: 0 }
     val currentIndex = rows.indexOfFirst { it.status == RowStatus.Current }
     // Opens on the hole in play, and follows it when it changes. The header and totals come first in the list.
     LaunchedEffect(currentIndex) {
@@ -41,7 +42,7 @@ fun HolesPageUI(rows: List<ScorecardRow>, onSelect: (ScorecardRow) -> Unit) {
             item { ListHeader { Text(stringResource(R.string.holes_title)) } }
             item {
                 Text(
-                    stringResource(R.string.scorecard_totals, strokes, signed(toPar)),
+                    if (toPar != null) stringResource(R.string.scorecard_totals, strokes, signed(toPar)) else stringResource(R.string.scorecard_strokes, strokes),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                 )
@@ -59,16 +60,7 @@ fun HolesPageUI(rows: List<ScorecardRow>, onSelect: (ScorecardRow) -> Unit) {
                     // The hole in play is filled. The others are tonal, so it stands out.
                     colors = if (row.status == RowStatus.Current) ButtonDefaults.buttonColors() else ButtonDefaults.filledTonalButtonColors(),
                     label = { Text(stringResource(R.string.hole_number, row.holeRef)) },
-                    secondaryLabel = {
-                        Text(
-                            when (row.status) {
-                                RowStatus.Played -> stringResource(R.string.scorecard_row_played, row.strokes ?: 0, row.par)
-                                RowStatus.Skipped -> stringResource(R.string.scorecard_row_skipped, row.par)
-                                RowStatus.Current -> stringResource(R.string.scorecard_row_current, row.par)
-                                RowStatus.Upcoming -> stringResource(R.string.scorecard_row_upcoming, row.par)
-                            },
-                        )
-                    },
+                    secondaryLabel = rowDetail(row)?.let { detail -> { Text(detail) } },
                 )
             }
         }
@@ -104,6 +96,18 @@ fun ActionsPageUI(actions: RoundActions) {
 private fun ActionButton(label: Int, onClick: () -> Unit) {
     Button(onClick = onClick, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.filledTonalButtonColors()) {
         Text(stringResource(label))
+    }
+}
+
+/** What goes under a hole's name: its score and par, or what is known of them. Nothing when a hole not yet played has no known par. */
+@Composable
+private fun rowDetail(row: ScorecardRow): String? {
+    val par = row.par
+    return when (row.status) {
+        RowStatus.Played -> if (par != null) stringResource(R.string.scorecard_row_played, row.strokes ?: 0, par) else stringResource(R.string.scorecard_row_played_no_par, row.strokes ?: 0)
+        RowStatus.Skipped -> if (par != null) stringResource(R.string.scorecard_row_skipped, par) else stringResource(R.string.scorecard_row_skipped_no_par)
+        RowStatus.Current -> if (par != null) stringResource(R.string.scorecard_row_current, par) else stringResource(R.string.scorecard_row_current_no_par)
+        RowStatus.Upcoming -> par?.let { stringResource(R.string.scorecard_row_upcoming, it) }
     }
 }
 

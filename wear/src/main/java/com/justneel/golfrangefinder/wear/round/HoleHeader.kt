@@ -20,11 +20,11 @@ import com.justneel.golfrangefinder.wear.R
  * first shot, which shot this is and how far the last one went. The map is drawn to the right of it ([com.justneel.golfrangefinder.shared.scene.SceneFrame.Watch]).
  */
 @Composable
-fun HoleInfoList(holeRef: Int, par: Int, yardsToPin: Int? = null, strokeNumber: Int? = null, lastShotYards: Int? = null, modifier: Modifier = Modifier) {
+fun HoleInfoList(holeRef: Int, par: Int?, yardsToPin: Int? = null, strokeNumber: Int? = null, lastShotYards: Int? = null, modifier: Modifier = Modifier) {
     val bright = Color(0xFFE6ECE6)
     Column(modifier.background(Color(0xB30B1A12), RoundedCornerShape(14.dp)).padding(horizontal = 8.dp, vertical = 6.dp)) {
         Text(stringResource(R.string.hole_number, holeRef), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = bright)
-        Text(stringResource(R.string.par_number, par), fontSize = 11.sp, color = GolfColors.Muted)
+        if (par != null) Text(stringResource(R.string.par_number, par), fontSize = 11.sp, color = GolfColors.Muted)
         if (yardsToPin != null) {
             Text(stringResource(R.string.yards_value, yardsToPin), Modifier.padding(top = 5.dp), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = bright)
             Text(stringResource(R.string.to_pin), fontSize = 10.sp, color = GolfColors.Muted)

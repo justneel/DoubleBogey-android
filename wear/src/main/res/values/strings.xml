@@ -40,6 +40,10 @@
     <string name="scorecard_row_skipped">No score · par %1$d</string>
     <string name="scorecard_row_current">Playing · par %1$d</string>
     <string name="scorecard_row_upcoming">Par %1$d</string>
+    <string name="scorecard_strokes">%1$d strokes</string>
+    <string name="scorecard_row_played_no_par">%1$d strokes</string>
+    <string name="scorecard_row_skipped_no_par">No score</string>
+    <string name="scorecard_row_current_no_par">Playing</string>
     <string name="fix_score">Fix the score</string>
     <string name="save_total">Save · %1$d</string>
     <string name="next_hole_and_par">Next: Hole %1$d  ·  Par %2$d</string>

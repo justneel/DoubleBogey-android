@@ -131,7 +131,7 @@ class HomeUI(
     private fun LiveCard(live: LiveRound, watchConnected: Boolean?, onEnd: () -> Unit) {
         Hero {
             Overline(stringResource(R.string.round_in_progress_overline), dot = true)
-            Text(stringResource(R.string.live_hole_par, live.holeRef, live.par), color = OnHero, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 4.dp))
+            Text(if (live.par != null) stringResource(R.string.live_hole_par, live.holeRef, live.par) else stringResource(R.string.hole_title, live.holeRef), color = OnHero, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 4.dp))
             Text(live.courseName.orEmpty(), color = OnHeroMuted, fontSize = 13.sp)
             Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
                 HeroNumber(live.scoreToPar?.let(::signed) ?: "–", stringResource(R.string.thru_holes, live.holesDone))

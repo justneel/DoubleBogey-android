@@ -18,7 +18,8 @@ enum class HoleStatus { Played, Current, Upcoming }
 data class ScorecardRow(
     val holeRef: Int,
     val yards: Int,
-    val par: Int,
+    /** Null when neither the scorecard nor the map gives this hole's par. */
+    val par: Int?,
     /** Null until the hole is saved. */
     val putts: Int?,
     /** Null until the hole is saved. */
@@ -35,8 +36,8 @@ data class ScorecardViewState(
     /** Strokes on the holes saved so far. */
     val strokes: Int = 0,
     val putts: Int = 0,
-    /** Strokes over par on the holes saved so far. Negative when under par. */
-    val scoreToPar: Int = 0,
+    /** Strokes over par on the holes saved so far, negative when under par. Null when a saved hole has no known par. */
+    val scoreToPar: Int? = 0,
     val holesPlayed: Int = 0,
     /** Set when the round is saved, so the screen can move on. */
     val finishedRoundId: String? = null,
@@ -79,7 +80,7 @@ class ScorecardViewModel @Inject constructor(
             ScorecardRow(
                 holeRef = hole.ref,
                 yards = hole.lengthYards.roundToInt(),
-                par = hole.effectivePar,
+                par = hole.par,
                 putts = score?.putts,
                 strokes = score?.strokes,
                 status = when {
@@ -97,7 +98,7 @@ class ScorecardViewModel @Inject constructor(
             rows = rows,
             strokes = played.sumOf { it.strokes ?: 0 },
             putts = played.sumOf { it.putts ?: 0 },
-            scoreToPar = played.sumOf { (it.strokes ?: 0) - it.par },
+            scoreToPar = if (played.any { it.par == null }) null else played.sumOf { (it.strokes ?: 0) - (it.par ?: 0) },
             holesPlayed = played.size,
             finishedRoundId = sessionState.finishedRoundId,
         )

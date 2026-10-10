@@ -29,14 +29,15 @@ class ScorecardViewModelTest {
     private val tee = LatLng(37.98, -122.06)
     private fun north(p: LatLng, meters: Double) = LatLng(p.lat + meters / 111_195.0, p.lon)
 
-    private fun hole(ref: Int, lengthMeters: Double): Hole {
+    private fun hole(ref: Int, lengthMeters: Double, par: Int? = null): Hole {
         val start = tee.copy(lon = tee.lon + ref * 0.01)
         val green = north(start, lengthMeters)
-        return Hole(ref, listOf(start, green), green = listOf(green, green, green))
+        return Hole(ref, listOf(start, green), green = listOf(green, green, green), par = par)
     }
 
-    // 140 m is a par 3 (153 yd), and 300 m a par 4 (328 yd).
-    private val course = Course(5L, "Test Course", listOf(hole(1, 140.0), hole(2, 300.0), hole(3, 300.0)))
+    // The scorecard gives each hole's par. Without one, the par is unknown, whatever the length.
+    private val course = Course(5L, "Test Course", listOf(hole(1, 140.0, par = 3), hole(2, 300.0, par = 4), hole(3, 300.0, par = 4)))
+    private val courseWithoutPars = Course(5L, "Test Course", listOf(hole(1, 140.0), hole(2, 300.0), hole(3, 300.0)))
 
     private val dispatcher = UnconfinedTestDispatcher()
     private val sessionState = MutableStateFlow(SessionState())
@@ -48,8 +49,8 @@ class ScorecardViewModelTest {
     @After
     fun tearDown() = Dispatchers.resetMain()
 
-    private fun round(startingHole: Int = 1): RoundState =
-        RoundEngine.start(course, startingHole, "r1", 0L).also { sessionState.value = SessionState(round = it) }
+    private fun round(startingHole: Int = 1, on: Course = course): RoundState =
+        RoundEngine.start(on, startingHole, "r1", 0L).also { sessionState.value = SessionState(round = it) }
 
     private fun update(change: (RoundState) -> RoundState) {
         sessionState.value = SessionState(round = change(sessionState.value.round!!))
@@ -92,6 +93,19 @@ class ScorecardViewModelTest {
         assertThat(state.putts).isEqualTo(2)
         assertThat(state.scoreToPar).isEqualTo(1)
         assertThat(state.holesPlayed).isEqualTo(1)
+    }
+
+    @Test
+    fun aCourseWithNoKnownParsShowsNoParsAndNoScoreToPar() = runTest(dispatcher) {
+        round(on = courseWithoutPars)
+        val viewModel = ScorecardViewModel(session)
+        assertThat(viewModel.uiState.value.rows.map { it.par }).containsExactly(null, null, null)
+
+        saveHole(shots = 3, putts = 2)
+
+        val state = viewModel.uiState.value
+        assertThat(state.strokes).isEqualTo(5)
+        assertThat(state.scoreToPar).isNull()
     }
 
     @Test

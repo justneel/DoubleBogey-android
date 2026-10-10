@@ -16,7 +16,21 @@ fun HoleOnTheTee() {
     val scene = HoleLayout.build(hole, hole.tee)
     WatchPreview {
         HoleUI(
-            state = RoundViewState(loading = false, holeRef = 1, holePar = hole.effectivePar, scene = scene, imagery = Fixtures.imagery(hole.ref), hasGpsFix = true),
+            state = RoundViewState(loading = false, holeRef = 1, holePar = (hole.par ?: 4), scene = scene, imagery = Fixtures.imagery(hole.ref), hasGpsFix = true),
+            scene = scene,
+        )
+    }
+}
+
+@PreviewTest
+@Preview(name = "Hole 1, par unknown", device = ROUND_WATCH)
+@Composable
+fun HoleWithoutPar() {
+    val hole = Fixtures.hole(1)
+    val scene = HoleLayout.build(hole, hole.tee)
+    WatchPreview {
+        HoleUI(
+            state = RoundViewState(loading = false, holeRef = 1, holePar = null, scene = scene, imagery = Fixtures.imagery(hole.ref), hasGpsFix = true),
             scene = scene,
         )
     }
@@ -30,7 +44,7 @@ fun HoleWithoutImagery() {
     val scene = HoleLayout.build(hole, hole.tee)
     WatchPreview {
         HoleUI(
-            state = RoundViewState(loading = false, holeRef = 1, holePar = hole.effectivePar, scene = scene, hasGpsFix = true),
+            state = RoundViewState(loading = false, holeRef = 1, holePar = (hole.par ?: 4), scene = scene, hasGpsFix = true),
             scene = scene,
         )
     }
@@ -44,7 +58,7 @@ fun HoleWithDoglegAndWater() {
     val scene = HoleLayout.build(hole, hole.tee)
     WatchPreview {
         HoleUI(
-            state = RoundViewState(loading = false, holeRef = 3, holePar = hole.effectivePar, scene = scene, imagery = Fixtures.imagery(hole.ref), hasGpsFix = true),
+            state = RoundViewState(loading = false, holeRef = 3, holePar = (hole.par ?: 4), scene = scene, imagery = Fixtures.imagery(hole.ref), hasGpsFix = true),
             scene = scene,
         )
     }
@@ -60,7 +74,7 @@ fun HoleAfterTheFirstShot() {
     WatchPreview {
         HoleUI(
             state = RoundViewState(
-                loading = false, holeRef = 3, holePar = hole.effectivePar, shots = 1, lastShotYards = 250, yardsToPin = 85,
+                loading = false, holeRef = 3, holePar = (hole.par ?: 4), shots = 1, lastShotYards = 250, yardsToPin = 85,
                 scene = scene, imagery = Fixtures.imagery(hole.ref), hasGpsFix = true,
             ),
             scene = scene,
@@ -77,7 +91,7 @@ fun HoleFinishTracking() {
     WatchPreview {
         HoleUI(
             state = RoundViewState(
-                loading = false, holeRef = 3, holePar = hole.effectivePar, shots = 2, lastShotYards = 143, yardsToPin = 38,
+                loading = false, holeRef = 3, holePar = (hole.par ?: 4), shots = 2, lastShotYards = 143, yardsToPin = 38,
                 scene = scene, imagery = Fixtures.imagery(hole.ref), hasGpsFix = true, canMarkBall = true,
             ),
             scene = scene,
@@ -97,7 +111,7 @@ fun HoleLastShotMarked() {
     WatchPreview {
         HoleUI(
             state = RoundViewState(
-                loading = false, holeRef = 3, holePar = hole.effectivePar, shots = 2, lastShotYards = 143, yardsToPin = 12,
+                loading = false, holeRef = 3, holePar = (hole.par ?: 4), shots = 2, lastShotYards = 143, yardsToPin = 12,
                 scene = scene, imagery = Fixtures.imagery(hole.ref), hasGpsFix = true, ball = ball,
             ),
             scene = scene,
@@ -114,7 +128,7 @@ fun HoleApproachOverWater() {
     WatchPreview {
         HoleUI(
             state = RoundViewState(
-                loading = false, holeRef = 8, holePar = hole.effectivePar, shots = 1, lastShotYards = 180,
+                loading = false, holeRef = 8, holePar = (hole.par ?: 4), shots = 1, lastShotYards = 180,
                 scene = scene, imagery = Fixtures.imagery(hole.ref), hasGpsFix = true,
             ),
             scene = scene,
@@ -147,7 +161,7 @@ fun HoleMeasuringASpot() {
     )
     WatchPreview {
         HoleUI(
-            state = RoundViewState(loading = false, holeRef = 3, holePar = hole.effectivePar, scene = scene, imagery = Fixtures.imagery(hole.ref), hasGpsFix = true, measure = measure),
+            state = RoundViewState(loading = false, holeRef = 3, holePar = (hole.par ?: 4), scene = scene, imagery = Fixtures.imagery(hole.ref), hasGpsFix = true, measure = measure),
             scene = scene,
         )
     }
@@ -162,7 +176,7 @@ fun HoleOnTheGreen() {
     WatchPreview {
         HoleUI(
             state = RoundViewState(
-                loading = false, holeRef = 3, holePar = hole.effectivePar, shots = 2, lastShotYards = 143,
+                loading = false, holeRef = 3, holePar = (hole.par ?: 4), shots = 2, lastShotYards = 143,
                 scene = scene, imagery = Fixtures.imagery(hole.ref), hasGpsFix = true, onGreen = true, closeToGreen = true,
             ),
             scene = scene,

@@ -44,7 +44,8 @@ data class RoundViewState(
     /** The hole on the map. It's the hole being played, unless the player looked at another one. */
     val hole: Hole? = null,
     val holeRef: Int = 1,
-    val par: Int = 4,
+    /** Null when neither the scorecard nor the map gives the hole's par. */
+    val par: Int? = null,
     val lengthYards: Int = 0,
     val isCurrentHole: Boolean = true,
     /**
