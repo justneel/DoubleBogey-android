@@ -9,9 +9,11 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.justneel.golfrangefinder.shared.settings.WatchSettings
 import com.justneel.golfrangefinder.wear.BuildConfig
 import com.justneel.golfrangefinder.wear.debug.SwingRecorder
+import com.justneel.golfrangefinder.wear.haptics.Haptics
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import javax.inject.Inject
 
 /** The phone settings the watch follows. The defaults apply until the phone sends them. */
@@ -24,22 +26,26 @@ private val Context.settingsDataStore: DataStore<Preferences> by preferencesData
 
 class DataStoreWatchSettingsRepository @Inject constructor(
     @ApplicationContext private val context: Context,
+    private val haptics: Haptics,
 ) : WatchSettingsRepository {
     private val rateHitsKey = booleanPreferencesKey("rate_hits")
+    private val swingVibrationKey = booleanPreferencesKey("swing_vibration")
     private val recordSwingDataKey = booleanPreferencesKey("record_swing_data")
     private val simulateLocationKey = booleanPreferencesKey("simulate_location")
 
     override val settings: Flow<WatchSettings> = context.settingsDataStore.data.map { prefs ->
-        WatchSettings(rateHits = prefs[rateHitsKey] ?: true, recordSwingData = prefs[recordSwingDataKey] ?: false,
+        WatchSettings(rateHits = prefs[rateHitsKey] ?: true, swingVibration = prefs[swingVibrationKey] ?: true, recordSwingData = prefs[recordSwingDataKey] ?: false,
             // A debug build simulates until the phone says otherwise. A release build never does.
             simulateLocation = prefs[simulateLocationKey] ?: BuildConfig.SIMULATE_SENSORS,
         )
-    }
+    }.onEach { haptics.swingVibration = it.swingVibration }
 
     override suspend fun save(settings: WatchSettings) {
         SwingRecorder.enabled = settings.recordSwingData
+        haptics.swingVibration = settings.swingVibration
         context.settingsDataStore.edit {
             it[rateHitsKey] = settings.rateHits
+            it[swingVibrationKey] = settings.swingVibration
             it[recordSwingDataKey] = settings.recordSwingData
             it[simulateLocationKey] = settings.simulateLocation
         }

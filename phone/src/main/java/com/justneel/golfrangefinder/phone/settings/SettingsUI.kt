@@ -66,6 +66,8 @@ class SettingsUI(
                 HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
                 SwitchRow(stringResource(R.string.setting_rate_title), stringResource(R.string.setting_rate_hint), state.rateHits, viewModel::onRateHitsChanged)
                 HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                SwitchRow(stringResource(R.string.setting_swing_vibration_title), stringResource(R.string.setting_swing_vibration_hint), state.swingVibration, viewModel::onSwingVibrationChanged)
+                HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
                 SwitchRow(stringResource(R.string.setting_imagery_title), stringResource(R.string.setting_imagery_hint), state.aerialImagery, viewModel::onAerialImageryChanged)
             }
             WhiteCard {

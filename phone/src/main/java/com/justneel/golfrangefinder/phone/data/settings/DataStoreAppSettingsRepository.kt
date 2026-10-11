@@ -18,6 +18,7 @@ class DataStoreAppSettingsRepository @Inject constructor(
 ) : AppSettingsRepository {
     private val watchEnabledKey = booleanPreferencesKey("watch_enabled")
     private val rateHitsKey = booleanPreferencesKey("rate_hits")
+    private val swingVibrationKey = booleanPreferencesKey("swing_vibration")
     private val aerialImageryKey = booleanPreferencesKey("aerial_imagery")
     private val simulateLocationKey = booleanPreferencesKey("simulate_location")
     private val keepCourseTilesKey = booleanPreferencesKey("keep_course_tiles")
@@ -27,6 +28,7 @@ class DataStoreAppSettingsRepository @Inject constructor(
         AppSettings(
             watchEnabled = prefs[watchEnabledKey] ?: true,
             rateHits = prefs[rateHitsKey] ?: true,
+            swingVibration = prefs[swingVibrationKey] ?: true,
             aerialImagery = prefs[aerialImageryKey] ?: true,
             simulateLocation = prefs[simulateLocationKey] ?: false,
             keepCourseTiles = prefs[keepCourseTilesKey] ?: true,
@@ -38,6 +40,7 @@ class DataStoreAppSettingsRepository @Inject constructor(
         context.appSettingsDataStore.edit {
             it[watchEnabledKey] = settings.watchEnabled
             it[rateHitsKey] = settings.rateHits
+            it[swingVibrationKey] = settings.swingVibration
             it[aerialImageryKey] = settings.aerialImagery
             it[simulateLocationKey] = settings.simulateLocation
             it[keepCourseTilesKey] = settings.keepCourseTiles

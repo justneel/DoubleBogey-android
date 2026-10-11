@@ -9,6 +9,8 @@
     <string name="setting_watch_hint">Send each round to your watch, and open the watch app when a round starts.</string>
     <string name="setting_imagery_title">Aerial map images</string>
     <string name="setting_imagery_hint">Download aerial photos of each hole from Esri, and send them to the watch. When this is off, nothing is downloaded and the maps are drawn from the hole\'s shapes. It applies to rounds you start after you change it.</string>
+    <string name="setting_swing_vibration_title">Vibrate on a detected swing</string>
+    <string name="setting_swing_vibration_hint">The watch buzzes twice when it detects a swing that needs a club. Turn this off to keep it quiet. Detected swings still wait on the watch for you to confirm.</string>
     <string name="setting_rate_title">Rate each hit</string>
     <string name="setting_rate_hint">After a shot, give it a thumbs up or down. Good and bad hits are averaged apart. When this is off, every shot counts as a good hit.</string>
     <string name="setting_licenses_title">Licenses and attributions</string>

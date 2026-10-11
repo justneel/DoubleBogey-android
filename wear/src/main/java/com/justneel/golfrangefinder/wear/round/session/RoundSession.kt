@@ -347,6 +347,10 @@ class RoundSession @Inject constructor(
                 if (BuildConfig.DEBUG) haptics.swingDetected()
                 DebugLog.log("Watch sensors") { "swing detected (peak ${swing.peakDegPerSec.toInt()} deg/s for ${swing.durationMs} ms)" }
                 val current = stateFlow.value.round ?: return@onEach
+                if (!positionHistory.wasStationary(swing.timestampMs)) {
+                    DebugLog.log("Watch sensors") { "swing ignored: the player was moving" }
+                    return@onEach
+                }
                 val position = positionHistory.nearest(swing.timestampMs) ?: stateFlow.value.tracking.position ?: return@onEach
                 val before = stateFlow.value.tracking.pendingSwings.size
                 change { HoleTracker.onSwingDetected(it, position, swing.timestampMs) }

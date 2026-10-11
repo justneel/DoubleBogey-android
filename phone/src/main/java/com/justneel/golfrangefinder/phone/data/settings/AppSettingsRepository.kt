@@ -10,6 +10,8 @@ data class AppSettings(
     val watchEnabled: Boolean = true,
     /** Ask for a thumbs up or down after each shot. */
     val rateHits: Boolean = true,
+    /** Buzz the watch when it detects a swing. */
+    val swingVibration: Boolean = true,
     /** Download the aerial map images from Esri, and send them to the watch. Off, the maps are drawn from the hole's shapes alone, and nothing is fetched. */
     val aerialImagery: Boolean = true,
     /** Debug builds only: use a virtual player instead of the GPS, moved with the arrows on the round screen. */
@@ -20,7 +22,7 @@ data class AppSettings(
     val recordSwingData: Boolean = false,
 ) {
     /** What the watch follows. */
-    val forWatch: WatchSettings get() = WatchSettings(rateHits = rateHits, recordSwingData = BuildConfig.DEBUG && recordSwingData, simulateLocation = BuildConfig.DEBUG && simulateLocation)
+    val forWatch: WatchSettings get() = WatchSettings(rateHits = rateHits, swingVibration = swingVibration, recordSwingData = BuildConfig.DEBUG && recordSwingData, simulateLocation = BuildConfig.DEBUG && simulateLocation)
 }
 
 interface AppSettingsRepository {

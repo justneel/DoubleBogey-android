@@ -45,8 +45,8 @@ class SwingDetectorTest {
 
     @Test
     fun ignoresWalkingAndGentleArmMotion() {
-        assertThat(run(burst(startMs = 0, peak = 200.0, durationMs = 600))).isEmpty()
-        assertThat(run(burst(startMs = 0, peak = 250.0, durationMs = 900))).isEmpty()
+        assertThat(run(burst(startMs = 0, peak = 150.0, durationMs = 600))).isEmpty()
+        assertThat(run(burst(startMs = 0, peak = 190.0, durationMs = 900))).isEmpty()
     }
 
     /** A burst that turns back and forth [turns] times around one axis, as a shaking hand does. */

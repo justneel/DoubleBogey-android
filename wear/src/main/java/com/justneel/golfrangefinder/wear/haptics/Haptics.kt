@@ -14,8 +14,14 @@ class Haptics @Inject constructor(@ApplicationContext context: Context) {
     private val vibrator: Vibrator? =
         (context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager)?.defaultVibrator
 
+    /** Whether [swingDetected] buzzes. The phone's Settings turn it off. */
+    @Volatile
+    var swingVibration = true
+
     /** Two short pulses: a swing was detected and needs confirming. */
-    fun swingDetected() = vibrate(longArrayOf(0, 40, 60, 40))
+    fun swingDetected() {
+        if (swingVibration) vibrate(longArrayOf(0, 40, 60, 40))
+    }
 
     /** One firm pulse: something was saved. */
     fun saved() = vibrate(longArrayOf(0, 80))

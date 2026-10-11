@@ -25,13 +25,13 @@ data class SwingEvent(
  * input for [refractoryMs], so one swing isn't reported twice.
  *
  * A hand shake turns back and forth, so a burst that reverses more than [maxReversals] times is ignored. The swing
- * also has to be fast enough ([peakThresholdDegPerSec]) and long enough ([minDurationMs]). The defaults are a starting point. Debug builds log every burst (peak and
+ * also has to be fast enough ([peakThresholdDegPerSec]) and long enough ([minDurationMs]). The thresholds are low because the watch also checks that the player stood still before the swing (`PositionHistory.wasStationary`), which keeps out walking and gestures. The defaults are a starting point. Debug builds log every burst (peak and
  * duration), so they can be tuned from a real round.
  */
 class SwingDetector(
-    private val startThresholdDegPerSec: Double = 250.0,
-    private val endThresholdDegPerSec: Double = 120.0,
-    private val peakThresholdDegPerSec: Double = 300.0,
+    private val startThresholdDegPerSec: Double = 180.0,
+    private val endThresholdDegPerSec: Double = 90.0,
+    private val peakThresholdDegPerSec: Double = 200.0,
     private val minDurationMs: Long = 350,
     private val maxDurationMs: Long = 1500,
     private val refractoryMs: Long = 2500,
