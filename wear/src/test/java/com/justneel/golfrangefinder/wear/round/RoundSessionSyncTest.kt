@@ -93,7 +93,7 @@ class RoundSessionSyncTest {
         phoneSync = object : PhoneSync { override suspend fun sendRoundCopy(copy: RoundSnapshot) { sentToPhone += copy } },
     )
 
-    private fun fix(position: LatLng) = PlayerLocation(position, accuracyMeters = 4f, timestampMs = System.currentTimeMillis())
+    private fun fix(position: LatLng) = PlayerLocation(position, accuracyMeters = 4f, timestampMs = System.currentTimeMillis() - 10_000L) // standing there for a while
 
     /** A round the phone started, as a copy the watch receives. */
     private fun phoneRound(roundId: String = "r1", startedAtMs: Long = 1_000L): RoundState =

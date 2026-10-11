@@ -158,7 +158,7 @@ class RoundViewModelTest {
         simulationMode = SimulationMode(settingsRepository),
     )
 
-    private fun fix(position: LatLng) = PlayerLocation(position, accuracyMeters = 4f, timestampMs = System.currentTimeMillis())
+    private fun fix(position: LatLng) = PlayerLocation(position, accuracyMeters = 4f, timestampMs = System.currentTimeMillis() - 10_000L) // standing there for a while
 
     @Test
     fun showsTheHoleOnceThereIsAGpsFix() = runTest(dispatcher) {
