@@ -72,6 +72,18 @@ fun NearbyCourses() {
 }
 
 @PreviewTest
+@Preview(name = "Nearby courses, standing at the first course", device = PHONE)
+@Composable
+fun NearbyCoursesAtFirst() {
+    PhonePreview {
+        NearbyUI(unused(), onBack = {}).Content(
+            NearbyViewState(search = Success(nearby.mapIndexed { i, c -> if (i == 0) c.copy(distanceMeters = 120.0) else c })),
+            onCourseSelected = {}, onRetry = {},
+        )
+    }
+}
+
+@PreviewTest
 @Preview(name = "Nearby courses, course with no map data tapped", device = PHONE)
 @Composable
 fun NearbyCoursesNotMapped() {

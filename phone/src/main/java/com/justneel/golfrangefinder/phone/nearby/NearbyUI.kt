@@ -182,7 +182,10 @@ class NearbyUI(
                 WhiteCard {
                     courses.forEachIndexed { index, course ->
                         if (index > 0) HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
-                        CourseRow(course, state, onSelected)
+                        // When you're standing at the course, it's almost certainly the one you want.
+                        val atCourse = index == 0 && state.query.isBlank() && course.mapped &&
+                            (course.distanceMeters ?: Double.MAX_VALUE) <= AT_COURSE_METERS
+                        CourseRow(course, state, onSelected, featured = atCourse)
                     }
                 }
             }
@@ -190,14 +193,15 @@ class NearbyUI(
     }
 
     @Composable
-    private fun CourseRow(course: CourseSummaryDto, state: NearbyViewState, onSelected: (CourseSummaryDto) -> Unit) {
+    private fun CourseRow(course: CourseSummaryDto, state: NearbyViewState, onSelected: (CourseSummaryDto) -> Unit, featured: Boolean = false) {
         val busy = state.starting != null
         Row(
-            Modifier.fillMaxWidth().clickable(enabled = !busy) { onSelected(course) }.padding(horizontal = 16.dp, vertical = 14.dp),
+            Modifier.fillMaxWidth().clickable(enabled = !busy) { onSelected(course) }
+                .padding(horizontal = 16.dp, vertical = if (featured) 28.dp else 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f).padding(end = 12.dp)) {
-                Text(course.name ?: stringResource(R.string.unnamed_course), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                Text(course.name ?: stringResource(R.string.unnamed_course), fontSize = if (featured) 22.sp else 16.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                 val detail = listOfNotNull(
                     when {
                         !course.mapped -> stringResource(R.string.not_mapped_yet)
@@ -206,15 +210,15 @@ class NearbyUI(
                     },
                     course.distanceMeters?.let { stringResource(R.string.miles_away, it / METERS_PER_MILE) },
                 ).joinToString(" · ")
-                Text(detail, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(detail, fontSize = if (featured) 15.sp else 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             when {
                 course.id == state.starting -> CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 3.dp, color = MaterialTheme.colorScheme.primary)
                 course.mapped -> Text(
                     stringResource(R.string.play),
                     Modifier.clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.primaryContainer)
-                        .padding(horizontal = 18.dp, vertical = 8.dp),
-                    color = MaterialTheme.colorScheme.onPrimaryContainer, fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                        .padding(horizontal = if (featured) 26.dp else 18.dp, vertical = if (featured) 12.dp else 8.dp),
+                    color = MaterialTheme.colorScheme.onPrimaryContainer, fontSize = if (featured) 17.sp else 14.sp, fontWeight = FontWeight.Bold,
                 )
             }
         }
@@ -245,5 +249,8 @@ class NearbyUI(
 
     private companion object {
         const val METERS_PER_MILE = 1_609.344
+
+        /** The first course is shown larger when it is this close. */
+        const val AT_COURSE_METERS = 500.0
     }
 }
