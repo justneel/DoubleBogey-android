@@ -15,6 +15,8 @@ object GolfColors {
     val WaterEdge = Color(0xFF66AEF2)
     val Accent = Color(0xFFFFD54F)
     val Player = Color(0xFF4DA3FF)
+    /** The player's arrow while the map guides them to the next tee. */
+    val Navigation = Color(0xFF22C55E)
     val Pin = Color(0xFFFF5252)
     val GoodHit = Color(0xFF2D6A35)
     val BadHit = Color(0xFF7A2A2A)

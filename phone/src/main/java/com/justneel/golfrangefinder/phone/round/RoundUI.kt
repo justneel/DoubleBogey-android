@@ -167,8 +167,9 @@ class RoundUI(
             // A shot just behind the player stays on the map. One far behind is left to scroll off, so the map keeps
             // zooming in as the player walks toward the green. On the way to a tee, the map turns so the tee is up,
             // and fits the whole walk.
-            // The map faces the tee for the whole walk. Once the player gets there, it turns smoothly to the hole's direction.
-            val targetUp = if (teeSpot != null) Geo.bearingDegrees(player, teeSpot) else HoleLayout.upBearing(hole, player, holdDirectionNearGreen = true)
+            // On the way to a tee, the map works like a navigation app: the way the player faces is up, and the tee is wherever it
+            // lies. Without a compass, the tee is up. Once the player gets there, the map turns smoothly to the hole's direction.
+            val targetUp = if (teeSpot != null) state.headingDegrees ?: Geo.bearingDegrees(player, teeSpot) else HoleLayout.upBearing(hole, player, holdDirectionNearGreen = true)
             val turned = rememberTurnedBearing(walking = state.walkingToTee, target = targetUp)
             // The tee stays in the map's fit until the turn at the tee is over, so the map doesn't change size when the player arrives.
             val teeInView = teeSpot ?: if (turned.turning) WalkLayout.teePoint(hole, player) else null
@@ -244,6 +245,8 @@ class RoundUI(
                     offFairwayLight = offFairwayLight,
                     // The rough beside the fairways and the green is lit too, so the hole isn't a bright strip in the dark.
                     fairwayMarginMeters = FAIRWAY_MARGIN_METERS,
+                    // The player is a green arrow while the map guides them to the tee.
+                    playerArrow = state.walkingToTee,
                 )
             }
 

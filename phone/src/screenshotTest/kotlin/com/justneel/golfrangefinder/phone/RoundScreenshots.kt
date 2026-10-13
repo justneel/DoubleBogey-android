@@ -208,6 +208,8 @@ fun RoundWalkingToTheNextTee() {
             walkingToTee = true,
             imagery = sampleImagery(4), backdrop = sampleImagery(3),
             position = Geo.destination(next.tee, 200.0, 70.0),
+            // The player faces about 60 degrees to the right of the way to the tee, so the map shows the tee off to the left.
+            headingDegrees = Geo.bearingDegrees(Geo.destination(next.tee, 200.0, 70.0), next.tee) + 60.0,
         ),
     )
 }

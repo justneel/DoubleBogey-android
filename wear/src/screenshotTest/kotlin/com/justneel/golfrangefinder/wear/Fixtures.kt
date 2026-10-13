@@ -5,6 +5,8 @@ import androidx.wear.compose.material3.AppScaffold
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.RadialGradient
+import android.graphics.Shader
 import androidx.compose.ui.graphics.asImageBitmap
 import com.justneel.golfrangefinder.holemap.HoleImagery
 import com.justneel.golfrangefinder.shared.imagery.ImageryPlan
@@ -30,7 +32,7 @@ object Fixtures {
     val course: Course by lazy { CourseJson.decode(File(assets, "courses/buchanan-fields.json").readText()) }
 
     /**
-     * A made-up aerial image of one hole: mottled green with dark blobs for trees, over the area a real image covers.
+     * A made-up aerial image of one hole: soft mown grass, over the area a real image covers.
      * It stands in for the real thing, which comes from the phone's tiles and isn't kept in the repository.
      */
     fun imagery(holeRef: Int): HoleImagery {
@@ -39,12 +41,23 @@ object Fixtures {
         val height = (width.toDouble() * bounds.height / bounds.width).toInt().coerceAtLeast(1)
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
-        canvas.drawColor(0xFF3F6B34.toInt())
+        canvas.drawColor(0xFF4A7A3A.toInt())
         val random = Random(holeRef)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        repeat(900) {
-            paint.color = listOf(0xFF4F7F3E, 0xFF35602D, 0xFF5E8F49, 0xFF7C8F5A, 0xFF24441F)[random.nextInt(5)].toInt()
-            canvas.drawCircle(random.nextFloat() * width, random.nextFloat() * height, 4f + random.nextFloat() * 22f, paint)
+        // Broad, soft patches of lighter and darker turf, with no edges, like mown grass seen from above.
+        repeat(70) {
+            val radius = 40f + random.nextFloat() * 90f
+            val x = random.nextFloat() * width
+            val y = random.nextFloat() * height
+            val tone = if (random.nextBoolean()) 0xFF6E9A4C.toInt() else 0xFF2F5A2A.toInt()
+            paint.shader = RadialGradient(x, y, radius, (tone and 0x00FFFFFF) or 0x40000000, tone and 0x00FFFFFF, Shader.TileMode.CLAMP)
+            canvas.drawCircle(x, y, radius, paint)
+        }
+        paint.shader = null
+        // Fine, faint flecks for the grain of the grass.
+        repeat(5000) {
+            paint.color = listOf(0x206E9A4C, 0x20357030, 0x18A0BF78)[random.nextInt(3)]
+            canvas.drawCircle(random.nextFloat() * width, random.nextFloat() * height, 0.8f + random.nextFloat() * 1.8f, paint)
         }
         return HoleImagery(bitmap.asImageBitmap(), bounds.copy(width = width, height = height))
     }

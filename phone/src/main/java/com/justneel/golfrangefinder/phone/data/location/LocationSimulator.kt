@@ -18,8 +18,17 @@ class LocationSimulator @Inject constructor() {
     /** Where the virtual player stands, or null until something places it. */
     val position: StateFlow<LatLng?> = positionFlow.asStateFlow()
 
+    private val headingFlow = MutableStateFlow<Double?>(null)
+
+    /** The way the virtual player faces, in degrees clockwise from true north: the way they last walked. Null until they walk. */
+    val heading: StateFlow<Double?> = headingFlow.asStateFlow()
+
     /** The round the virtual player was last placed on the tee for, so a round is only placed once. */
     var placedForRound: String? = null
+
+    fun face(bearingDegrees: Double) {
+        headingFlow.value = (bearingDegrees % 360.0 + 360.0) % 360.0
+    }
 
     fun moveTo(p: LatLng) {
         positionFlow.value = p

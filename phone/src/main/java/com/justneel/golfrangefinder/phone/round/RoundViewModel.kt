@@ -5,6 +5,8 @@ import androidx.lifecycle.viewModelScope
 import com.justneel.golfrangefinder.phone.data.bag.ClubBagRepository
 import com.justneel.golfrangefinder.phone.data.course.HoleImageryLoader
 import com.justneel.golfrangefinder.phone.BuildConfig
+import com.justneel.golfrangefinder.phone.data.location.CompassHeading
+import com.justneel.golfrangefinder.phone.data.location.HeadingSource
 import com.justneel.golfrangefinder.phone.data.location.LocationSimulator
 import com.justneel.golfrangefinder.phone.data.settings.AppSettingsRepository
 import com.justneel.golfrangefinder.phone.data.location.PlayerLocationSource
@@ -38,7 +40,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
+import android.hardware.GeomagneticField
 import javax.inject.Inject
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
@@ -52,6 +56,7 @@ class RoundViewModel @Inject constructor(
     private val roundRepository: RoundRepository,
     private val imageryLoader: HoleImageryLoader,
     private val locationSource: PlayerLocationSource,
+    private val headingSource: HeadingSource,
     private val watchConnection: WatchConnection,
     private val simulator: LocationSimulator,
     private val watchDebugLink: WatchDebugLink,
@@ -84,6 +89,9 @@ class RoundViewModel @Inject constructor(
     private var lastOnGreen: Boolean? = null
     private var arrivedAtTeeOf: Int? = null
     private var accuracyMeters: Float? = null
+    /** The compass heading, and whether it points to magnetic north. Null until the compass reports one. */
+    private var compass: CompassHeading? = null
+    private var trueHeading: Double? = null
     private var watchConnected = false
     private var watchEnabled = true
     private var rateHits = true
@@ -122,6 +130,7 @@ class RoundViewModel @Inject constructor(
             }.launchIn(this)
         }
         startLocationUpdates()
+        headingSource.headings().onEach(::onHeading).catch { }.launchIn(viewModelScope)
     }
 
     /** Starts reading the phone's GPS. Call it again after the player grants location permission. */
@@ -138,6 +147,24 @@ class RoundViewModel @Inject constructor(
             .launchIn(viewModelScope)
     }
 
+    // --- Compass ---
+
+    /** Only the walk to the next tee uses the heading, so other screens aren't redrawn for it. A turn of a few degrees is ignored as sensor noise. */
+    private fun onHeading(heading: CompassHeading) {
+        compass = heading
+        val position = session.state.value.tracking.position
+        val trueDegrees = if (heading.magnetic && position != null) {
+            val declination = GeomagneticField(position.lat.toFloat(), position.lon.toFloat(), 0f, System.currentTimeMillis()).declination
+            (heading.degrees + declination + 360.0) % 360.0
+        } else {
+            heading.degrees.toDouble()
+        }
+        val previous = trueHeading
+        if (previous != null && abs(Geo.angleDeltaDegrees(previous, trueDegrees)) < HEADING_NOISE_DEGREES) return
+        trueHeading = trueDegrees
+        if (uiStateFlow.value.walkingToTee) publish()
+    }
+
     // --- Debug simulation ---
 
     /** Moves the virtual player [meters] in [direction] on the screen. Call it repeatedly while the arrow is held. */
@@ -152,6 +179,7 @@ class RoundViewModel @Inject constructor(
             SimulationDirection.Down -> up + 180.0
             SimulationDirection.Left -> up - 90.0
         }
+        simulator.face(bearing)
         moveSimulatedPlayer(Geo.destination(from, bearing, meters))
     }
 
@@ -426,6 +454,7 @@ class RoundViewModel @Inject constructor(
             canGoToNextHole = viewedIndex < round.holes.lastIndex,
             onGreen = tracking.onGreen,
             walkingToTee = walking && viewed.ref == playing.ref,
+            headingDegrees = trueHeading,
             shotsOnHole = if (editing) 0 else round.shots.size,
             lastShotYards = lastShotYards(round, tracking),
             selectedShot = shotsOnMap(round, viewed.ref).firstOrNull { it.canDelete && it.strokeNumber == selectedShot },
@@ -557,6 +586,7 @@ class RoundViewModel @Inject constructor(
 
         /** On or this close to the green, the distances to the hole's features are left off. 10 yards. */
         const val CLOSE_TO_GREEN_METERS = 9.144
+        const val HEADING_NOISE_DEGREES = 3.0
 
         /** On or this close to the green, the player can say where the ball is. 30 yards. */
         const val BALL_BUTTON_METERS = 27.432

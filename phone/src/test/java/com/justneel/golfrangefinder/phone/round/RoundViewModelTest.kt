@@ -8,6 +8,8 @@ import com.justneel.golfrangefinder.phone.data.location.LocationSimulator
 import com.justneel.golfrangefinder.phone.data.location.PlayerLocation
 import com.justneel.golfrangefinder.phone.data.settings.AppSettings
 import com.justneel.golfrangefinder.phone.data.settings.AppSettingsRepository
+import com.justneel.golfrangefinder.phone.data.location.CompassHeading
+import com.justneel.golfrangefinder.phone.data.location.HeadingSource
 import com.justneel.golfrangefinder.phone.data.location.PlayerLocationSource
 import com.justneel.golfrangefinder.phone.data.round.RoundRepository
 import com.justneel.golfrangefinder.phone.round.session.RoundSession
@@ -72,6 +74,7 @@ class RoundViewModelTest {
         coEvery { it.resume() } returns true
     }
     private val locations = MutableSharedFlow<PlayerLocation>(extraBufferCapacity = 8)
+    private val headings = MutableSharedFlow<CompassHeading>(replay = 1, extraBufferCapacity = 8)
     private val connection = MutableStateFlow(false)
     private val savedRounds = mutableListOf<Round>()
     private val images = mutableMapOf<Pair<Long, Int>, HoleImagery>()
@@ -104,6 +107,7 @@ class RoundViewModelTest {
             override val updates: Flow<Unit> = imageryUpdates
         },
         locationSource = object : PlayerLocationSource { override fun locations() = locations },
+        headingSource = object : HeadingSource { override fun headings() = headings },
         watchConnection = object : WatchConnection { override fun connected() = connection },
         simulator = simulator,
         appSettings = object : AppSettingsRepository {
@@ -689,6 +693,20 @@ class RoundViewModelTest {
         assertThat(state.hole?.ref).isEqualTo(2)
         assertThat(state.currentHoleRef).isEqualTo(2)
         assertThat(state.isCurrentHole).isTrue()
+    }
+
+    @Test
+    fun theWalkToTheNextTeeReportsTheWayThePlayerFaces() = runTest(dispatcher) {
+        startRound()
+        updateLive { HoleTracker.finishHole(HoleTracker.markOnGreen(it.at(course.holes[0].line.last())), putts = 2) }
+        val viewModel = createViewModel()
+        assertThat(viewModel.uiState.value.headingDegrees).isNull()
+
+        // A compass that reports true north is used as it is.
+        headings.emit(CompassHeading(degrees = 123f, magnetic = false))
+
+        assertThat(viewModel.uiState.value.walkingToTee).isTrue()
+        assertThat(viewModel.uiState.value.headingDegrees).isEqualTo(123.0)
     }
 
     @Test

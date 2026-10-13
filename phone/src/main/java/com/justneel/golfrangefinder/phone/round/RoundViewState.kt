@@ -77,6 +77,8 @@ data class RoundViewState(
     val backdrop: HoleImagery? = null,
     /** True after a hole is saved, until the player gets to the next tee. The screen then shows the next hole with the way to its tee. */
     val walkingToTee: Boolean = false,
+    /** The way the player faces, in degrees clockwise from true north. The map turns to it on the way to a tee. Null without a compass: the tee is up then. */
+    val headingDegrees: Double? = null,
     val watchConnected: Boolean = false,
     /** False when the player turned off the watch in Settings. */
     val watchEnabled: Boolean = true,

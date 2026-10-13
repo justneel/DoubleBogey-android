@@ -106,6 +106,8 @@ fun HoleMap(
     offFairwayLight: Float = 0f,
     fairwayMarginMeters: Float = 0f,
     plainStyle: PlainMapStyle = PlainMapStyle.Bright,
+    /** Draws the player as a green navigation arrow pointing up, which is the way they face while the map turns with them, in place of the position dot. */
+    playerArrow: Boolean = false,
 ) {
     val textMeasurer = rememberTextMeasurer()
     val currentView by rememberUpdatedState(view)
@@ -368,8 +370,22 @@ fun HoleMap(
         // The player: a halo for GPS uncertainty, then the position dot.
         val player = scene.player.px()
         drawCircle(GolfColors.Player.copy(alpha = 0.28f), radius = scene.accuracyRadius.toFloat() * zScale, center = player)
-        drawCircle(Color.White, radius = 4.5f * scale, center = player)
-        drawCircle(Color(0xFF2F7BD6), radius = 4.5f * scale, center = player, style = Stroke(2f * scale))
+        if (playerArrow) {
+            // Like a navigation app: a filled arrow with a notch at the back, pointing up, with a white edge and a shadow.
+            val arrow = Path().apply {
+                moveTo(player.x, player.y - 11f * scale)
+                lineTo(player.x + 8f * scale, player.y + 9f * scale)
+                lineTo(player.x, player.y + 4.5f * scale)
+                lineTo(player.x - 8f * scale, player.y + 9f * scale)
+                close()
+            }
+            drawPath(arrow, Color.Black.copy(alpha = 0.35f), style = Stroke(5.5f * scale, join = StrokeJoin.Round))
+            drawPath(arrow, Color.White, style = Stroke(4f * scale, join = StrokeJoin.Round))
+            drawPath(arrow, GolfColors.Navigation)
+        } else {
+            drawCircle(Color.White, radius = 4.5f * scale, center = player)
+            drawCircle(Color(0xFF2F7BD6), radius = 4.5f * scale, center = player, style = Stroke(2f * scale))
+        }
     }
 }
 
