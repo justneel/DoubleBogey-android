@@ -22,7 +22,7 @@ data class AppSettings(
     val recordSwingData: Boolean = false,
 ) {
     /** What the watch follows. */
-    val forWatch: WatchSettings get() = WatchSettings(rateHits = rateHits, swingVibration = swingVibration, recordSwingData = BuildConfig.DEBUG && recordSwingData, simulateLocation = BuildConfig.DEBUG && simulateLocation)
+    val forWatch: WatchSettings get() = WatchSettings(rateHits = rateHits, swingVibration = swingVibration, recordSwingData = BuildConfig.DEBUG && recordSwingData, simulateLocation = BuildConfig.DEBUG && simulateLocation, aerialImagery = aerialImagery)
 }
 
 interface AppSettingsRepository {

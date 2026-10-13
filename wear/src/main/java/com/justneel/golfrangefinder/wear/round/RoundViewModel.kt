@@ -84,6 +84,7 @@ class RoundViewModel @Inject constructor(
     private var arrivedAtTeeOf: Int? = null
     private var backdropFor: Long? = null
     private var rateHits = true
+    private var aerialImagery = true
 
     /** The compass heading, in degrees clockwise from magnetic north. Null until the compass reports one. */
     private var magneticHeading: Float? = null
@@ -99,6 +100,13 @@ class RoundViewModel @Inject constructor(
             settingsRepository.settings.onEach {
                 rateHits = it.rateHits
                 SwingRecorder.enabled = it.recordSwingData
+                // Turning images on or off redraws the maps at once, from the images the watch already has or from the shapes.
+                if (aerialImagery != it.aerialImagery) {
+                    aerialImagery = it.aerialImagery
+                    imageryFor = null
+                    backdropFor = null
+                    publish()
+                }
             }.launchIn(this)
             // The images arrive after the round starts. When the one on screen, or the next, arrives, draw it.
             imageryRepository.saved.onEach { (courseId, holeRef) ->
@@ -347,8 +355,8 @@ class RoundViewModel @Inject constructor(
         if (imageryFor == key) return
         imageryFor = key
         viewModelScope.launch {
-            val current = imageryRepository.forHole(key.first, key.second)
-            val next = key.third?.let { imageryRepository.forHole(key.first, it) }
+            val current = if (aerialImagery) imageryRepository.forHole(key.first, key.second) else null
+            val next = key.third?.takeIf { aerialImagery }?.let { imageryRepository.forHole(key.first, it) }
             if (imageryFor == key) uiStateFlow.value = uiStateFlow.value.copy(imagery = current, nextImagery = next)
         }
     }
@@ -358,7 +366,7 @@ class RoundViewModel @Inject constructor(
         if (backdropFor == courseId) return
         backdropFor = courseId
         viewModelScope.launch {
-            val loaded = imageryRepository.forHole(courseId, OVERVIEW_IMAGERY_REF)
+            val loaded = if (aerialImagery) imageryRepository.forHole(courseId, OVERVIEW_IMAGERY_REF) else null
             if (backdropFor == courseId) uiStateFlow.value = uiStateFlow.value.copy(backdrop = loaded)
         }
     }

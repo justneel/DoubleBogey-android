@@ -32,11 +32,13 @@ class DataStoreWatchSettingsRepository @Inject constructor(
     private val swingVibrationKey = booleanPreferencesKey("swing_vibration")
     private val recordSwingDataKey = booleanPreferencesKey("record_swing_data")
     private val simulateLocationKey = booleanPreferencesKey("simulate_location")
+    private val aerialImageryKey = booleanPreferencesKey("aerial_imagery")
 
     override val settings: Flow<WatchSettings> = context.settingsDataStore.data.map { prefs ->
         WatchSettings(rateHits = prefs[rateHitsKey] ?: true, swingVibration = prefs[swingVibrationKey] ?: true, recordSwingData = prefs[recordSwingDataKey] ?: false,
             // A debug build simulates until the phone says otherwise. A release build never does.
             simulateLocation = prefs[simulateLocationKey] ?: BuildConfig.SIMULATE_SENSORS,
+            aerialImagery = prefs[aerialImageryKey] ?: true,
         )
     }.onEach { haptics.swingVibration = it.swingVibration }
 
@@ -48,6 +50,7 @@ class DataStoreWatchSettingsRepository @Inject constructor(
             it[swingVibrationKey] = settings.swingVibration
             it[recordSwingDataKey] = settings.recordSwingData
             it[simulateLocationKey] = settings.simulateLocation
+            it[aerialImageryKey] = settings.aerialImagery
         }
     }
 }

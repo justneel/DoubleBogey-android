@@ -2,9 +2,11 @@ package com.justneel.golfrangefinder.phone.data.course
 
 import com.justneel.golfrangefinder.holemap.HoleImagery
 import com.justneel.golfrangefinder.phone.data.imagery.CourseImagery
+import com.justneel.golfrangefinder.phone.data.settings.AppSettingsRepository
 import com.justneel.golfrangefinder.shared.imagery.OVERVIEW_IMAGERY_REF
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -29,6 +31,7 @@ interface HoleImageryLoader {
 @Singleton
 class DecodingHoleImageryLoader @Inject constructor(
     private val courseImagery: CourseImagery,
+    private val appSettings: AppSettingsRepository,
 ) : HoleImageryLoader {
 
     private val cache = object : LinkedHashMap<String, HoleImagery>(CACHE_SIZE, 0.75f, true) {
@@ -38,6 +41,8 @@ class DecodingHoleImageryLoader @Inject constructor(
     override val updates: Flow<Unit> = courseImagery.ready.map { }
 
     override suspend fun forHole(courseId: Long, holeRef: Int): HoleImagery? {
+        // The decoded images stay in the cache while the setting is off, so they come back at once when it's turned on.
+        if (!appSettings.settings.first().aerialImagery) return null
         val key = "$courseId/$holeRef"
         synchronized(cache) { cache[key]?.let { return it } }
         val built = courseImagery.image(courseId, holeRef) ?: return null
@@ -50,6 +55,7 @@ class DecodingHoleImageryLoader @Inject constructor(
     private var overviewImage: HoleImagery? = null
 
     override suspend fun overview(courseId: Long): HoleImagery? {
+        if (!appSettings.settings.first().aerialImagery) return null
         synchronized(this) { if (overviewFor == courseId) overviewImage?.let { return it } }
         val built = courseImagery.image(courseId, OVERVIEW_IMAGERY_REF) ?: return null
         synchronized(this) {

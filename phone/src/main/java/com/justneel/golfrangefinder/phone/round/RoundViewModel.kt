@@ -96,6 +96,7 @@ class RoundViewModel @Inject constructor(
     private var watchEnabled = true
     private var rateHits = true
     private var simulating = false
+    private var aerialImagery = true
     private var target: LatLng? = null
     private var targetHoleRef: Int? = null
 
@@ -120,6 +121,12 @@ class RoundViewModel @Inject constructor(
                 watchEnabled = it.watchEnabled
                 rateHits = it.rateHits
                 simulating = BuildConfig.DEBUG && it.simulateLocation
+                // Aerial images on or off: the maps ask for their images again, and draw the shapes alone when they are off.
+                if (aerialImagery != it.aerialImagery) {
+                    aerialImagery = it.aerialImagery
+                    imageryFor = null
+                    backdropFor = null
+                }
                 publish()
             }.launchIn(this)
             // The tiles arrive while the round is played. A map that has no image asks again when more arrive.

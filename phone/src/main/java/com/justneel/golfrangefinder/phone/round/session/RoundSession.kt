@@ -3,6 +3,7 @@ package com.justneel.golfrangefinder.phone.round.session
 import com.justneel.golfrangefinder.phone.data.bag.ClubBagRepository
 import com.justneel.golfrangefinder.phone.data.course.CourseRepository
 import com.justneel.golfrangefinder.phone.data.imagery.CourseImagery
+import com.justneel.golfrangefinder.phone.data.settings.AppSettingsRepository
 import com.justneel.golfrangefinder.phone.data.round.InProgressRoundStore
 import com.justneel.golfrangefinder.phone.data.round.RoundRepository
 import com.justneel.golfrangefinder.phone.di.ApplicationScope
@@ -28,7 +29,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -73,6 +77,7 @@ class RoundSession @Inject constructor(
     private val clubBagRepository: ClubBagRepository,
     private val watchSync: WatchSync,
     private val watchLauncher: WatchLauncher,
+    private val appSettings: AppSettingsRepository,
 ) {
     private val stateFlow = MutableStateFlow(SessionState())
     val state: StateFlow<SessionState> = stateFlow.asStateFlow()
@@ -91,6 +96,10 @@ class RoundSession @Inject constructor(
     private var watchHasRoundId: String? = null
 
     init {
+        // Turning aerial images on or off applies to the round in progress, not only to the next one.
+        scope.launch {
+            appSettings.settings.map { it.aerialImagery }.distinctUntilChanged().drop(1).collect { onAerialImageryChanged() }
+        }
         // One collector sends copies in order. A copy that is replaced before it is sent is skipped.
         scope.launch {
             outgoingCopy.filterNotNull().collectLatest { copy ->
@@ -152,6 +161,11 @@ class RoundSession @Inject constructor(
             val opened = runCatching { watchLauncher.openRound(round.roundId) }
             DebugLog.log("Phone sync") { "opened watch app ok=${opened.isSuccess}" + (opened.exceptionOrNull()?.let { " error=$it" } ?: "") }
         }
+        sendImagesToWatch(courseId)
+    }
+
+    /** Sends each image to the watch as the phone completes it. Replaces any send already running. */
+    private fun sendImagesToWatch(courseId: Long) {
         imageryJob?.cancel()
         imageryJob = scope.launch {
             // The watch never fetches imagery itself: it draws what the phone sends. Each image goes once it's complete,
@@ -202,6 +216,22 @@ class RoundSession @Inject constructor(
     /** Sends one image, a hole's or the whole course's. An image the phone can't build yet is skipped, because the map works without one. */
     private suspend fun sendImage(courseId: Long, ref: Int) {
         courseImagery.encoded(courseId, ref)?.let { watchSync.sendImagery(courseId, ref, it.jpeg, it.boundsJson) }
+    }
+
+    /**
+     * The player turned aerial images on or off in Settings. The round in progress follows: off stops the downloads and
+     * clears the images that are ready, so every map is drawn from the hole's shapes. On downloads what is missing (tiles
+     * already saved aren't fetched again) and sends the images to the watch. The watch gets the setting with the other
+     * settings and draws its maps to match.
+     */
+    private suspend fun onAerialImageryChanged() = lock.withLock {
+        val round = stateFlow.value.round ?: return@withLock
+        if (round.complete) return@withLock
+        DebugLog.log("Phone sync") { "aerial images changed in Settings: restarting the images of course ${round.course.osmId}" }
+        val course = courseRepository.get(round.course.osmId) ?: return@withLock
+        val refs = round.holes.map { it.ref }
+        courseImagery.begin(course, refs.drop(round.holeIndex) + refs.take(round.holeIndex))
+        sendImagesToWatch(course.osmId)
     }
 
     /** Continues the round saved on the phone. Returns false if there isn't one. */

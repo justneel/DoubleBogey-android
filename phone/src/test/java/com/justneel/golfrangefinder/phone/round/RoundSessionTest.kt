@@ -29,6 +29,8 @@ import io.mockk.mockk
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import com.justneel.golfrangefinder.phone.data.settings.AppSettings
+import com.justneel.golfrangefinder.phone.data.settings.AppSettingsRepository
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -108,6 +110,8 @@ class RoundSessionTest {
         }
     }
 
+    private val appSettings = MutableStateFlow(AppSettings())
+
     private val openedOnWatch = mutableListOf<String>()
     private var watchOpenFails = false
 
@@ -138,6 +142,10 @@ class RoundSessionTest {
             },
             watchSync = watchSync,
             watchLauncher = watchLauncher,
+            appSettings = object : AppSettingsRepository {
+                override val settings = appSettings
+                override suspend fun save(settings: AppSettings) { appSettings.value = settings }
+            },
         )
     }
 
@@ -188,6 +196,27 @@ class RoundSessionTest {
         imagery.finish(0, 1)
         assertThat(events.filter { it.startsWith("imagery") }).containsExactly("imagery:3", "imagery:4", "imagery:0", "imagery:1").inOrder()
         assertThat(session.state.value.watchSyncFailed).isFalse()
+    }
+
+    @Test
+    fun turningAerialImagesOnOrOffRestartsTheDownloadsOfTheRoundInProgress() = runTest(dispatcher) {
+        val fourHoles = Course(5L, "Test Course", (1..4).map { hole(it) })
+        val session = createSession(backgroundScope, fourHoles)
+        session.start(5L, startingHole = 3)
+        imagery.finish(3)
+        assertThat(imagery.begun).hasSize(1)
+
+        // Off: the downloads begin again, and the setting makes them download nothing, so every map falls back to shapes.
+        appSettings.value = AppSettings(aerialImagery = false)
+        assertThat(imagery.begun).hasSize(2)
+        assertThat(imagery.begun.last()).isEqualTo(5L to listOf(3, 4, 1, 2))
+        assertThat(imagery.ready.value.refs).isEmpty()
+
+        // On: the images are downloaded and sent to the watch as they finish.
+        appSettings.value = AppSettings(aerialImagery = true)
+        assertThat(imagery.begun).hasSize(3)
+        imagery.finish(3)
+        assertThat(events.filter { it.startsWith("imagery") }).contains("imagery:3")
     }
 
     @Test
