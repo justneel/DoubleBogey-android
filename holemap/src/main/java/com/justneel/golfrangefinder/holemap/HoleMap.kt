@@ -245,9 +245,10 @@ fun HoleMap(
             scene.greenDistances?.let { d -> placeFeature(green, d.frontYards.roundToInt(), d.backYards.roundToInt(), Color.White) }
         }
         // A bunker beside the green is already covered by the green's own distances, and its labels would crowd them.
-        if (showDistances) scene.bunkers.filterNot { it.nearGreen }.forEach { placeFeature(it.outline, it.frontYards, it.carryYards, GolfColors.SandEdge, showFar = !it.pastGreenFront) }
+        // A hazard beside or behind the player, such as a bunker next to the tee, has no distances either. One far ahead and off to the side still does.
+        if (showDistances) scene.bunkers.filterNot { it.nearGreen || it.outsideForwardView }.forEach { placeFeature(it.outline, it.frontYards, it.carryYards, GolfColors.SandEdge, showFar = !it.pastGreenFront) }
         // A hazard that runs past the front of the green doesn't have to be carried, so only its near distance shows.
-        if (showDistances) scene.water.forEach { placeFeature(it.outline, it.frontYards, it.carryYards, Color(0xFF9CCBFF), showFar = !it.pastGreenFront) }
+        if (showDistances) scene.water.filterNot { it.outsideForwardView }.forEach { placeFeature(it.outline, it.frontYards, it.carryYards, Color(0xFF9CCBFF), showFar = !it.pastGreenFront) }
         if (showDistances && straightLine) {
             // The length of each leg of the route around a dogleg, beside the leg, and a diamond at each bend.
             scene.doglegRoute?.let { r ->
