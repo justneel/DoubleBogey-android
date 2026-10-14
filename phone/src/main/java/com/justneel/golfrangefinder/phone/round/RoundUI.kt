@@ -36,6 +36,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -63,6 +64,7 @@ import com.justneel.golfrangefinder.shared.scene.MapView
 import com.justneel.golfrangefinder.shared.scene.SceneFrame
 import com.justneel.golfrangefinder.shared.scene.WalkLayout
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 
@@ -116,6 +118,7 @@ class RoundUI(
         var mapView by remember { mutableStateOf(MapView()) }
         // A measurement stays for a few seconds, then fades out and goes.
         val measureFade = remember { Animatable(1f) }
+        val scope = rememberCoroutineScope()
         LaunchedEffect(state.measureTarget) {
             measureFade.snapTo(1f)
             if (state.measureTarget != null) {
@@ -222,7 +225,16 @@ class RoundUI(
                         if (state.selectedShot != null) viewModel.onShotSelectionCleared()
                         val current = measure?.target
                         val onTarget = current != null && hypot(point.x - current.x, point.y - current.y) <= TARGET_TAP_UNITS / shownView.zoom
-                        viewModel.onTargetChanged(if (onTarget) null else placement.toLatLng(point))
+                        val spot = placement.toLatLng(point)
+                        if (!onTarget && state.measureTarget != null && !viewModel.isWorthMeasuring(spot)) {
+                            // A tap outside the bounds isn't a new measurement, and it lets go of the old one: it fades out.
+                            scope.launch {
+                                measureFade.animateTo(0f, tween(MEASURE_FADE_MS))
+                                viewModel.onTargetChanged(null)
+                            }
+                            return@HoleMap
+                        }
+                        viewModel.onTargetChanged(if (onTarget) null else spot)
                     },
                     // Dragging the target moves it, and the distances follow the finger. A spot the view model won't measure to leaves the target where it was.
                     onTargetDrag = { point -> viewModel.onTargetChanged(placement.toLatLng(point)) },

@@ -225,7 +225,8 @@ class RoundViewModel @Inject constructor(
         publish()
     }
 
-    private fun isWorthMeasuring(spot: LatLng): Boolean {
+    /** False for a spot [onTargetChanged] would ignore, so the screen can take the measurement away instead. */
+    fun isWorthMeasuring(spot: LatLng): Boolean {
         val state = uiStateFlow.value
         val hole = state.hole ?: return false
         val player = state.position.takeIf { state.isCurrentHole } ?: hole.tee
