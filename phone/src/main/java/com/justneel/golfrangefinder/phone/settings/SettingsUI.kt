@@ -4,6 +4,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -20,7 +22,10 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.runtime.getValue
+import androidx.health.connect.client.PermissionController
+import com.justneel.golfrangefinder.phone.data.health.HealthConnectExerciseWriter
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -37,6 +42,7 @@ import com.justneel.golfrangefinder.phone.Success
 import com.justneel.golfrangefinder.phone.ui.SectionTitle
 import com.justneel.golfrangefinder.phone.ui.WhiteCard
 import com.justneel.golfrangefinder.shared.api.ApiException
+import com.justneel.golfrangefinder.shared.settings.WatchSettings
 
 /** The app's settings: the watch, how shots are recorded, the credits and licenses, and, in debug builds, the debug switches. */
 class SettingsUI(
@@ -47,11 +53,17 @@ class SettingsUI(
     @Composable
     fun Content() {
         val state by viewModel.uiState.collectAsStateWithLifecycle()
-        Content(state)
+        // Health Connect shows its own permission screen. The switch turns on only if every permission is granted.
+        val askPermissions = rememberLauncherForActivityResult(PermissionController.createRequestPermissionResultContract()) { granted ->
+            viewModel.onRecordExerciseChanged(granted.containsAll(HealthConnectExerciseWriter.PERMISSIONS))
+        }
+        Content(state, onRecordExerciseChange = { enabled ->
+            if (enabled) askPermissions.launch(HealthConnectExerciseWriter.PERMISSIONS) else viewModel.onRecordExerciseChanged(false)
+        })
     }
 
     @Composable
-    fun Content(state: SettingsViewState) {
+    fun Content(state: SettingsViewState, onRecordExerciseChange: (Boolean) -> Unit = {}) {
         Column(
             Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding()
                 .verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
@@ -64,11 +76,19 @@ class SettingsUI(
             WhiteCard {
                 SwitchRow(stringResource(R.string.setting_watch_title), stringResource(R.string.setting_watch_hint), state.watchEnabled, viewModel::onWatchEnabledChanged)
                 HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                SwitchRow(stringResource(R.string.setting_auto_shots_title), stringResource(R.string.setting_auto_shots_hint), state.autoShotTracking, viewModel::onAutoShotTrackingChanged)
+                HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
                 SwitchRow(stringResource(R.string.setting_rate_title), stringResource(R.string.setting_rate_hint), state.rateHits, viewModel::onRateHitsChanged)
                 HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
                 SwitchRow(stringResource(R.string.setting_swing_vibration_title), stringResource(R.string.setting_swing_vibration_hint), state.swingVibration, viewModel::onSwingVibrationChanged)
                 HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
                 SwitchRow(stringResource(R.string.setting_imagery_title), stringResource(R.string.setting_imagery_hint), state.aerialImagery, viewModel::onAerialImageryChanged)
+                HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                SwitchRow(
+                    stringResource(R.string.setting_exercise_title),
+                    stringResource(if (state.healthAvailable) R.string.setting_exercise_hint else R.string.setting_exercise_unavailable),
+                    state.recordExercise, onRecordExerciseChange, enabled = state.healthAvailable || state.recordExercise,
+                )
             }
             WhiteCard {
                 Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -84,13 +104,13 @@ class SettingsUI(
     }
 
     @Composable
-    private fun SwitchRow(title: String, hint: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    private fun SwitchRow(title: String, hint: String, checked: Boolean, onChange: (Boolean) -> Unit, enabled: Boolean = true) {
         Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f).padding(end = 12.dp)) {
                 Text(title, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                 Text(hint, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Switch(checked = checked, onCheckedChange = onChange)
+            Switch(checked = checked, onCheckedChange = onChange, enabled = enabled)
         }
     }
 
@@ -109,6 +129,16 @@ class SettingsUI(
             SwitchRow(stringResource(R.string.setting_simulate_title), stringResource(R.string.setting_simulate_hint), state.simulateLocation, viewModel::onSimulateLocationChanged)
             HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
             SwitchRow(stringResource(R.string.setting_keep_tiles_title), stringResource(R.string.setting_keep_tiles_hint), state.keepCourseTiles, viewModel::onKeepCourseTilesChanged)
+            HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+            Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                    Text(stringResource(R.string.setting_sensitivity_title), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                    Text(stringResource(R.string.setting_sensitivity_hint, state.swingSensitivity), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                OutlinedButton(onClick = { viewModel.onSwingSensitivityStep(-1) }, enabled = state.swingSensitivity > WatchSettings.MIN_SWING_SENSITIVITY) { Text("\u2212") }
+                Spacer(Modifier.width(8.dp))
+                OutlinedButton(onClick = { viewModel.onSwingSensitivityStep(1) }, enabled = state.swingSensitivity < WatchSettings.MAX_SWING_SENSITIVITY) { Text("+") }
+            }
             HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
             SwitchRow(stringResource(R.string.setting_record_swings_title), stringResource(R.string.setting_record_swings_hint), state.recordSwingData, viewModel::onRecordSwingDataChanged)
         }

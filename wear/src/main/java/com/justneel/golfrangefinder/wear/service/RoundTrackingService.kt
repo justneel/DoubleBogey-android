@@ -7,6 +7,7 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
@@ -14,6 +15,7 @@ import androidx.core.content.ContextCompat
 import androidx.wear.ongoing.OngoingActivity
 import androidx.wear.ongoing.Status
 import com.justneel.golfrangefinder.wear.MainActivity
+import com.justneel.golfrangefinder.wear.data.exercise.HealthServicesExerciseRecorder
 import com.justneel.golfrangefinder.wear.R
 
 /**
@@ -29,7 +31,10 @@ class RoundTrackingService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         createChannel()
         try {
-            startForeground(NOTIFICATION_ID, buildNotification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
+            // The health type is allowed only with a body sensor permission, and without it the service wouldn't start at all.
+            val health = HealthServicesExerciseRecorder.permissions.any { ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED }
+            val types = ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION or (if (health) ServiceInfo.FOREGROUND_SERVICE_TYPE_HEALTH else 0)
+            startForeground(NOTIFICATION_ID, buildNotification(), types)
         } catch (e: SecurityException) {
             // A location service can't start without location permission. The round still works while the app is on screen.
             stopSelf()

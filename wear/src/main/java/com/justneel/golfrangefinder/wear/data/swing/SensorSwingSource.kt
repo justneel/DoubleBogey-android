@@ -7,12 +7,15 @@ import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.os.SystemClock
 import com.justneel.golfrangefinder.wear.BuildConfig
+import com.justneel.golfrangefinder.wear.data.settings.WatchSettingsRepository
 import com.justneel.golfrangefinder.wear.debug.DebugLog
 import com.justneel.golfrangefinder.wear.debug.SwingRecorder
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 import kotlin.math.sqrt
 
@@ -22,6 +25,7 @@ import kotlin.math.sqrt
  */
 class SensorSwingSource @Inject constructor(
     @ApplicationContext private val context: Context,
+    private val settingsRepository: WatchSettingsRepository,
 ) : SwingSource {
 
     override fun swings(): Flow<SwingEvent> = callbackFlow {
@@ -43,6 +47,15 @@ class SensorSwingSource @Inject constructor(
                 }
             }
         })
+        // Debug builds tune the detector from the phone while the round runs, so changing the sensitivity doesn't restart the sensor.
+        if (BuildConfig.DEBUG) {
+            launch {
+                settingsRepository.settings.map { it.swingSensitivity }.collect {
+                    detector.peakThresholdDegPerSec = SwingDetector.peakThresholdFor(it)
+                    DebugLog.log("Swing") { "sensitivity $it: a swing needs ${detector.peakThresholdDegPerSec.toInt()} deg/s" }
+                }
+            }
+        }
         val listener = object : SensorEventListener {
             override fun onSensorChanged(event: SensorEvent) {
                 if (event.sensor.type == Sensor.TYPE_LINEAR_ACCELERATION) {
@@ -74,7 +87,8 @@ class SensorSwingSource @Inject constructor(
             override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
         }
         sensorManager.registerListener(listener, gyroscope, SAMPLING_PERIOD_US)
-        if (BuildConfig.DEBUG && SwingRecorder.enabled) {
+        // Registered whenever this is a debug build: the Record swing data setting arrives after the sensors start.
+        if (BuildConfig.DEBUG) {
             sensorManager.getDefaultSensor(Sensor.TYPE_LINEAR_ACCELERATION)?.let { sensorManager.registerListener(listener, it, SAMPLING_PERIOD_US) }
         }
         awaitClose { sensorManager.unregisterListener(listener) }

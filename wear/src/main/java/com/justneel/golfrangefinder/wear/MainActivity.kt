@@ -36,6 +36,7 @@ import com.justneel.golfrangefinder.wear.start.StartViewModel
 import com.justneel.golfrangefinder.wear.summary.SummaryUI
 import com.justneel.golfrangefinder.wear.summary.SummaryViewModel
 import com.justneel.golfrangefinder.wear.ui.theme.GolfRangefinderTheme
+import com.justneel.golfrangefinder.wear.data.exercise.HealthServicesExerciseRecorder
 import dagger.hilt.android.AndroidEntryPoint
 
 @AndroidEntryPoint
@@ -82,10 +83,13 @@ private fun WearApp(phoneOpens: Int) {
                 appViewModel.onPermissionsAnswered()
             }
             val context = LocalContext.current
-            LaunchedEffect(hasRound) {
+            val recordExercise by appViewModel.recordExercise.collectAsStateWithLifecycle()
+            LaunchedEffect(hasRound, recordExercise) {
                 if (hasRound) {
                     appViewModel.onAppVisible()
-                    val missing = listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.POST_NOTIFICATIONS)
+                    val wanted = listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.POST_NOTIFICATIONS) +
+                        if (recordExercise) HealthServicesExerciseRecorder.permissions else emptyList()
+                    val missing = wanted
                         .filter { ContextCompat.checkSelfPermission(context, it) != PackageManager.PERMISSION_GRANTED }
                     if (missing.isNotEmpty()) permissionLauncher.launch(missing.toTypedArray())
                 }

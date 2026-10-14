@@ -1,6 +1,8 @@
 package com.justneel.golfrangefinder.wear.di
 
 import com.justneel.golfrangefinder.wear.data.bag.ClubBagRepository
+import com.justneel.golfrangefinder.wear.data.exercise.ExerciseRecorder
+import com.justneel.golfrangefinder.wear.data.exercise.HealthServicesExerciseRecorder
 import com.justneel.golfrangefinder.wear.data.settings.DataStoreWatchSettingsRepository
 import com.justneel.golfrangefinder.wear.data.settings.WatchSettingsRepository
 import com.justneel.golfrangefinder.wear.data.bag.DataStoreClubBagRepository
@@ -33,6 +35,9 @@ internal interface RepositoryModule {
 
     @Binds
     fun roundRepository(impl: FileRoundRepository): RoundRepository
+
+    @Binds
+    fun exerciseRecorder(impl: HealthServicesExerciseRecorder): ExerciseRecorder
 
     @Binds
     fun phoneSync(impl: DataLayerPhoneSync): PhoneSync

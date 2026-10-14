@@ -10,6 +10,8 @@ data class AppSettings(
     val watchEnabled: Boolean = true,
     /** Ask for a thumbs up or down after each shot. */
     val rateHits: Boolean = true,
+    /** Detect swings on the watch and ask for a club. Off, shots are added by hand. */
+    val autoShotTracking: Boolean = true,
     /** Buzz the watch when it detects a swing. */
     val swingVibration: Boolean = true,
     /** Download the aerial map images from Esri, and send them to the watch. Off, the maps are drawn from the hole's shapes alone, and nothing is fetched. */
@@ -20,9 +22,13 @@ data class AppSettings(
     val keepCourseTiles: Boolean = true,
     /** Debug builds only: have the watch record its motion around each swing and send it here, for tuning swing detection. */
     val recordSwingData: Boolean = false,
+    /** Debug builds only: how easily the watch detects a swing. See [WatchSettings.swingSensitivity]. */
+    val swingSensitivity: Int = 0,
+    /** Record each round as a golf exercise: the watch measures it, and the phone writes it to Health Connect. */
+    val recordExercise: Boolean = false,
 ) {
     /** What the watch follows. */
-    val forWatch: WatchSettings get() = WatchSettings(rateHits = rateHits, swingVibration = swingVibration, recordSwingData = BuildConfig.DEBUG && recordSwingData, simulateLocation = BuildConfig.DEBUG && simulateLocation, aerialImagery = aerialImagery)
+    val forWatch: WatchSettings get() = WatchSettings(rateHits = rateHits, autoShotTracking = autoShotTracking, swingSensitivity = if (BuildConfig.DEBUG) swingSensitivity else 0, swingVibration = swingVibration, recordSwingData = BuildConfig.DEBUG && recordSwingData, simulateLocation = BuildConfig.DEBUG && simulateLocation, aerialImagery = aerialImagery, recordExercise = recordExercise)
 }
 
 interface AppSettingsRepository {

@@ -2,6 +2,7 @@ package com.justneel.golfrangefinder.wear
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.justneel.golfrangefinder.wear.data.settings.WatchSettingsRepository
 import com.justneel.golfrangefinder.wear.round.session.RoundSession
 import com.justneel.golfrangefinder.wear.sync.WatchDataIngester
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -20,10 +21,16 @@ import javax.inject.Inject
 class AppViewModel @Inject constructor(
     private val session: RoundSession,
     private val ingester: WatchDataIngester,
+    settings: WatchSettingsRepository,
 ) : ViewModel() {
 
     val hasRound: StateFlow<Boolean> = session.state
         .map { it.round != null }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    /** The phone's setting. When it's on, the watch also asks for the permissions the sensors need. */
+    val recordExercise: StateFlow<Boolean> = settings.settings
+        .map { it.recordExercise }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
     init {

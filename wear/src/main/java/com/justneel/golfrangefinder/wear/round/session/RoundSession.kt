@@ -2,6 +2,7 @@ package com.justneel.golfrangefinder.wear.round.session
 
 import com.justneel.golfrangefinder.shared.round.summary
 import com.justneel.golfrangefinder.wear.debug.DebugLog
+import com.justneel.golfrangefinder.wear.debug.SwingRecorder
 import android.content.Context
 import com.justneel.golfrangefinder.shared.geo.Geo
 import com.justneel.golfrangefinder.shared.geo.LatLng
@@ -16,6 +17,8 @@ import com.justneel.golfrangefinder.shared.round.RoundSnapshot
 import com.justneel.golfrangefinder.shared.round.RoundState
 import com.justneel.golfrangefinder.shared.round.ShotRating
 import com.justneel.golfrangefinder.wear.data.course.CourseRepository
+import com.justneel.golfrangefinder.wear.data.exercise.ExerciseRecorder
+import com.justneel.golfrangefinder.wear.data.settings.WatchSettingsRepository
 import com.justneel.golfrangefinder.wear.data.imagery.ImageryRepository
 import com.justneel.golfrangefinder.wear.data.location.LocationSource
 import com.justneel.golfrangefinder.wear.data.round.InProgressRoundStore
@@ -29,10 +32,15 @@ import com.justneel.golfrangefinder.wear.sync.PhoneSync
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.launchIn
@@ -81,6 +89,8 @@ class RoundSession @Inject constructor(
     private val swingSource: SwingSource,
     private val haptics: Haptics,
     private val phoneSync: PhoneSync,
+    private val exerciseRecorder: ExerciseRecorder,
+    private val watchSettings: WatchSettingsRepository,
 ) {
     private val stateFlow = MutableStateFlow(SessionState())
     val state: StateFlow<SessionState> = stateFlow.asStateFlow()
@@ -114,6 +124,7 @@ class RoundSession @Inject constructor(
      */
     fun start(courseId: Long, startingHole: Int, teeId: String? = null) {
         stopSensors()
+        scope.launch { exerciseRecorder.abandon() }
         stateFlow.value = SessionState(loading = true)
         scope.launch {
             val course = courseRepository.course(courseId)
@@ -202,6 +213,7 @@ class RoundSession @Inject constructor(
             // The phone started a different, newer round. The phone is the source of truth, so this watch moves on.
             copy.startedAtMs > current.startedAtMs && !copy.complete -> {
                 stopSensors()
+                exerciseRecorder.abandon()
                 inProgressStore.clear()
                 // The new round may use the same course, which the watch still needs.
                 if (copy.courseId != current.course.osmId) forgetCourse(current.course.osmId)
@@ -262,7 +274,40 @@ class RoundSession @Inject constructor(
 
     fun confirmShot(clubId: String, rating: ShotRating) = change { HoleTracker.confirmShot(it, clubId, rating) }
 
-    fun discardPending() = change { HoleTracker.discardPending(it) }
+    fun discardPending() {
+        confirmTimeout?.cancel()
+        change { HoleTracker.discardPending(it) }
+    }
+
+    /**
+     * True while the player adds a shot by hand. A swing detected then is ignored, so it doesn't stack another club
+     * choice behind the one on screen.
+     */
+    @Volatile
+    var addingShotByHand = false
+
+    private var confirmTimeout: Job? = null
+
+    /**
+     * Holds the 30 second limit on choosing a club while the player rates the hit ([hold] true), and starts it over when they go
+     * back to the clubs.
+     */
+    fun holdConfirmation(hold: Boolean) {
+        confirmTimeout?.cancel()
+        if (!hold) stateFlow.value.tracking.pendingSwings.firstOrNull()?.let { armConfirmTimeout(it.timestampMs) }
+    }
+
+    /** Drops the swing waiting for a club if the player hasn't chosen one in [HoleTracker.CONFIRM_TIMEOUT_MS]. */
+    private fun armConfirmTimeout(swingTimestampMs: Long) {
+        confirmTimeout?.cancel()
+        confirmTimeout = scope.launch {
+            delay(HoleTracker.CONFIRM_TIMEOUT_MS)
+            if (stateFlow.value.tracking.pendingSwings.firstOrNull()?.timestampMs != swingTimestampMs) return@launch
+            DebugLog.log("Watch sensors") { "no club chosen in ${HoleTracker.CONFIRM_TIMEOUT_MS / 1000} s: not a shot" }
+            SwingRecorder.label("false_positive", swingTimestampMs)
+            change { HoleTracker.discardPending(it) }
+        }
+    }
 
     /** Adds a shot the player hit that wasn't detected, once they've picked its club. */
     fun addShot(clubId: String, rating: ShotRating, position: LatLng, timestampMs: Long) =
@@ -303,6 +348,7 @@ class RoundSession @Inject constructor(
             val saved = RoundEngine.toRound(current, finishedAtMs = System.currentTimeMillis())
             roundRepository.save(saved)
             inProgressStore.clear()
+            exerciseRecorder.finish()
             stopSensors()
             stopTrackingService()
             forgetCourse(current.course.osmId)
@@ -335,34 +381,69 @@ class RoundSession @Inject constructor(
                 }
                 positionHistory.add(fix.timestampMs, fix.position)
                 stateFlow.update { it.copy(hasGpsFix = true, accuracyMeters = fix.accuracyMeters) }
+                val waiting = stateFlow.value.tracking.pendingSwings.firstOrNull()
+                val shotsBefore = stateFlow.value.round?.shots?.size
                 change { HoleTracker.onPosition(it, fix.position) }
+                // The player walked away without choosing a club.
+                if (waiting != null && stateFlow.value.tracking.pendingSwings.isEmpty() && stateFlow.value.round?.shots?.size == shotsBefore) {
+                    DebugLog.log("Watch sensors") { "the player moved more than ${HoleTracker.ABANDON_MOVE_METERS.toInt()} m without choosing a club: not a shot" }
+                    SwingRecorder.label("false_positive", waiting.timestampMs)
+                    confirmTimeout?.cancel()
+                }
             }
             .catch { error -> stateFlow.update { it.copy(error = error.message) } }
             .launchIn(scope)
 
-        val swings = swingSource.swings()
+        // The phone's Automatic shot tracking setting decides. Off, the sensor stops, which also saves battery.
+        val swings = watchSettings.settings.map { it.autoShotTracking }.distinctUntilChanged()
+            .flatMapLatest { auto -> if (auto) swingSource.swings() else emptyFlow() }
             .onEach { swing ->
                 // Debug builds buzz for every swing the sensor detects, whether or not the round does anything with it, so a
                 // detector can be tested anywhere.
                 if (BuildConfig.DEBUG) haptics.swingDetected()
                 DebugLog.log("Watch sensors") { "swing detected (peak ${swing.peakDegPerSec.toInt()} deg/s for ${swing.durationMs} ms)" }
                 val current = stateFlow.value.round ?: return@onEach
+                if (addingShotByHand) {
+                    DebugLog.log("Watch sensors") { "swing ignored: the player is adding a shot by hand" }
+                    return@onEach
+                }
                 val position = positionHistory.standingAt(swing.timestampMs)
                 if (position == null) {
                     DebugLog.log("Watch sensors") { "swing ignored: the player wasn't standing still" }
                     return@onEach
                 }
-                val before = stateFlow.value.tracking.pendingSwings.size
+                val replaced = stateFlow.value.tracking.pendingSwings.firstOrNull()
+                val why = HoleTracker.whyIgnored(LiveRound(current, stateFlow.value.tracking), position, swing.timestampMs)
+                if (why != null) {
+                    DebugLog.log("Watch sensors") { "swing ignored: $why" }
+                    return@onEach
+                }
                 change { HoleTracker.onSwingDetected(it, position, swing.timestampMs) }
-                // Release builds buzz when a swing is queued to be confirmed.
-                if (!BuildConfig.DEBUG && stateFlow.value.tracking.pendingSwings.size > before) haptics.swingDetected()
+                if (stateFlow.value.tracking.pendingSwings.firstOrNull()?.timestampMs == swing.timestampMs) {
+                    // A newer swing takes the place of the one waiting. The older one was never answered, so it wasn't the shot.
+                    if (replaced != null) {
+                        DebugLog.log("Watch sensors") { "a newer swing replaces the one waiting" }
+                        SwingRecorder.label("false_positive", replaced.timestampMs)
+                    }
+                    armConfirmTimeout(swing.timestampMs)
+                    // Release builds buzz when a swing is queued to be confirmed.
+                    if (!BuildConfig.DEBUG) haptics.swingDetected()
+                }
             }
             .launchIn(scope)
 
-        sensorJobs = listOf(location, swings)
+        // The phone's setting decides. Turning it on mid-round starts recording then, and turning it off drops what was measured.
+        val roundId = stateFlow.value.round?.roundId
+        val exercise = watchSettings.settings.map { it.recordExercise }.distinctUntilChanged()
+            .onEach { record -> if (record && roundId != null) exerciseRecorder.start(roundId) else exerciseRecorder.abandon() }
+            .launchIn(scope)
+
+        sensorJobs = listOf(location, swings, exercise)
     }
 
     private fun stopSensors() {
+        confirmTimeout?.cancel()
+        addingShotByHand = false
         sensorJobs.forEach { it.cancel() }
         sensorJobs = emptyList()
     }

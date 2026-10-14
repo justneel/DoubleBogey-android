@@ -31,75 +31,57 @@ class SwingDetectorTest {
 
     @Test
     fun detectsAFullSwing() {
-        val events = run(burst(startMs = 1_000, peak = 1_000.0, durationMs = 800))
+        val events = run(burst(startMs = 1_000, peak = 1_900.0, durationMs = 500))
         assertThat(events).hasSize(1)
-        assertThat(events.single().peakDegPerSec).isAtLeast(990.0)
+        assertThat(events.single().peakDegPerSec).isAtLeast(1_890.0)
     }
 
     @Test
     fun reportsTheTimeOfThePeak() {
-        val event = run(burst(startMs = 1_000, peak = 1_000.0, durationMs = 800)).single()
+        val event = run(burst(startMs = 1_000, peak = 1_900.0, durationMs = 500)).single()
         // A half-sine peaks in the middle of the burst.
-        assertThat(event.timestampMs.toDouble()).isWithin(30.0).of(1_400.0)
+        assertThat(event.timestampMs.toDouble()).isWithin(30.0).of(1_250.0)
     }
 
     @Test
-    fun ignoresWalkingAndGentleArmMotion() {
+    fun ignoresPracticeSwingsGesturesAndWalking() {
+        // On the course, none of the false detections reached 1,000 deg/s, and the shots all passed 1,400.
         assertThat(run(burst(startMs = 0, peak = 150.0, durationMs = 600))).isEmpty()
-        assertThat(run(burst(startMs = 0, peak = 190.0, durationMs = 900))).isEmpty()
-    }
-
-    /** A burst that turns back and forth [turns] times around one axis, as a shaking hand does. */
-    private fun shake(startMs: Long, peak: Double, durationMs: Long, turns: Int): List<MotionSample> {
-        val samples = mutableListOf<MotionSample>()
-        var t = startMs
-        while (t < startMs + durationMs) {
-            val phase = (t - startMs).toDouble() / durationMs
-            val signed = peak * sin(PI * turns * phase)
-            samples += MotionSample(t, kotlin.math.abs(signed).coerceAtLeast(300.0), doubleArrayOf(signed, 0.0, 0.0))
-            t += stepMs
-        }
-        while (t < startMs + durationMs + 400) {
-            samples += MotionSample(t, 20.0)
-            t += stepMs
-        }
-        return samples
+        assertThat(run(burst(startMs = 0, peak = 450.0, durationMs = 900))).isEmpty()
+        assertThat(run(burst(startMs = 0, peak = 900.0, durationMs = 700))).isEmpty()
+        assertThat(run(burst(startMs = 0, peak = 1_300.0, durationMs = 600))).isEmpty()
     }
 
     @Test
-    fun ignoresAHandShake() {
-        // A shake is fast, but it turns back and forth.
-        assertThat(run(shake(startMs = 0, peak = 900.0, durationMs = 800, turns = 4))).isEmpty()
-        assertThat(run(shake(startMs = 0, peak = 1_200.0, durationMs = 1_200, turns = 3))).isEmpty()
-    }
-
-    @Test
-    fun acceptsASlowSwingThatTurnsOneWay() {
-        // The swings recorded on the watch peaked at 350 to 450 deg/s and lasted 700 to 1300 ms.
-        val swing = burst(startMs = 0, peak = 440.0, durationMs = 800).map { it.copy(axesDegPerSec = doubleArrayOf(0.0, 0.0, it.rotationDegPerSec)) }
+    fun acceptsASwingThatTurnsBackAndForth() {
+        // Real swings were thrown out for changing direction. Now only the speed counts.
+        val swing = burst(startMs = 0, peak = 1_800.0, durationMs = 500).mapIndexed { i, it ->
+            val sign = if (i % 20 < 10) 1.0 else -1.0
+            it.copy(axesDegPerSec = doubleArrayOf(sign * it.rotationDegPerSec, 0.0, 0.0))
+        }
         assertThat(run(swing)).hasSize(1)
     }
 
     @Test
     fun ignoresABriefJolt() {
         // A bump of the wrist is fast but very short.
-        assertThat(run(burst(startMs = 0, peak = 1_200.0, durationMs = 60))).isEmpty()
+        assertThat(run(burst(startMs = 0, peak = 2_000.0, durationMs = 60))).isEmpty()
     }
 
     @Test
     fun ignoresAMotionThatLastsTooLong() {
-        assertThat(run(burst(startMs = 0, peak = 900.0, durationMs = 2_500))).isEmpty()
+        assertThat(run(burst(startMs = 0, peak = 1_800.0, durationMs = 2_500))).isEmpty()
     }
 
     @Test
     fun reportsOnlyOneSwingForARapidFollowUp() {
-        val events = run(burst(1_000, 1_000.0, 800, quietAfterMs = 300) + burst(2_600, 1_000.0, 800))
+        val events = run(burst(1_000, 1_800.0, 500, quietAfterMs = 300) + burst(2_000, 1_800.0, 500))
         assertThat(events).hasSize(1)
     }
 
     @Test
     fun reportsTwoSwingsFarApart() {
-        val events = run(burst(1_000, 1_000.0, 800) + burst(8_000, 1_100.0, 700))
+        val events = run(burst(1_000, 1_800.0, 500) + burst(8_000, 2_000.0, 500))
         assertThat(events).hasSize(2)
     }
 }

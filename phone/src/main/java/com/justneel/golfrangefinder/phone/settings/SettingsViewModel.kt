@@ -10,8 +10,10 @@ import com.justneel.golfrangefinder.phone.Uninitialized
 import com.justneel.golfrangefinder.phone.BuildConfig
 import com.justneel.golfrangefinder.phone.data.server.ServerSettings
 import com.justneel.golfrangefinder.phone.data.server.ServerSettingsRepository
+import com.justneel.golfrangefinder.phone.data.health.ExerciseWriter
 import com.justneel.golfrangefinder.phone.data.settings.AppSettings
 import com.justneel.golfrangefinder.phone.data.settings.AppSettingsRepository
+import com.justneel.golfrangefinder.shared.settings.WatchSettings
 import com.justneel.golfrangefinder.phone.sync.WatchSync
 import com.justneel.golfrangefinder.shared.api.GolfApiClient
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -31,6 +33,8 @@ data class SettingsViewState(
     val watchEnabled: Boolean = true,
     /** Ask for a thumbs up or down after each shot. */
     val rateHits: Boolean = true,
+    /** Detect swings on the watch and ask for a club. Off, shots are added by hand. */
+    val autoShotTracking: Boolean = true,
     /** Buzz the watch when it detects a swing. */
     val swingVibration: Boolean = true,
     /** Download aerial map images. Off draws the maps from the hole's shapes. */
@@ -41,6 +45,12 @@ data class SettingsViewState(
     val keepCourseTiles: Boolean = true,
     /** Have the watch record its motion around each swing, for tuning swing detection. */
     val recordSwingData: Boolean = false,
+    /** How easily the watch detects a swing, from -5 (hard) to 5 (easy). Debug builds only. */
+    val swingSensitivity: Int = 0,
+    /** Record rounds as a golf exercise in Health Connect. */
+    val recordExercise: Boolean = false,
+    /** False when Health Connect isn't installed or needs an update, so the switch can't be turned on. */
+    val healthAvailable: Boolean = true,
     /** The debug switches are for debug builds only. */
     val showDebug: Boolean = false,
 )
@@ -49,20 +59,28 @@ data class SettingsViewState(
 class SettingsViewModel @Inject constructor(
     private val appSettings: AppSettingsRepository,
     private val watchSync: WatchSync,
+    private val exerciseWriter: ExerciseWriter,
 ) : ViewModel() {
 
-    private val uiStateFlow = MutableStateFlow(SettingsViewState(showDebug = BuildConfig.DEBUG))
+    private val uiStateFlow = MutableStateFlow(SettingsViewState(showDebug = BuildConfig.DEBUG, healthAvailable = exerciseWriter.isAvailable()))
     val uiState: StateFlow<SettingsViewState> = uiStateFlow.asStateFlow()
 
     init {
         appSettings.settings
-            .onEach { settings -> uiStateFlow.update { it.copy(watchEnabled = settings.watchEnabled, rateHits = settings.rateHits, swingVibration = settings.swingVibration, aerialImagery = settings.aerialImagery, simulateLocation = settings.simulateLocation, keepCourseTiles = settings.keepCourseTiles, recordSwingData = settings.recordSwingData) } }
+            .onEach { settings -> uiStateFlow.update { it.copy(watchEnabled = settings.watchEnabled, rateHits = settings.rateHits, autoShotTracking = settings.autoShotTracking, swingSensitivity = settings.swingSensitivity, swingVibration = settings.swingVibration, aerialImagery = settings.aerialImagery, simulateLocation = settings.simulateLocation, keepCourseTiles = settings.keepCourseTiles, recordSwingData = settings.recordSwingData, recordExercise = settings.recordExercise) } }
             .launchIn(viewModelScope)
     }
 
     fun onWatchEnabledChanged(enabled: Boolean) = changeAppSettings { it.copy(watchEnabled = enabled) }
 
     fun onRateHitsChanged(enabled: Boolean) = changeAppSettings { it.copy(rateHits = enabled) }
+
+    fun onAutoShotTrackingChanged(enabled: Boolean) = changeAppSettings { it.copy(autoShotTracking = enabled) }
+
+    /** Makes the watch detect swings more easily (+1) or less easily (-1), within the range the watch understands. */
+    fun onSwingSensitivityStep(step: Int) = changeAppSettings {
+        it.copy(swingSensitivity = (it.swingSensitivity + step).coerceIn(WatchSettings.MIN_SWING_SENSITIVITY, WatchSettings.MAX_SWING_SENSITIVITY))
+    }
 
     fun onSwingVibrationChanged(enabled: Boolean) = changeAppSettings { it.copy(swingVibration = enabled) }
 
@@ -71,6 +89,9 @@ class SettingsViewModel @Inject constructor(
     fun onSimulateLocationChanged(enabled: Boolean) = changeAppSettings { it.copy(simulateLocation = enabled) }
 
     fun onKeepCourseTilesChanged(enabled: Boolean) = changeAppSettings { it.copy(keepCourseTiles = enabled) }
+
+    /** Turning it on needs Health Connect permission, which the screen asks for first, so this is called once it's granted. */
+    fun onRecordExerciseChanged(enabled: Boolean) = changeAppSettings { it.copy(recordExercise = enabled) }
 
     fun onRecordSwingDataChanged(enabled: Boolean) = changeAppSettings { it.copy(recordSwingData = enabled) }
 

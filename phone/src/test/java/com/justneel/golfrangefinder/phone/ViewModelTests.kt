@@ -387,7 +387,7 @@ class ViewModelTests {
     }
 
     private fun settingsViewModel(settings: FakeAppSettings, sync: WatchSync): com.justneel.golfrangefinder.phone.settings.SettingsViewModel {
-        return com.justneel.golfrangefinder.phone.settings.SettingsViewModel(settings, sync)
+        return com.justneel.golfrangefinder.phone.settings.SettingsViewModel(settings, sync, mockk<com.justneel.golfrangefinder.phone.data.health.ExerciseWriter>(relaxed = true))
     }
 
     @Test

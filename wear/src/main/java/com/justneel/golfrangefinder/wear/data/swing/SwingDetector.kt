@@ -19,28 +19,29 @@ data class SwingEvent(
 /**
  * Finds golf swings in a stream of gyroscope samples.
  *
- * A swing shows up as a short burst of fast wrist rotation. The detector starts tracking a burst when
- * rotation passes [startThresholdDegPerSec], and reports a swing if the burst peaks above
- * [peakThresholdDegPerSec] and lasts between [minDurationMs] and [maxDurationMs]. After a swing it ignores
- * input for [refractoryMs], so one swing isn't reported twice.
+ * A swing is a short spike of very fast wrist rotation: the watch recorded 1,600 to 2,400 deg/s for the
+ * shots players confirmed, over about half a second. Practice swings, gestures, and walking stay well under
+ * 1,000 deg/s. The detector tracks a burst once rotation passes [startThresholdDegPerSec], and reports a swing if the burst
+ * peaks above [peakThresholdDegPerSec] and lasts between [minDurationMs] and [maxDurationMs]. The swing is stamped at the
+ * peak, which is close to impact. After a swing it ignores input for [refractoryMs], so one swing isn't reported twice.
  *
- * A hand shake turns back and forth, so a burst that reverses more than [maxReversals] times is ignored. The swing
- * also has to be fast enough ([peakThresholdDegPerSec]) and long enough ([minDurationMs]). The thresholds are low because the watch also checks that the player stood still before the swing (`PositionHistory.standingAt`), which keeps out walking and gestures. The defaults are a starting point. Debug builds log every burst (peak and
- * duration), so they can be tuned from a real round.
+ * Direction changes are counted but don't decide anything: real swings were thrown out when they did.
+ * Debug builds log every burst, and `tools/swing_replay.py` replays the recorded swing data to check the thresholds.
  */
 class SwingDetector(
-    private val startThresholdDegPerSec: Double = 180.0,
-    private val endThresholdDegPerSec: Double = 90.0,
-    private val peakThresholdDegPerSec: Double = 200.0,
-    private val minDurationMs: Long = 350,
+    private val startThresholdDegPerSec: Double = 500.0,
+    private val endThresholdDegPerSec: Double = 300.0,
+    private val minDurationMs: Long = 100,
     private val maxDurationMs: Long = 1500,
     private val refractoryMs: Long = 2500,
-    private val endQuietMs: Long = 350,
-    /** A swing turns one way, then snaps through. A burst that turns back this many times is a shake. */
-    private val maxReversals: Int = 2,
+    private val endQuietMs: Long = 150,
     /** Called with every burst the detector finishes, accepted or not, so thresholds can be tuned from a log. */
     private val onBurst: (peakDegPerSec: Double, durationMs: Long, reversals: Int, accepted: Boolean) -> Unit = { _, _, _, _ -> },
 ) {
+    /** The speed a burst has to reach to count as a swing. Debug builds change it while the round runs: see [peakThresholdFor]. */
+    @Volatile
+    var peakThresholdDegPerSec: Double = DEFAULT_PEAK_DEG_PER_SEC
+
     private var burstStartMs: Long? = null
     private var peak = 0.0
     private var peakAtMs = 0L
@@ -99,7 +100,7 @@ class SwingDetector(
         val duration = end - start
         val axis = axisEnergy.indices.maxByOrNull { axisEnergy[it] } ?: 0
         val reversals = axisReversals[axis]
-        val accepted = peak >= peakThresholdDegPerSec && duration in minDurationMs..maxDurationMs && reversals <= maxReversals
+        val accepted = peak >= peakThresholdDegPerSec && duration in minDurationMs..maxDurationMs
         onBurst(peak, duration, reversals, accepted)
         val event = if (accepted) {
             ignoreUntilMs = end + refractoryMs
@@ -122,7 +123,15 @@ class SwingDetector(
         }
     }
 
-    private companion object {
+    companion object {
+        const val DEFAULT_PEAK_DEG_PER_SEC = 1_400.0
+
+        /** Each step of sensitivity moves the peak threshold by this much. A higher sensitivity needs a lower peak. */
+        private const val PEAK_STEP_DEG_PER_SEC = 100.0
+
+        /** The peak threshold for a sensitivity from -5 to 5, where 0 is the normal setting. */
+        fun peakThresholdFor(sensitivity: Int): Double = DEFAULT_PEAK_DEG_PER_SEC - sensitivity * PEAK_STEP_DEG_PER_SEC
+
         /** Turning slower than this doesn't count as a direction, so noise around zero isn't a reversal. */
         const val REVERSAL_DEG_PER_SEC = 100.0
     }

@@ -478,7 +478,7 @@ class RoundViewModelTest {
     fun theScoreIncludesTheConfirmedShots() = runTest(dispatcher) {
         startRound()
         val viewModel = createViewModel()
-        updateLive { HoleTracker.confirmShot(HoleTracker.onSwingDetected(it, tee, 1_000L), "driver", ShotRating.Good) }
+        updateLive { HoleTracker.confirmShot(HoleTracker.onSwingDetected(it, tee.copy(lon = tee.lon + 0.01), 1_000L), "driver", ShotRating.Good) }
         updateLive { HoleTracker.markOnGreen(it) }
 
         assertThat(viewModel.uiState.value.shotsOnHole).isEqualTo(1)
@@ -516,8 +516,8 @@ class RoundViewModelTest {
         startRound()
         val viewModel = createViewModel()
         // A shot added by hand where the player stands, then the player marks the green in the same spot.
-        updateLive { HoleTracker.confirmShot(HoleTracker.onSwingDetected(it, tee, 1_000L), "driver", ShotRating.Good) }
-        updateLive { HoleTracker.onPosition(it, tee) }
+        updateLive { HoleTracker.confirmShot(HoleTracker.onSwingDetected(it, tee.copy(lon = tee.lon + 0.01), 1_000L), "driver", ShotRating.Good) }
+        updateLive { HoleTracker.onPosition(it, tee.copy(lon = tee.lon + 0.01)) }
         updateLive { HoleTracker.markOnGreen(it) }
 
         assertThat(viewModel.uiState.value.lastShotYards).isNull()

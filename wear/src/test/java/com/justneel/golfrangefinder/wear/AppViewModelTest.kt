@@ -30,6 +30,10 @@ class AppViewModelTest {
     private val state = MutableStateFlow(SessionState())
     private val session = mockk<RoundSession>(relaxed = true).also { every { it.state } returns state }
     private val ingester = mockk<WatchDataIngester>(relaxed = true)
+    private val settings = object : com.justneel.golfrangefinder.wear.data.settings.WatchSettingsRepository {
+        override val settings = MutableStateFlow(com.justneel.golfrangefinder.shared.settings.WatchSettings())
+        override suspend fun save(settings: com.justneel.golfrangefinder.shared.settings.WatchSettings) = Unit
+    }
 
     @Before
     fun setUp() = Dispatchers.setMain(dispatcher)
@@ -39,7 +43,7 @@ class AppViewModelTest {
 
     @Test
     fun aSavedRoundComesBackBeforeWhatThePhoneSentIsTakenIn() = runTest(dispatcher) {
-        AppViewModel(session, ingester)
+        AppViewModel(session, ingester, settings)
 
         // The phone's copy may say the round has ended. It has to meet the saved round, so the round isn't started again.
         coVerifyOrder {
@@ -50,7 +54,7 @@ class AppViewModelTest {
 
     @Test
     fun saysWhenARoundIsUnderWay() = runTest(dispatcher) {
-        val viewModel = AppViewModel(session, ingester)
+        val viewModel = AppViewModel(session, ingester, settings)
         backgroundScope.launch { viewModel.hasRound.collect { } }
         assertThat(viewModel.hasRound.value).isFalse()
 
@@ -63,8 +67,19 @@ class AppViewModelTest {
 
     @Test
     fun theAppTellsTheSessionWhenItIsOnScreen() = runTest(dispatcher) {
-        AppViewModel(session, ingester).onAppVisible()
+        AppViewModel(session, ingester, settings).onAppVisible()
 
         io.mockk.verify { session.ensureTracking() }
+    }
+
+    @Test
+    fun followsThePhonesExerciseSetting() = runTest(dispatcher) {
+        val viewModel = AppViewModel(session, ingester, settings)
+        backgroundScope.launch { viewModel.recordExercise.collect { } }
+        assertThat(viewModel.recordExercise.value).isFalse()
+
+        settings.settings.value = com.justneel.golfrangefinder.shared.settings.WatchSettings(recordExercise = true)
+
+        assertThat(viewModel.recordExercise.value).isTrue()
     }
 }

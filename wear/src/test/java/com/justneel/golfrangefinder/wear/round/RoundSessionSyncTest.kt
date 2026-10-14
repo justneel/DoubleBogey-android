@@ -22,6 +22,11 @@ import com.justneel.golfrangefinder.wear.data.swing.SwingEvent
 import com.justneel.golfrangefinder.wear.data.swing.SwingSource
 import com.justneel.golfrangefinder.wear.round.session.RoundSession
 import com.justneel.golfrangefinder.wear.sync.PhoneSync
+import com.justneel.golfrangefinder.shared.exercise.ExerciseSummary
+import com.justneel.golfrangefinder.shared.settings.WatchSettings
+import com.justneel.golfrangefinder.wear.data.exercise.ExerciseRecorder
+import com.justneel.golfrangefinder.wear.data.settings.WatchSettingsRepository
+import kotlinx.coroutines.flow.flowOf
 import io.mockk.mockk
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -90,7 +95,9 @@ class RoundSessionSyncTest {
         locationSource = object : LocationSource { override fun locations() = locations },
         swingSource = object : SwingSource { override fun swings() = swings },
         haptics = mockk(relaxed = true),
-        phoneSync = object : PhoneSync { override suspend fun sendRoundCopy(copy: RoundSnapshot) { sentToPhone += copy } },
+        phoneSync = object : PhoneSync { override suspend fun sendRoundCopy(copy: RoundSnapshot) { sentToPhone += copy }; override suspend fun sendExercise(summary: ExerciseSummary) = Unit },
+        exerciseRecorder = object : ExerciseRecorder { override suspend fun start(roundId: String) = Unit; override suspend fun finish() = Unit; override suspend fun abandon() = Unit },
+        watchSettings = object : WatchSettingsRepository { override val settings = flowOf(WatchSettings()); override suspend fun save(settings: WatchSettings) = Unit },
     )
 
     private fun fix(position: LatLng) = PlayerLocation(position, accuracyMeters = 4f, timestampMs = System.currentTimeMillis() - 10_000L) // standing there for a while

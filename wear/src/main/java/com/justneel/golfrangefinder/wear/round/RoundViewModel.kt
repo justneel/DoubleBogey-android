@@ -77,6 +77,8 @@ class RoundViewModel @Inject constructor(
     /** A shot the player is adding by hand. It lives here until they pick its club, so the round doesn't change before then. */
     private var manualSwing: PendingSwing? = null
     private var selectedClubId: String? = null
+    /** The swing the confirmation on screen is for, so a newer swing starts it over. */
+    private var confirmingSwing: Long? = null
     private var lastHoleRef: Int? = null
     /** A spot the player tapped to measure to, and the hole it was tapped on. */
     private var target: LatLng? = null
@@ -149,6 +151,8 @@ class RoundViewModel @Inject constructor(
         }
         selectedClubId = clubId
         confirmStep = ConfirmStep.Rating
+        // Rating the hit takes as long as it takes. The 30 seconds to choose a club start over if the player goes back.
+        session.holdConfirmation(true)
         publish()
     }
 
@@ -163,12 +167,18 @@ class RoundViewModel @Inject constructor(
         // The player's answer tells the swing detector what really happened: record the motion with that label.
         SwingRecorder.label(if (manual != null) "missed" else "confirmed", if (manual == null) pendingSwingAt() else null)
         manualSwing = null
-        if (manual != null) session.addShot(clubId, rating, manual.position, manual.timestampMs) else session.confirmShot(clubId, rating)
+        // The shot is placed where the player stands when they choose the club, not where the swing happened.
+        if (manual != null) {
+            session.addShot(clubId, rating, session.state.value.tracking.position ?: manual.position, manual.timestampMs)
+        } else {
+            session.confirmShot(clubId, rating)
+        }
         resetConfirmation()
     }
 
     /** Backs out of rating to choose a different club. */
     fun onBackToClubs() {
+        session.holdConfirmation(false)
         confirmStep = ConfirmStep.Club
         publish()
     }
@@ -186,12 +196,15 @@ class RoundViewModel @Inject constructor(
     fun onAddShot() {
         val position = session.state.value.tracking.position ?: return
         manualSwing = PendingSwing(position, System.currentTimeMillis())
+        // A swing detected while the club is being chosen would stack another choice behind this one.
+        session.addingShotByHand = true
         confirmStep = ConfirmStep.Club
         selectedClubId = null
         publish()
     }
 
     private fun resetConfirmation() {
+        session.addingShotByHand = false
         confirmStep = ConfirmStep.Club
         selectedClubId = null
         publish()
@@ -252,8 +265,17 @@ class RoundViewModel @Inject constructor(
             confirmStep = ConfirmStep.Club
             selectedClubId = null
             manualSwing = null
+            session.addingShotByHand = false
             target = null
         }
+        // The swing was dropped or replaced without the player answering (it timed out, they walked away, or a newer swing came):
+        // the next one starts at the clubs.
+        val waiting = sessionState.tracking.pendingSwings.firstOrNull()?.timestampMs
+        if (manualSwing == null && waiting != confirmingSwing) {
+            confirmStep = ConfirmStep.Club
+            selectedClubId = null
+        }
+        confirmingSwing = waiting
         val hole = state.currentHole
         val tracking = sessionState.tracking
         val position = tracking.position

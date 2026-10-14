@@ -28,6 +28,9 @@ import com.justneel.golfrangefinder.wear.data.round.InProgressRoundStore
 import com.justneel.golfrangefinder.wear.data.round.RoundRepository
 import com.justneel.golfrangefinder.wear.round.session.RoundSession
 import com.justneel.golfrangefinder.wear.sync.PhoneSync
+import com.justneel.golfrangefinder.shared.exercise.ExerciseSummary
+import com.justneel.golfrangefinder.wear.data.exercise.ExerciseRecorder
+import kotlinx.coroutines.flow.flowOf
 import com.justneel.golfrangefinder.shared.round.RoundSnapshot
 import kotlinx.coroutines.CoroutineScope
 import com.justneel.golfrangefinder.wear.data.sim.SimulationController
@@ -42,6 +45,8 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -114,7 +119,9 @@ class RoundViewModelTest {
         locationSource = object : LocationSource { override fun locations() = locations },
         swingSource = object : SwingSource { override fun swings() = swings },
         haptics = mockk(relaxed = true),
-        phoneSync = object : PhoneSync { override suspend fun sendRoundCopy(copy: RoundSnapshot) { sentToPhone += copy } },
+        phoneSync = object : PhoneSync { override suspend fun sendRoundCopy(copy: RoundSnapshot) { sentToPhone += copy }; override suspend fun sendExercise(summary: ExerciseSummary) = Unit },
+        exerciseRecorder = object : ExerciseRecorder { override suspend fun start(roundId: String) = Unit; override suspend fun finish() = Unit; override suspend fun abandon() = Unit },
+        watchSettings = settingsRepository,
     )
 
     /** Hole images on the watch, by course and hole. Tests add them to stand for images the phone sends. */
@@ -250,6 +257,145 @@ class RoundViewModelTest {
         assertThat(state.confirm).isNull()
         assertThat(state.shots).isEqualTo(1)
         assertThat(state.strokeNumber).isEqualTo(2)
+    }
+
+    @Test
+    fun aSwingNobodyAnswersIsNotAShotAfterThirtySeconds() = runTest(dispatcher) {
+        val viewModel = createViewModel(backgroundScope)
+        locations.emit(fix(tee))
+        swings.emit(SwingEvent(System.currentTimeMillis(), 1_800.0, 500))
+        assertThat(viewModel.uiState.value.confirm).isNotNull()
+
+        advanceTimeBy(29_000)
+        runCurrent()
+        assertThat(viewModel.uiState.value.confirm).isNotNull()
+        advanceTimeBy(2_000)
+        runCurrent()
+
+        assertThat(viewModel.uiState.value.confirm).isNull()
+        assertThat(viewModel.uiState.value.shots).isEqualTo(0)
+    }
+
+    @Test
+    fun ratingAHitDoesNotRunOutOfTime() = runTest(dispatcher) {
+        val viewModel = createViewModel(backgroundScope)
+        locations.emit(fix(tee))
+        swings.emit(SwingEvent(System.currentTimeMillis(), 1_800.0, 500))
+        viewModel.onClubSelected("driver")
+
+        advanceTimeBy(60_000)
+        runCurrent()
+
+        assertThat(viewModel.uiState.value.confirm?.step).isEqualTo(ConfirmStep.Rating)
+        viewModel.onShotRated(ShotRating.Good)
+        assertThat(viewModel.uiState.value.shots).isEqualTo(1)
+    }
+
+    @Test
+    fun aNewerSwingReplacesTheOneWaitingAndStartsAtTheClubs() = runTest(dispatcher) {
+        val session = createSession(backgroundScope)
+        val viewModel = createViewModel(backgroundScope, session)
+        locations.emit(fix(tee))
+        val now = System.currentTimeMillis()
+        swings.emit(SwingEvent(now, 1_800.0, 500))
+        viewModel.onClubSelected("driver")
+        assertThat(viewModel.uiState.value.confirm?.step).isEqualTo(ConfirmStep.Rating)
+
+        swings.emit(SwingEvent(now + 5_000, 1_800.0, 500))
+
+        assertThat(viewModel.uiState.value.confirm?.pendingCount).isEqualTo(1)
+        assertThat(viewModel.uiState.value.confirm?.step).isEqualTo(ConfirmStep.Club)
+        assertThat(session.state.value.tracking.pendingSwings.single().timestampMs).isEqualTo(now + 5_000)
+        viewModel.onNotAShot()
+        assertThat(viewModel.uiState.value.confirm).isNull()
+    }
+
+    @Test
+    fun afterTurningDownASwingThePlayerMustMoveSixMetersFirst() = runTest(dispatcher) {
+        val viewModel = createViewModel(backgroundScope)
+        locations.emit(fix(tee))
+        val now = System.currentTimeMillis()
+        swings.emit(SwingEvent(now, 1_800.0, 500))
+        viewModel.onNotAShot()
+
+        swings.emit(SwingEvent(now + 10_000, 1_800.0, 500))
+        assertThat(viewModel.uiState.value.confirm).isNull()
+
+        locations.emit(fix(north(tee, 7.0)))
+        swings.emit(SwingEvent(now + 20_000, 1_800.0, 500))
+        assertThat(viewModel.uiState.value.confirm).isNotNull()
+    }
+
+    @Test
+    fun walkingAwayWithoutChoosingAClubIsNotAShot() = runTest(dispatcher) {
+        val viewModel = createViewModel(backgroundScope)
+        locations.emit(fix(tee))
+        swings.emit(SwingEvent(System.currentTimeMillis(), 1_800.0, 500))
+        assertThat(viewModel.uiState.value.confirm).isNotNull()
+
+        locations.emit(fix(north(tee, 12.0)))
+
+        assertThat(viewModel.uiState.value.confirm).isNull()
+        assertThat(viewModel.uiState.value.shots).isEqualTo(0)
+    }
+
+    @Test
+    fun theShotIsPlacedWhereThePlayerStandsWhenTheyChooseTheClub() = runTest(dispatcher) {
+        val session = createSession(backgroundScope)
+        val viewModel = createViewModel(backgroundScope, session)
+        locations.emit(fix(tee))
+        swings.emit(SwingEvent(System.currentTimeMillis(), 1_800.0, 500))
+        locations.emit(fix(north(tee, 4.0)))
+
+        viewModel.onClubSelected("driver")
+        viewModel.onShotRated(ShotRating.Good)
+
+        assertThat(session.state.value.round!!.shots.single().from).isEqualTo(north(tee, 4.0))
+    }
+
+    @Test
+    fun noSwingsAreSuggestedWhenAutomaticShotTrackingIsOff() = runTest(dispatcher) {
+        watchSettings.value = watchSettings.value.copy(autoShotTracking = false)
+        val viewModel = createViewModel(backgroundScope)
+        locations.emit(fix(tee))
+
+        swings.emit(SwingEvent(System.currentTimeMillis(), 1_800.0, 500))
+
+        assertThat(viewModel.uiState.value.confirm).isNull()
+        // A shot can still be added by hand.
+        viewModel.onAddShot()
+        assertThat(viewModel.uiState.value.confirm).isNotNull()
+    }
+
+    @Test
+    fun noSwingsAreSuggestedAfterTheBallIsMarkedForPutting() = runTest(dispatcher) {
+        val viewModel = createViewModel(backgroundScope)
+        locations.emit(fix(tee))
+        swings.emit(SwingEvent(System.currentTimeMillis(), 1_800.0, 500))
+        viewModel.onClubSelected("driver")
+        viewModel.onShotRated(ShotRating.Good)
+        locations.emit(fix(north(tee, 280.0)))
+        viewModel.onBallHere()
+
+        swings.emit(SwingEvent(System.currentTimeMillis() + 120_000, 1_800.0, 500))
+
+        assertThat(viewModel.uiState.value.confirm).isNull()
+    }
+
+    @Test
+    fun noSwingsAreSuggestedWhileWalkingToTheNextTee() = runTest(dispatcher) {
+        val viewModel = createViewModel(backgroundScope)
+        locations.emit(fix(tee))
+        viewModel.onMarkOnGreen()
+        viewModel.onPuttsConfirmed(2)
+        locations.emit(fix(north(hole2.tee, 100.0)))
+
+        swings.emit(SwingEvent(System.currentTimeMillis(), 1_800.0, 500))
+        assertThat(viewModel.uiState.value.confirm).isNull()
+
+        locations.emit(fix(hole2.tee))
+        swings.emit(SwingEvent(System.currentTimeMillis() + 60_000, 1_800.0, 500))
+        assertThat(viewModel.uiState.value.confirm).isNotNull()
     }
 
     @Test
@@ -437,9 +583,12 @@ class RoundViewModelTest {
         val viewModel = createViewModel(backgroundScope, session)
         locations.emit(fix(tee))
         swings.emit(SwingEvent(System.currentTimeMillis(), 900.0, 700))
-        locations.emit(fix(north(tee, 310.0)))
-        // The watch is on the green with a swing waiting to be confirmed.
-        assertThat(viewModel.uiState.value.onGreen).isTrue()
+        viewModel.onClubSelected("driver")
+        viewModel.onShotRated(ShotRating.Good)
+        locations.emit(fix(north(tee, 250.0)))
+        swings.emit(SwingEvent(System.currentTimeMillis() + 60_000L, 900.0, 700))
+        // The watch has a swing waiting to be confirmed.
+        assertThat(viewModel.uiState.value.confirm).isNotNull()
         val round = session.state.value.round!!
 
         val ended = RoundMerge.revised(RoundEngine.endRound(round), Device.Phone, nowMs = 9_000L, seenRevision = 100)

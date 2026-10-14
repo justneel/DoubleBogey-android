@@ -78,6 +78,9 @@ dependencies {
     implementation(libs.wear.compose.navigation)
     implementation(libs.wear.tooling.preview)
     implementation(libs.wear.ongoing)
+    implementation(libs.health.services)
+    implementation(libs.guava)
+    implementation(libs.kotlinx.coroutines.guava)
     debugImplementation(libs.compose.ui.tooling)
     debugImplementation(libs.wear.compose.tooling)
 
