@@ -703,7 +703,7 @@ class RoundViewModelTest {
     }
 
     @Test
-    fun withRatingOffPickingTheSwingConfirmsAGoodHit() = runTest(dispatcher) {
+    fun withRatingOffPickingTheSwingAsksToConfirmThenSavesAGoodHit() = runTest(dispatcher) {
         withWedgeSwings()
         watchSettings.value = WatchSettings(rateHits = false)
         val session = createSession(backgroundScope)
@@ -713,9 +713,17 @@ class RoundViewModelTest {
 
         viewModel.onClubSelected("pw")
         // The club alone doesn't confirm a club with swings.
-        assertThat(session.state.value.round?.shots).isEmpty()
+        assertThat(viewModel.uiState.value.confirm?.step).isEqualTo(ConfirmStep.Swing)
         viewModel.onSwingSelected("mini-swing")
 
+        // The swing leads to the screen that confirms the shot, and nothing is saved until the player agrees.
+        val confirm = viewModel.uiState.value.confirm!!
+        assertThat(confirm.step).isEqualTo(ConfirmStep.Rating)
+        assertThat(confirm.rateHits).isFalse()
+        assertThat(confirm.selectedSwing?.name).isEqualTo("Mini swing")
+        assertThat(session.state.value.round?.shots).isEmpty()
+
+        viewModel.onShotRated(com.justneel.golfrangefinder.shared.round.ShotRating.Good)
         val shot = session.state.value.round?.shots?.single()
         assertThat(shot?.swingId).isEqualTo("mini-swing")
         assertThat(shot?.rating).isEqualTo(com.justneel.golfrangefinder.shared.round.ShotRating.Good)
@@ -723,7 +731,7 @@ class RoundViewModelTest {
     }
 
     @Test
-    fun withRatingOffPickingAClubConfirmsAGoodHit() = runTest(dispatcher) {
+    fun withRatingOffPickingAClubAsksToConfirmBeforeSavingAGoodHit() = runTest(dispatcher) {
         watchSettings.value = WatchSettings(rateHits = false)
         val session = createSession(backgroundScope)
         val viewModel = createViewModel(backgroundScope, session)
@@ -732,8 +740,33 @@ class RoundViewModelTest {
 
         viewModel.onClubSelected("7i")
 
+        // The shot waits for the player's answer.
+        val confirm = viewModel.uiState.value.confirm!!
+        assertThat(confirm.step).isEqualTo(ConfirmStep.Rating)
+        assertThat(confirm.rateHits).isFalse()
+        assertThat(confirm.selectedClub?.id).isEqualTo("7i")
+        assertThat(session.state.value.round?.shots).isEmpty()
+
+        viewModel.onShotRated(com.justneel.golfrangefinder.shared.round.ShotRating.Good)
+
         assertThat(session.state.value.round?.shots?.single()?.rating).isEqualTo(com.justneel.golfrangefinder.shared.round.ShotRating.Good)
         assertThat(viewModel.uiState.value.confirm).isNull()
+    }
+
+    @Test
+    fun withRatingOffChangingTheClubGoesBackToTheClubsAndSavesNothing() = runTest(dispatcher) {
+        watchSettings.value = WatchSettings(rateHits = false)
+        val session = createSession(backgroundScope)
+        val viewModel = createViewModel(backgroundScope, session)
+        locations.emit(fix(tee))
+        viewModel.onAddShot()
+        viewModel.onClubSelected("7i")
+
+        viewModel.onBackToClubs()
+
+        assertThat(viewModel.uiState.value.confirm?.step).isEqualTo(ConfirmStep.Club)
+        assertThat(viewModel.uiState.value.confirm?.selectedClub).isNull()
+        assertThat(session.state.value.round?.shots).isEmpty()
     }
 
     @Test

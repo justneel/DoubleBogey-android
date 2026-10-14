@@ -102,6 +102,7 @@ class RoundUI(
             state.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(stringResource(R.string.loading)) }
             confirm != null && confirm.step == ConfirmStep.Club -> ClubPickerUI(confirm, viewModel::onClubSelected, viewModel::onNotAShot)
             confirm != null && confirm.step == ConfirmStep.Swing -> SwingPickerUI(confirm, viewModel::onSwingSelected, viewModel::onBackToClubs)
+            confirm != null && !confirm.rateHits -> ConfirmShotUI(confirm, onSave = { viewModel.onShotRated(com.justneel.golfrangefinder.shared.round.ShotRating.Good) }, onBack = viewModel::onBackToClubs)
             confirm != null -> RatingUI(confirm, viewModel::onShotRated, viewModel::onBackToClubs)
             editing != null -> {
                 val row = state.scorecard.firstOrNull { it.holeRef == editing }

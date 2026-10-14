@@ -151,7 +151,10 @@ class RoundViewModel @Inject constructor(
 
     // --- Confirming a shot ---
 
-    /** Moves on to rating the hit, or, when the phone's Settings turn rating off, confirms the shot as a good hit. */
+    /**
+     * Moves on to the swing, for a club with swings, and then to rating the hit. When the phone's Settings turn rating off, the last
+     * step is a screen that shows the club and asks to save the shot as a good hit, so a mis-hit can still be caught.
+     */
     fun onClubSelected(clubId: String) {
         selectedSwingId = null
         // A club with swings asks which one before anything else.
@@ -163,10 +166,6 @@ class RoundViewModel @Inject constructor(
             publish()
             return
         }
-        if (!rateHits) {
-            confirm(clubId, ShotRating.Good, null)
-            return
-        }
         selectedClubId = clubId
         confirmStep = ConfirmStep.Rating
         // Rating the hit takes as long as it takes. The 30 seconds to choose a club start over if the player goes back.
@@ -174,14 +173,9 @@ class RoundViewModel @Inject constructor(
         publish()
     }
 
-    /** Picks how the club was swung. Null is a full swing. Then the hit is rated, or, with rating off, the shot is confirmed as a good hit. */
+    /** Picks how the club was swung. Null is a full swing. Then the hit is rated, or, with rating off, the shot is confirmed. */
     fun onSwingSelected(swingId: String?) {
-        val clubId = selectedClubId ?: return
         selectedSwingId = swingId
-        if (!rateHits) {
-            confirm(clubId, ShotRating.Good, swingId)
-            return
-        }
         confirmStep = ConfirmStep.Rating
         publish()
     }
@@ -551,6 +545,7 @@ class RoundViewModel @Inject constructor(
             suggestedSwingId = suggestion?.swing?.id,
             selectedClub = bag.find(selectedClubId ?: "")?.let(::clubOption),
             selectedSwing = bag.find(selectedClubId ?: "")?.swing(selectedSwingId)?.let { SwingOption(it.id, it.name, it.carryYards) },
+            rateHits = rateHits,
             pendingCount = tracking.pendingSwings.size + if (manualSwing != null) 1 else 0,
         )
     }

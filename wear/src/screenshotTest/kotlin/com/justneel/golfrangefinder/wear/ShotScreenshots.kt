@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
 import com.android.tools.screenshot.PreviewTest
 import com.justneel.golfrangefinder.wear.round.ClubPickerUI
+import com.justneel.golfrangefinder.wear.round.ConfirmShotUI
 import com.justneel.golfrangefinder.wear.round.ConfirmState
 import com.justneel.golfrangefinder.wear.round.ConfirmStep
 import com.justneel.golfrangefinder.wear.round.GreenUI
@@ -61,6 +62,35 @@ fun HowWasTheHitWithASwing() {
                 selectedSwing = SwingOption("half-swing", "Half swing", 80),
             ),
             onRated = {},
+            onBack = {},
+        )
+    }
+}
+
+@PreviewTest
+@Preview(name = "Confirm the shot, rating off", device = ROUND_WATCH)
+@Composable
+fun ConfirmTheShotRatingOff() {
+    WatchPreview {
+        ConfirmShotUI(
+            confirm = ConfirmState(step = ConfirmStep.Rating, clubs = Fixtures.clubs, suggestedClubId = "7i", selectedClub = Fixtures.clubs.first { it.id == "7i" }, rateHits = false),
+            onSave = {},
+            onBack = {},
+        )
+    }
+}
+
+@PreviewTest
+@Preview(name = "Confirm the shot with a swing, rating off, small watch", device = "id:wearos_small_round")
+@Composable
+fun ConfirmTheShotWithASwingRatingOffSmallWatch() {
+    WatchPreview {
+        ConfirmShotUI(
+            confirm = ConfirmState(
+                step = ConfirmStep.Rating, clubs = clubsWithWedgeSwings, suggestedClubId = "pw", selectedClub = clubsWithWedgeSwings.first { it.id == "pw" },
+                selectedSwing = SwingOption("half-swing", "Half swing", 80), rateHits = false,
+            ),
+            onSave = {},
             onBack = {},
         )
     }

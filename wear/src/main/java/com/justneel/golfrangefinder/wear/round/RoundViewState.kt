@@ -28,6 +28,8 @@ data class ConfirmState(
     val suggestedSwingId: String? = null,
     /** The swing the player picked, for a club that has swings. Null is a full swing. */
     val selectedSwing: SwingOption? = null,
+    /** False when the phone's Settings turn rating off: the last step is then a screen that confirms the club, not the thumbs. */
+    val rateHits: Boolean = true,
     /** How many swings are waiting, including this one. */
     val pendingCount: Int = 1,
 )
