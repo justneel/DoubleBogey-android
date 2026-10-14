@@ -13,6 +13,8 @@
     <string name="shot_and_last_shot">Shot %1$d · last %2$d yd</string>
     <string name="front_back">F %1$d  ·  B %2$d</string>
     <string name="which_club">Which club did you use</string>
+    <string name="which_swing">Which swing did you use</string>
+    <string name="full_swing">Full swing</string>
     <string name="not_a_shot">Not a shot</string>
     <string name="how_was_the_hit">How was the hit?</string>
     <string name="change_club">Change club</string>

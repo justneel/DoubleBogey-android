@@ -79,6 +79,7 @@ class RoundViewModel @Inject constructor(
     /** A shot the player is adding by hand. It lives here until they pick its club, so the round doesn't change before then. */
     private var manualSwing: PendingSwing? = null
     private var selectedClubId: String? = null
+    private var selectedSwingId: String? = null
     /** The swing the confirmation on screen is for, so a newer swing starts it over. */
     private var confirmingSwing: Long? = null
     private var lastHoleRef: Int? = null
@@ -147,8 +148,18 @@ class RoundViewModel @Inject constructor(
 
     /** Moves on to rating the hit, or, when the phone's Settings turn rating off, confirms the shot as a good hit. */
     fun onClubSelected(clubId: String) {
+        selectedSwingId = null
+        // A club with swings asks which one before anything else.
+        if (bag.find(clubId)?.swings?.isNotEmpty() == true) {
+            selectedClubId = clubId
+            confirmStep = ConfirmStep.Swing
+            // Choosing the swing takes as long as it takes. The 30 seconds to choose a club start over if the player goes back.
+            session.holdConfirmation(true)
+            publish()
+            return
+        }
         if (!rateHits) {
-            confirm(clubId, ShotRating.Good)
+            confirm(clubId, ShotRating.Good, null)
             return
         }
         selectedClubId = clubId
@@ -158,30 +169,50 @@ class RoundViewModel @Inject constructor(
         publish()
     }
 
+    /** Picks how the club was swung. Null is a full swing. Then the hit is rated, or, with rating off, the shot is confirmed as a good hit. */
+    fun onSwingSelected(swingId: String?) {
+        val clubId = selectedClubId ?: return
+        selectedSwingId = swingId
+        if (!rateHits) {
+            confirm(clubId, ShotRating.Good, swingId)
+            return
+        }
+        confirmStep = ConfirmStep.Rating
+        publish()
+    }
+
     fun onShotRated(rating: ShotRating) {
         val clubId = selectedClubId ?: return
-        confirm(clubId, rating)
+        confirm(clubId, rating, selectedSwingId)
     }
 
     /** Adds the shot the player picked a club for: the one added by hand, or else the oldest swing waiting. */
-    private fun confirm(clubId: String, rating: ShotRating) {
+    private fun confirm(clubId: String, rating: ShotRating, swingId: String?) {
         val manual = manualSwing
         // The player's answer tells the swing detector what really happened: record the motion with that label.
         SwingRecorder.label(if (manual != null) "missed" else "confirmed", if (manual == null) pendingSwingAt() else null)
         manualSwing = null
         // The shot is placed where the player stands when they choose the club, not where the swing happened.
         if (manual != null) {
-            session.addShot(clubId, rating, session.state.value.tracking.position ?: manual.position, manual.timestampMs)
+            session.addShot(clubId, rating, session.state.value.tracking.position ?: manual.position, manual.timestampMs, swingId)
         } else {
-            session.confirmShot(clubId, rating)
+            session.confirmShot(clubId, rating, swingId)
         }
         resetConfirmation()
     }
 
-    /** Backs out of rating to choose a different club. */
+    /** Backs out of rating to choose the swing again, or of choosing the swing, or of rating a club with no swings, to choose a different club. */
     fun onBackToClubs() {
-        session.holdConfirmation(false)
-        confirmStep = ConfirmStep.Club
+        val hasSwings = bag.find(selectedClubId ?: "")?.swings?.isNotEmpty() == true
+        if (confirmStep == ConfirmStep.Rating && hasSwings) {
+            confirmStep = ConfirmStep.Swing
+            selectedSwingId = null
+        } else {
+            session.holdConfirmation(false)
+            confirmStep = ConfirmStep.Club
+            selectedClubId = null
+            selectedSwingId = null
+        }
         publish()
     }
 
@@ -209,6 +240,7 @@ class RoundViewModel @Inject constructor(
         session.addingShotByHand = false
         confirmStep = ConfirmStep.Club
         selectedClubId = null
+        selectedSwingId = null
         publish()
     }
 
@@ -465,24 +497,30 @@ class RoundViewModel @Inject constructor(
         get() {
             if (clubOptionsFor !== bag) {
                 clubOptionsFor = bag
-                clubOptionsCache = bag.clubs.map { ClubOption(it.id, it.name, it.shortName) }
+                clubOptionsCache = bag.clubs.map(::clubOption)
             }
             return clubOptionsCache
         }
+
+    private fun clubOption(club: com.justneel.golfrangefinder.shared.club.Club) =
+        ClubOption(club.id, club.name, club.shortName, club.swings.map { SwingOption(it.id, it.name, it.carryYards) }, club.typicalCarryYards)
 
     private fun buildConfirmState(state: RoundState, tracking: HoleTracking): ConfirmState? {
         val swing = manualSwing ?: tracking.pendingSwings.firstOrNull() ?: return null
         val hole = state.currentHole
         val distance = Geo.distanceYards(swing.position, hole.green?.let(Geo::centroid) ?: hole.line.last())
+        val suggestion = ClubSuggester.suggestShot(
+            bag, stats, distance.roundToInt(),
+            firstShotOfHole = state.nextStrokeNumber == 1,
+            nearBunker = hole.isNearBunker(swing.position, ClubSuggester.NEAR_BUNKER_METERS),
+        )
         return ConfirmState(
             step = confirmStep,
             clubs = clubOptions,
-            suggestedClubId = ClubSuggester.suggest(
-                bag, stats, distance.roundToInt(),
-                firstShotOfHole = state.nextStrokeNumber == 1,
-                nearBunker = hole.isNearBunker(swing.position, ClubSuggester.NEAR_BUNKER_METERS),
-            )?.id,
-            selectedClub = bag.find(selectedClubId ?: "")?.let { ClubOption(it.id, it.name, it.shortName) },
+            suggestedClubId = suggestion?.club?.id,
+            suggestedSwingId = suggestion?.swing?.id,
+            selectedClub = bag.find(selectedClubId ?: "")?.let(::clubOption),
+            selectedSwing = bag.find(selectedClubId ?: "")?.swing(selectedSwingId)?.let { SwingOption(it.id, it.name, it.carryYards) },
             pendingCount = tracking.pendingSwings.size + if (manualSwing != null) 1 else 0,
         )
     }

@@ -234,7 +234,7 @@ class RoundReplayUI(
                 else -> {
                     val shot = legs[index].shot
                     Text(
-                        stringResource(R.string.replay_shot_title, shot.strokeNumber, legs.size, state.club(shot.clubId).name),
+                        stringResource(R.string.replay_shot_title, shot.strokeNumber, legs.size, state.clubAndSwing(shot)),
                         color = OnDark, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold,
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {

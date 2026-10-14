@@ -6,7 +6,9 @@ import com.justneel.golfrangefinder.shared.model.Hole
 
 enum class ConfirmStep { Club, Rating }
 
-data class ClubOption(val id: String, val name: String, val shortName: String)
+data class SwingOption(val id: String, val name: String, val carryYards: Int)
+
+data class ClubOption(val id: String, val name: String, val shortName: String, val swings: List<SwingOption> = emptyList(), val carryYards: Int = 0)
 
 /** The swing the player is confirming as a shot. */
 data class ConfirmState(
@@ -14,6 +16,12 @@ data class ConfirmState(
     val clubs: List<ClubOption>,
     val suggestedClubId: String?,
     val selectedClub: ClubOption? = null,
+    /** The swing the suggested club should be hit with, when it has swings. Null is a full swing. */
+    val suggestedSwingId: String? = null,
+    /** The swing the player picked. Null is a full swing, once [swingPicked]. */
+    val selectedSwingId: String? = null,
+    /** True once the player has picked a swing, a full swing included. Until then, the suggested swing counts. */
+    val swingPicked: Boolean = false,
     /** The stroke this shot will be. */
     val strokeNumber: Int,
     /** How far the swing was from the pin, when the hole has a green. */

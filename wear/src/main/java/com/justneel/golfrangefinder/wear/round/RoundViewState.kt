@@ -8,10 +8,14 @@ import com.justneel.golfrangefinder.holemap.HoleImagery
 import com.justneel.golfrangefinder.holemap.MapMeasure
 import com.justneel.golfrangefinder.holemap.ShotMarker
 
-enum class ConfirmStep { Club, Rating }
+/** Which question the player is answering about a shot. The swing is only asked for a club that has swings. */
+enum class ConfirmStep { Club, Swing, Rating }
 
 @Immutable
-data class ClubOption(val id: String, val name: String, val shortName: String)
+data class SwingOption(val id: String, val name: String, val carryYards: Int)
+
+@Immutable
+data class ClubOption(val id: String, val name: String, val shortName: String, val swings: List<SwingOption> = emptyList(), val carryYards: Int = 0)
 
 /** The swing the player is confirming. Immutable, so the picker isn't redrawn when a new but equal copy is published. */
 @Immutable
@@ -20,6 +24,10 @@ data class ConfirmState(
     val clubs: List<ClubOption>,
     val suggestedClubId: String?,
     val selectedClub: ClubOption? = null,
+    /** The swing the suggested club should be hit with, when it has swings. The picker preselects it. */
+    val suggestedSwingId: String? = null,
+    /** The swing the player picked, for a club that has swings. Null is a full swing. */
+    val selectedSwing: SwingOption? = null,
     /** How many swings are waiting, including this one. */
     val pendingCount: Int = 1,
 )

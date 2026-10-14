@@ -89,7 +89,10 @@ class RoundDetailViewModel @Inject constructor(
                 shots = hole.shots.map { shot ->
                     ShotRow(
                         strokeNumber = shot.strokeNumber,
-                        clubName = (bag.find(shot.clubId) ?: ClubBag.Default.find(shot.clubId))?.name ?: shot.clubId,
+                        clubName = (bag.find(shot.clubId) ?: ClubBag.Default.find(shot.clubId)).let { club ->
+                            // A swing other than a full one follows the club's name, when the club still has it.
+                            listOfNotNull(club?.name ?: shot.clubId, club?.swing(shot.swingId)?.name).joinToString(" · ")
+                        },
                         distanceYards = shot.distanceYards,
                         rating = shot.rating,
                     )

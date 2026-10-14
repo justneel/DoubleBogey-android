@@ -309,6 +309,7 @@ internal fun ConfirmSheetContent(
     onRated: (com.justneel.golfrangefinder.shared.round.ShotRating) -> Unit,
     onSave: () -> Unit = {},
     onCancel: () -> Unit = {},
+    onSwingSelected: (String?) -> Unit = {},
 ) {
     Column(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, bottom = 24.dp)) {
         Text(stringResource(R.string.shot_number, confirm.strokeNumber), color = OnDark, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
@@ -335,6 +336,40 @@ internal fun ConfirmSheetContent(
                     ) { Text(club.shortName, color = if (highlighted) OnBrightGreen else OnDark, fontSize = 16.sp, fontWeight = FontWeight.Bold) }
                 }
                 repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+        // A club with swings asks how it was swung. The suggested club counts until another is picked, and the suggested swing with it.
+        val activeClub = confirm.selectedClub ?: suggested
+        if (activeClub != null && activeClub.swings.isNotEmpty()) {
+            val highlightedSwingId = when {
+                confirm.swingPicked -> confirm.selectedSwingId
+                activeClub.id == confirm.suggestedClubId -> confirm.suggestedSwingId
+                else -> null
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(stringResource(R.string.which_swing), color = OnDark, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(10.dp))
+            // Full swing first, then the club's swings, two to a row so the names fit.
+            val choices = listOf<SwingOption?>(null) + activeClub.swings
+            choices.chunked(2).forEach { row ->
+                Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    row.forEach { swing ->
+                        val highlighted = swing?.id == highlightedSwingId
+                        Column(
+                            Modifier.weight(1f).height(56.dp).clip(RoundedCornerShape(16.dp))
+                                .background(if (highlighted) BrightGreen else ControlTint)
+                                .clickable { onSwingSelected(swing?.id) },
+                            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+                        ) {
+                            Text(swing?.name ?: stringResource(R.string.full_swing), color = if (highlighted) OnBrightGreen else OnDark, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                            Text(
+                                stringResource(R.string.yards, swing?.carryYards ?: activeClub.carryYards),
+                                color = if (highlighted) OnBrightGreen else OnDarkMuted, fontSize = 12.sp,
+                            )
+                        }
+                    }
+                    repeat(2 - row.size) { Spacer(Modifier.weight(1f)) }
+                }
             }
         }
         // With rating off in Settings, there is nothing to rate: Cancel and Save close the sheet or save the shot.

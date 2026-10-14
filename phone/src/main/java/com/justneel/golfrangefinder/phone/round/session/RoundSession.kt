@@ -276,8 +276,8 @@ class RoundSession @Inject constructor(
     // --- Actions ---
 
     /** Adds a shot the player hit that wasn't detected, once they've picked its club. */
-    fun addShot(clubId: String, rating: ShotRating, position: LatLng, timestampMs: Long) =
-        change { HoleTracker.addShot(it, clubId, rating, position, timestampMs) }
+    fun addShot(clubId: String, rating: ShotRating, position: LatLng, timestampMs: Long, swingId: String? = null) =
+        change { HoleTracker.addShot(it, clubId, rating, position, timestampMs, swingId) }
 
     fun markOnGreen() = change { HoleTracker.markOnGreen(it) }
 

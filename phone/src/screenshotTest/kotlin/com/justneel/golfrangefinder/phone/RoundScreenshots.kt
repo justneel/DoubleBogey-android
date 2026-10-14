@@ -26,6 +26,7 @@ import com.justneel.golfrangefinder.phone.round.ConfirmStep
 import com.justneel.golfrangefinder.phone.round.ConfirmSheetContent
 import com.justneel.golfrangefinder.phone.round.RoundUI
 import com.justneel.golfrangefinder.phone.round.ShotOnMap
+import com.justneel.golfrangefinder.phone.round.SwingOption
 import com.justneel.golfrangefinder.phone.round.RoundViewState
 import com.justneel.golfrangefinder.phone.round.SheetColor
 import com.justneel.golfrangefinder.phone.round.SimulationPad
@@ -120,6 +121,38 @@ private fun SheetOverMap(content: @Composable () -> Unit) = PhonePreview {
 @Composable
 fun ShotSheetChooseAClub() = SheetOverMap {
     ConfirmSheetContent(ConfirmState(ConfirmStep.Club, clubs, "7i", strokeNumber = 2, yardsToPin = 152), {}, {})
+}
+
+/** The clubs with a pitching wedge that has swings. */
+private val clubsWithWedgeSwings = clubs.map {
+    if (it.id == "pw") {
+        it.copy(carryYards = 120, swings = listOf(SwingOption("half-swing", "Half swing", 80), SwingOption("shortened-half", "Shortened half swing", 60), SwingOption("mini-swing", "Mini swing", 40)))
+    } else {
+        it
+    }
+}
+
+@PreviewTest
+@Preview(name = "Shot sheet, which swing", device = PHONE)
+@Composable
+fun ShotSheetWhichSwing() = SheetOverMap {
+    ConfirmSheetContent(
+        ConfirmState(ConfirmStep.Rating, clubsWithWedgeSwings, "pw", selectedClub = clubsWithWedgeSwings.first { it.id == "pw" }, suggestedSwingId = "half-swing", strokeNumber = 2, yardsToPin = 82),
+        {}, {},
+    )
+}
+
+@PreviewTest
+@Preview(name = "Shot sheet, which swing, rating off", device = PHONE)
+@Composable
+fun ShotSheetWhichSwingRatingOff() = SheetOverMap {
+    ConfirmSheetContent(
+        ConfirmState(
+            ConfirmStep.Rating, clubsWithWedgeSwings, "pw", selectedClub = clubsWithWedgeSwings.first { it.id == "pw" },
+            suggestedSwingId = "half-swing", selectedSwingId = "mini-swing", swingPicked = true, strokeNumber = 2, yardsToPin = 82, rateHits = false,
+        ),
+        {}, {},
+    )
 }
 
 @PreviewTest

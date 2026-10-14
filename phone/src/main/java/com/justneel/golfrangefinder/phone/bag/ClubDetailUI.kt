@@ -1,6 +1,15 @@
 package com.justneel.golfrangefinder.phone.bag
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.ui.text.input.KeyboardType
+import com.justneel.golfrangefinder.shared.round.SwingFilter
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -59,6 +68,7 @@ class ClubDetailUI(
             if (state.closed && state.loaded) onBack()
         }
         var confirmingDelete by remember { mutableStateOf(false) }
+        var addingSwing by remember { mutableStateOf(false) }
         val club = state.club
         Scaffold { padding ->
             if (club == null) {
@@ -70,10 +80,17 @@ class ClubDetailUI(
                 ) {
                     Header(club)
                     if (club.id != PUTTER_ID) TypicalDistance(club)
-                    Statistics(state.report, state.rateHits)
+                    if (club.id != PUTTER_ID) Swings(club, onAdd = { addingSwing = true })
+                    Statistics(club, state.report, state.swingFilter, state.rateHits)
                     FilledTonalButton(onClick = { confirmingDelete = true }, modifier = Modifier.fillMaxWidth()) {
                         Text(stringResource(R.string.club_delete), color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
                     }
+                }
+                if (addingSwing) {
+                    AddSwingDialog(club, onDismiss = { addingSwing = false }, onAdd = { name, yards ->
+                        addingSwing = false
+                        viewModel.addSwing(name, yards)
+                    })
                 }
                 if (confirmingDelete) {
                     AlertDialog(
@@ -122,9 +139,68 @@ class ClubDetailUI(
         }
     }
 
+    /** The other ways the player swings the club, each with the distance they aim for. A shot with none of them is a full swing. */
     @Composable
-    private fun Statistics(report: ClubReport?, rateHits: Boolean) {
+    private fun Swings(club: Club, onAdd: () -> Unit) {
+        SectionTitle(stringResource(R.string.club_swings_title))
+        WhiteCard {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(stringResource(R.string.club_swings_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                club.swings.forEach { swing ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = { viewModel.removeSwing(swing.id) }) {
+                            Icon(Icons.Default.Close, stringResource(R.string.club_swing_remove, swing.name), tint = MaterialTheme.colorScheme.error)
+                        }
+                        Text(swing.name, Modifier.weight(1f), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                        FilledTonalIconButton(onClick = { viewModel.adjustSwingCarry(swing.id, -CARRY_STEP_YARDS) }) { Text("−", fontSize = 22.sp, fontWeight = FontWeight.Bold) }
+                        Text(stringResource(R.string.yards_value, swing.carryYards), Modifier.padding(horizontal = 8.dp), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                        FilledTonalIconButton(onClick = { viewModel.adjustSwingCarry(swing.id, CARRY_STEP_YARDS) }) { Icon(Icons.Default.Add, stringResource(R.string.club_typical_more)) }
+                    }
+                }
+                FilledTonalButton(onClick = onAdd, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.club_swing_add), fontWeight = FontWeight.Bold) }
+            }
+        }
+    }
+
+    /** Asks for the name of a new swing and how far the player aims to hit it. It starts at three quarters of the club's distance. */
+    @Composable
+    private fun AddSwingDialog(club: Club, onDismiss: () -> Unit, onAdd: (String, Int) -> Unit) {
+        var name by remember { mutableStateOf("") }
+        var yards by remember { mutableStateOf((club.typicalCarryYards * 3 / 4 / CARRY_STEP_YARDS * CARRY_STEP_YARDS).toString()) }
+        AlertDialog(
+            onDismissRequest = onDismiss,
+            title = { Text(stringResource(R.string.club_swing_add_title, club.name)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(name, { name = it }, label = { Text(stringResource(R.string.club_swing_name)) }, singleLine = true)
+                    OutlinedTextField(
+                        yards, { text -> yards = text.filter { it.isDigit() }.take(3) },
+                        label = { Text(stringResource(R.string.club_swing_yards)) }, singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = name.isNotBlank() && yards.isNotEmpty(), onClick = { onAdd(name, yards.toInt()) }) { Text(stringResource(R.string.club_swing_add_confirm)) }
+            },
+            dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
+
+    @OptIn(ExperimentalMaterial3Api::class)
+    @Composable
+    private fun Statistics(club: Club, report: ClubReport?, filter: SwingFilter, rateHits: Boolean) {
         SectionTitle(stringResource(R.string.club_statistics))
+        // A club with swings can be looked at all together, or one way of swinging at a time.
+        if (club.swings.isNotEmpty()) {
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(filter == SwingFilter.All, { viewModel.onSwingFilterChanged(SwingFilter.All) }, { Text(stringResource(R.string.club_swing_all)) })
+                FilterChip(filter == SwingFilter.Full, { viewModel.onSwingFilterChanged(SwingFilter.Full) }, { Text(stringResource(R.string.club_swing_full)) })
+                club.swings.forEach { swing ->
+                    FilterChip(filter == SwingFilter.Only(swing.id), { viewModel.onSwingFilterChanged(SwingFilter.Only(swing.id)) }, { Text(swing.name) })
+                }
+            }
+        }
         if (report == null || report.shotCount == 0) {
             WhiteCard { Text(stringResource(R.string.club_no_shots), Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
             return

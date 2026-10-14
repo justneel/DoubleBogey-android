@@ -15,6 +15,7 @@ import com.justneel.golfrangefinder.shared.model.Hole
 import com.justneel.golfrangefinder.shared.round.HoleReplay
 import com.justneel.golfrangefinder.shared.round.HoleScore
 import com.justneel.golfrangefinder.shared.round.Round
+import com.justneel.golfrangefinder.shared.round.Shot
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,7 +27,7 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /** A club as the replay names it: in full on the card and short on the map. */
-data class ReplayClub(val name: String, val shortName: String)
+data class ReplayClub(val name: String, val shortName: String, val swingNames: Map<String, String> = emptyMap())
 
 /** One hole of the round that can be replayed. */
 data class ReplayHole(val hole: Hole, val score: HoleScore, val replay: HoleReplay)
@@ -55,6 +56,12 @@ data class RoundReplayViewState(
     val canGoToNext: Boolean get() = holeIndex < holes.lastIndex
 
     fun club(id: String) = clubs[id] ?: ReplayClub(id, id)
+
+    /** The club's name, and after it the swing's when the shot wasn't a full swing and the club still has that swing. */
+    fun clubAndSwing(shot: Shot): String {
+        val club = club(shot.clubId)
+        return listOfNotNull(club.name, shot.swingId?.let { club.swingNames[it] }).joinToString(" · ")
+    }
 }
 
 /** Plays a saved round back, hole by hole, shot by shot. */
@@ -113,7 +120,7 @@ class RoundReplayViewModel @Inject constructor(
     private fun clubsOf(round: Round, bag: ClubBag): Map<String, ReplayClub> =
         round.allShots.map { it.clubId }.distinct().associateWith { id ->
             val club = bag.find(id) ?: ClubBag.Default.find(id)
-            ReplayClub(club?.name ?: id, club?.shortName ?: id)
+            ReplayClub(club?.name ?: id, club?.shortName ?: id, club?.swings.orEmpty().associate { it.id to it.name })
         }
 
     /** Moves the replay on by [deltaMs] of real time. The screen calls it for each frame while [RoundReplayViewState.playing]. */

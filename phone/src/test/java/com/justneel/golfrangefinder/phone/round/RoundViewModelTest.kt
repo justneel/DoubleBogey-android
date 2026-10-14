@@ -84,6 +84,9 @@ class RoundViewModelTest {
     private val appSettings = MutableStateFlow(AppSettings())
     private val sentPositions = mutableListOf<LatLng>()
 
+    /** The bag the view model gets. A test can give it a club with swings. */
+    private var bagInUse = ClubBag.Default
+
     @Before
     fun setUp() = Dispatchers.setMain(dispatcher)
 
@@ -93,7 +96,7 @@ class RoundViewModelTest {
     private fun createViewModel() = RoundViewModel(
         session = session,
         clubBagRepository = object : ClubBagRepository {
-            override val bag: Flow<ClubBag> = MutableStateFlow(ClubBag.Default)
+            override val bag: Flow<ClubBag> = MutableStateFlow(bagInUse)
             override suspend fun save(bag: ClubBag) = Unit
         },
         roundRepository = object : RoundRepository {
@@ -335,6 +338,71 @@ class RoundViewModelTest {
         viewModel.onShotRated(ShotRating.Bad)
 
         verify { session.addShot("pw", ShotRating.Bad, spot, any()) }
+    }
+
+    private val wedgeWithSwings = com.justneel.golfrangefinder.shared.club.Club("pw", "Pitching Wedge", "PW", 120)
+        .withSwing("Half swing", 80).withSwing("Mini swing", 40)
+
+    private fun withWedgeSwings() {
+        bagInUse = ClubBag(ClubBag.Default.clubs.map { if (it.id == "pw") wedgeWithSwings else it })
+    }
+
+    @Test
+    fun aClubWithSwingsSuggestsTheSwingThatFitsTheDistanceAndUsesItUnlessAnotherIsPicked() = runTest(dispatcher) {
+        withWedgeSwings()
+        startRound()
+        // About 80 yards from the green.
+        val spot = north(tee.copy(lon = tee.lon + 0.01), 234.0)
+        track { it.copy(position = spot) }
+        val viewModel = createViewModel()
+        viewModel.onAddShot()
+
+        val confirm = viewModel.uiState.value.confirm!!
+        assertThat(confirm.suggestedClubId).isEqualTo("pw")
+        assertThat(confirm.suggestedSwingId).isEqualTo("half-swing")
+        assertThat(confirm.clubs.first { it.id == "pw" }.swings.map { it.name }).containsExactly("Half swing", "Mini swing").inOrder()
+
+        // Rating with nothing picked uses the suggested club and swing.
+        viewModel.onShotRated(ShotRating.Good)
+        verify { session.addShot("pw", ShotRating.Good, spot, any(), "half-swing") }
+    }
+
+    @Test
+    fun aPickedSwingWinsOverTheSuggestedOneAndAFullSwingIsNoSwing() = runTest(dispatcher) {
+        withWedgeSwings()
+        startRound()
+        val spot = north(tee.copy(lon = tee.lon + 0.01), 234.0)
+        track { it.copy(position = spot) }
+        val viewModel = createViewModel()
+        viewModel.onAddShot()
+
+        viewModel.onSwingSelected("mini-swing")
+        assertThat(viewModel.uiState.value.confirm?.swingPicked).isTrue()
+        viewModel.onShotRated(ShotRating.Good)
+        verify { session.addShot("pw", ShotRating.Good, spot, any(), "mini-swing") }
+
+        viewModel.onAddShot()
+        viewModel.onClubSelected("pw")
+        viewModel.onSwingSelected(null)
+        viewModel.onShotRated(ShotRating.Bad)
+        verify { session.addShot("pw", ShotRating.Bad, spot, any(), null) }
+    }
+
+    @Test
+    fun pickingAnotherClubDropsTheSwingAndTheSuggestedSwingBelongsToTheSuggestedClubOnly() = runTest(dispatcher) {
+        withWedgeSwings()
+        startRound()
+        val spot = north(tee.copy(lon = tee.lon + 0.01), 234.0)
+        track { it.copy(position = spot) }
+        val viewModel = createViewModel()
+        viewModel.onAddShot()
+        viewModel.onSwingSelected("mini-swing")
+
+        viewModel.onClubSelected("gw")
+        assertThat(viewModel.uiState.value.confirm?.swingPicked).isFalse()
+        viewModel.onShotRated(ShotRating.Good)
+
+        verify { session.addShot("gw", ShotRating.Good, spot, any(), null) }
     }
 
     @Test

@@ -154,7 +154,7 @@ class RoundViewModelTest {
         savedStateHandle = SavedStateHandle(mapOf<String, Any>(Routes.ARG_COURSE_ID to 7L, Routes.ARG_STARTING_HOLE to startingHole)),
         session = session,
         clubBagRepository = object : ClubBagRepository {
-            override val bag: Flow<ClubBag> = MutableStateFlow(ClubBag.Default)
+            override val bag: Flow<ClubBag> = MutableStateFlow(bagInUse)
             override suspend fun save(bag: ClubBag) = Unit
         },
         roundRepository = roundRepository,
@@ -525,6 +525,93 @@ class RoundViewModelTest {
         viewModel.onPuttsConfirmed(2)
 
         assertThat(inProgress.snapshot).isNull()
+    }
+
+    /** The bag the view model gets. A test can give it a club with swings. */
+    private var bagInUse = ClubBag.Default
+
+    private fun withWedgeSwings() {
+        val wedge = com.justneel.golfrangefinder.shared.club.Club("pw", "Pitching Wedge", "PW", 120).withSwing("Half swing", 80).withSwing("Mini swing", 40)
+        bagInUse = ClubBag(ClubBag.Default.clubs.map { if (it.id == "pw") wedge else it })
+    }
+
+    @Test
+    fun aClubWithSwingsAsksWhichSwingBeforeTheRating() = runTest(dispatcher) {
+        withWedgeSwings()
+        val session = createSession(backgroundScope)
+        val viewModel = createViewModel(backgroundScope, session)
+        locations.emit(fix(tee))
+        viewModel.onAddShot()
+
+        viewModel.onClubSelected("pw")
+        val swing = viewModel.uiState.value.confirm!!
+        assertThat(swing.step).isEqualTo(ConfirmStep.Swing)
+        assertThat(swing.selectedClub?.swings?.map { it.name }).containsExactly("Half swing", "Mini swing").inOrder()
+
+        viewModel.onSwingSelected("half-swing")
+        val rating = viewModel.uiState.value.confirm!!
+        assertThat(rating.step).isEqualTo(ConfirmStep.Rating)
+        assertThat(rating.selectedSwing?.name).isEqualTo("Half swing")
+
+        viewModel.onShotRated(com.justneel.golfrangefinder.shared.round.ShotRating.Good)
+        val shot = session.state.value.round?.shots?.single()
+        assertThat(shot?.clubId).isEqualTo("pw")
+        assertThat(shot?.swingId).isEqualTo("half-swing")
+    }
+
+    @Test
+    fun aFullSwingIsAShotWithNoSwingAndAClubWithNoSwingsDoesntAsk() = runTest(dispatcher) {
+        withWedgeSwings()
+        val session = createSession(backgroundScope)
+        val viewModel = createViewModel(backgroundScope, session)
+        locations.emit(fix(tee))
+        viewModel.onAddShot()
+        viewModel.onClubSelected("pw")
+        viewModel.onSwingSelected(null)
+        viewModel.onShotRated(com.justneel.golfrangefinder.shared.round.ShotRating.Good)
+        assertThat(session.state.value.round?.shots?.single()?.swingId).isNull()
+
+        viewModel.onAddShot()
+        viewModel.onClubSelected("7i")
+        assertThat(viewModel.uiState.value.confirm?.step).isEqualTo(ConfirmStep.Rating)
+    }
+
+    @Test
+    fun backGoesFromTheRatingToTheSwingAndFromTheSwingToTheClubs() = runTest(dispatcher) {
+        withWedgeSwings()
+        val viewModel = createViewModel(backgroundScope)
+        locations.emit(fix(tee))
+        viewModel.onAddShot()
+        viewModel.onClubSelected("pw")
+        viewModel.onSwingSelected("mini-swing")
+
+        viewModel.onBackToClubs()
+        assertThat(viewModel.uiState.value.confirm?.step).isEqualTo(ConfirmStep.Swing)
+        assertThat(viewModel.uiState.value.confirm?.selectedSwing).isNull()
+
+        viewModel.onBackToClubs()
+        assertThat(viewModel.uiState.value.confirm?.step).isEqualTo(ConfirmStep.Club)
+        assertThat(viewModel.uiState.value.confirm?.selectedClub).isNull()
+    }
+
+    @Test
+    fun withRatingOffPickingTheSwingConfirmsAGoodHit() = runTest(dispatcher) {
+        withWedgeSwings()
+        watchSettings.value = WatchSettings(rateHits = false)
+        val session = createSession(backgroundScope)
+        val viewModel = createViewModel(backgroundScope, session)
+        locations.emit(fix(tee))
+        viewModel.onAddShot()
+
+        viewModel.onClubSelected("pw")
+        // The club alone doesn't confirm a club with swings.
+        assertThat(session.state.value.round?.shots).isEmpty()
+        viewModel.onSwingSelected("mini-swing")
+
+        val shot = session.state.value.round?.shots?.single()
+        assertThat(shot?.swingId).isEqualTo("mini-swing")
+        assertThat(shot?.rating).isEqualTo(com.justneel.golfrangefinder.shared.round.ShotRating.Good)
+        assertThat(viewModel.uiState.value.confirm).isNull()
     }
 
     @Test

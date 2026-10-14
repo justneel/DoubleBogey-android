@@ -101,6 +101,7 @@ class RoundUI(
             state.error != null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(state.error) }
             state.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(stringResource(R.string.loading)) }
             confirm != null && confirm.step == ConfirmStep.Club -> ClubPickerUI(confirm, viewModel::onClubSelected, viewModel::onNotAShot)
+            confirm != null && confirm.step == ConfirmStep.Swing -> SwingPickerUI(confirm, viewModel::onSwingSelected, viewModel::onBackToClubs)
             confirm != null -> RatingUI(confirm, viewModel::onShotRated, viewModel::onBackToClubs)
             editing != null -> {
                 val row = state.scorecard.firstOrNull { it.holeRef == editing }

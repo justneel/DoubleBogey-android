@@ -64,13 +64,18 @@ class RoundsViewModel @Inject constructor(
         }
     }
 
-    /** Stats for each club in bag order. Clubs with no measured shots are left out. */
+    /**
+     * Stats for each club in bag order, and under a club with swings, a row for each of its swings, so the distance of a half
+     * swing isn't mixed into the club's full swing. Clubs and swings with no measured shots are left out.
+     */
     private fun statsRows(rounds: List<Round>, bag: ClubBag): List<ClubStatsRow> {
         val stats = ClubStats.compute(rounds.flatMap { it.allShots })
-        return bag.clubs.mapNotNull { club ->
-            stats[club.id]?.let {
-                ClubStatsRow(club.name, it.goodCount, it.goodAverageYards, it.badCount, it.badAverageYards)
+        return bag.clubs.flatMap { club ->
+            val full = stats[ClubStats.key(club.id)]?.let { ClubStatsRow(club.name, it.goodCount, it.goodAverageYards, it.badCount, it.badAverageYards) }
+            val swings = club.swings.mapNotNull { swing ->
+                stats[ClubStats.key(club.id, swing.id)]?.let { ClubStatsRow("${club.name} · ${swing.name}", it.goodCount, it.goodAverageYards, it.badCount, it.badAverageYards) }
             }
+            listOfNotNull(full) + swings
         }
     }
 }

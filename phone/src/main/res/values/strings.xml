@@ -140,6 +140,16 @@
         <item quantity="one">%1$d to add</item>
         <item quantity="other">%1$d to add</item>
     </plurals>
+    <string name="club_swings_title">Swings</string>
+    <string name="club_swings_hint">Other ways you swing this club that go different distances, such as a half swing. A shot with none of them is a full swing. After you pick this club for a shot, the app asks which swing.</string>
+    <string name="club_swing_add">Add a swing</string>
+    <string name="club_swing_add_title">Add a swing to %1$s</string>
+    <string name="club_swing_add_confirm">Add</string>
+    <string name="club_swing_name">Name, such as Half swing</string>
+    <string name="club_swing_yards">How far you aim to hit it, in yards</string>
+    <string name="club_swing_remove">Remove %1$s</string>
+    <string name="club_swing_all">All</string>
+    <string name="club_swing_full">Full swing</string>
     <string name="club_typical_less">Less</string>
     <string name="club_typical_more">More</string>
     <string name="bag_category_all_added">All in your bag</string>
@@ -229,6 +239,8 @@
     <string name="back_to_hole">Back to hole %1$d</string>
     <string name="shot_number">Shot %1$d</string>
     <string name="which_club">Which club?</string>
+    <string name="which_swing">Which swing?</string>
+    <string name="full_swing">Full swing</string>
     <string name="yards_to_pin">%1$d yd to the pin</string>
     <string name="yards_to_pin_suggested">%1$d yd to the pin · %2$s suggested</string>
     <string name="how_was_the_hit">How was the hit?</string>

@@ -344,7 +344,7 @@ class RoundUI(
                 containerColor = SheetColor,
                 contentColor = OnDark,
             ) {
-                ConfirmSheetContent(confirm, viewModel::onClubSelected, viewModel::onShotRated, onSave = viewModel::onSaveShot, onCancel = viewModel::onConfirmDismissed)
+                ConfirmSheetContent(confirm, viewModel::onClubSelected, viewModel::onShotRated, onSave = viewModel::onSaveShot, onCancel = viewModel::onConfirmDismissed, onSwingSelected = viewModel::onSwingSelected)
             }
         }
     }

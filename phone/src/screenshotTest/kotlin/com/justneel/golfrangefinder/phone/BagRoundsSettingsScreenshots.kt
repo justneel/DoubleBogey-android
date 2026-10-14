@@ -26,6 +26,7 @@ import com.justneel.golfrangefinder.shared.club.ClubBag
 import com.justneel.golfrangefinder.shared.club.ClubCatalog
 import com.justneel.golfrangefinder.shared.club.ClubCategory
 import com.justneel.golfrangefinder.shared.round.ClubReport
+import com.justneel.golfrangefinder.shared.round.SwingFilter
 import com.justneel.golfrangefinder.shared.geo.LatLng
 import com.justneel.golfrangefinder.shared.round.HoleScore
 import com.justneel.golfrangefinder.shared.round.Round
@@ -74,6 +75,39 @@ private val sevenIronRounds = listOf(
 @Composable
 fun ClubDetailScreen() {
     PhonePreview { ClubDetailUI(unused(), onBack = {}).Content(ClubDetailViewState(sevenIron, ClubReport.of("7i", sevenIronRounds), rateHits = true, loaded = true)) }
+}
+
+private val wedgeWithSwings = com.justneel.golfrangefinder.shared.club.Club("pw", "Pitching Wedge", "PW", 120)
+    .withSwing("Half swing", 80).withSwing("Shortened half swing", 60).withSwing("Mini swing", 40)
+
+private val wedgeRounds = listOf(
+    Round(
+        id = "r1", courseId = 1L, courseName = "Buchanan Fields Golf Course", startedAtMs = 1_759_000_000_000L,
+        holes = listOf(
+            HoleScore(
+                3,
+                listOf(
+                    Shot(3, 1, "pw", ShotRating.Good, LatLng(0.0, 0.0), 0L, 118),
+                    Shot(3, 2, "pw", ShotRating.Good, LatLng(0.0, 0.0), 0L, 78, swingId = "half-swing"),
+                    Shot(3, 3, "pw", ShotRating.Bad, LatLng(0.0, 0.0), 0L, 70, swingId = "half-swing"),
+                ),
+                putts = 2,
+            ),
+        ),
+    ),
+)
+
+@PreviewTest
+@Preview(name = "Club detail, with swings", device = PHONE)
+@Composable
+fun ClubDetailWithSwings() {
+    PhonePreview {
+        ClubDetailUI(unused(), onBack = {}).Content(
+            ClubDetailViewState(
+                wedgeWithSwings, ClubReport.of("pw", wedgeRounds, SwingFilter.Only("half-swing")), SwingFilter.Only("half-swing"), rateHits = true, loaded = true,
+            ),
+        )
+    }
 }
 
 @PreviewTest

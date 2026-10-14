@@ -9,6 +9,7 @@ import com.justneel.golfrangefinder.phone.data.round.RoundRepository
 import com.justneel.golfrangefinder.phone.data.settings.AppSettingsRepository
 import com.justneel.golfrangefinder.shared.club.Club
 import com.justneel.golfrangefinder.shared.round.ClubReport
+import com.justneel.golfrangefinder.shared.round.SwingFilter
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -21,6 +22,8 @@ import javax.inject.Inject
 data class ClubDetailViewState(
     val club: Club? = null,
     val report: ClubReport? = null,
+    /** Which of the club's shots the report is about. */
+    val swingFilter: SwingFilter = SwingFilter.All,
     /** With rating off, every shot counts as a good hit, so the good and bad figures say nothing. */
     val rateHits: Boolean = true,
     val loaded: Boolean = false,
@@ -40,12 +43,16 @@ class ClubDetailViewModel @Inject constructor(
     private val clubId: String = checkNotNull(savedStateHandle[ClubDetailRoute::clubId.name])
 
     private val rounds = MutableStateFlow<List<com.justneel.golfrangefinder.shared.round.Round>?>(null)
+    private val swingFilter = MutableStateFlow<SwingFilter>(SwingFilter.All)
 
-    val uiState: StateFlow<ClubDetailViewState> = combine(clubBagRepository.bag, appSettings.settings, rounds) { bag, settings, rounds ->
+    val uiState: StateFlow<ClubDetailViewState> = combine(clubBagRepository.bag, appSettings.settings, rounds, swingFilter) { bag, settings, rounds, filter ->
         val club = bag.find(clubId)
+        // A swing that was taken out of the bag is no longer one to look at.
+        val shown = if (filter is SwingFilter.Only && club?.swing(filter.swingId) == null) SwingFilter.All else filter
         ClubDetailViewState(
             club = club,
-            report = rounds?.let { ClubReport.of(clubId, it) },
+            swingFilter = shown,
+            report = rounds?.let { ClubReport.of(clubId, it, shown) },
             rateHits = settings.rateHits,
             loaded = rounds != null,
             closed = club == null,
@@ -61,6 +68,35 @@ class ClubDetailViewModel @Inject constructor(
         viewModelScope.launch {
             editor.change { clubs ->
                 clubs.map { if (it.id == clubId) it.copy(typicalCarryYards = (it.typicalCarryYards + delta).coerceIn(MIN_CARRY, MAX_CARRY)) else it }
+            }
+        }
+    }
+
+    fun onSwingFilterChanged(filter: SwingFilter) {
+        swingFilter.value = filter
+    }
+
+    /** Adds a way of swinging the club that goes [carryYards]. A blank name adds nothing. */
+    fun addSwing(name: String, carryYards: Int) {
+        if (name.isBlank()) return
+        viewModelScope.launch {
+            editor.change { clubs -> clubs.map { if (it.id == clubId) it.withSwing(name, carryYards.coerceIn(MIN_CARRY, MAX_CARRY)) else it } }
+        }
+    }
+
+    /** Takes a swing out of the club. Shots already tracked with it keep it. */
+    fun removeSwing(swingId: String) {
+        viewModelScope.launch { editor.change { clubs -> clubs.map { if (it.id == clubId) it.withoutSwing(swingId) else it } } }
+    }
+
+    /** Changes how far the player aims to hit a swing, in steps of [delta] yards. */
+    fun adjustSwingCarry(swingId: String, delta: Int) {
+        viewModelScope.launch {
+            editor.change { clubs ->
+                clubs.map { club ->
+                    val current = club.swing(swingId)
+                    if (club.id == clubId && current != null) club.withSwingCarry(swingId, (current.carryYards + delta).coerceIn(MIN_CARRY, MAX_CARRY)) else club
+                }
             }
         }
     }

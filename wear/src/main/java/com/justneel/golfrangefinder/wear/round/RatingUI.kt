@@ -45,6 +45,8 @@ fun RatingUI(
         verticalArrangement = Arrangement.Center,
     ) {
         Text(confirm.selectedClub?.name.orEmpty(), style = MaterialTheme.typography.titleMedium)
+        // A swing other than a full one is named under the club.
+        confirm.selectedSwing?.let { Text(it.name, style = MaterialTheme.typography.labelMedium) }
         Text(stringResource(R.string.how_was_the_hit), style = MaterialTheme.typography.labelSmall, color = GolfColors.Muted)
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {

@@ -8,6 +8,8 @@ import com.justneel.golfrangefinder.wear.round.ConfirmState
 import com.justneel.golfrangefinder.wear.round.ConfirmStep
 import com.justneel.golfrangefinder.wear.round.GreenUI
 import com.justneel.golfrangefinder.wear.round.RatingUI
+import com.justneel.golfrangefinder.wear.round.SwingOption
+import com.justneel.golfrangefinder.wear.round.SwingPickerUI
 
 @PreviewTest
 @Preview(name = "Which club", device = ROUND_WATCH)
@@ -18,6 +20,47 @@ fun WhichClub() {
             confirm = ConfirmState(step = ConfirmStep.Club, clubs = Fixtures.clubs, suggestedClubId = "7i"),
             onClubSelected = {},
             onNotAShot = {},
+        )
+    }
+}
+
+private val clubsWithWedgeSwings = Fixtures.clubs.map {
+    if (it.id == "pw") {
+        it.copy(carryYards = 120, swings = listOf(SwingOption("half-swing", "Half swing", 80), SwingOption("shortened-half", "Shortened half swing", 60), SwingOption("mini-swing", "Mini swing", 40)))
+    } else {
+        it
+    }
+}
+
+@PreviewTest
+@Preview(name = "Which swing", device = ROUND_WATCH)
+@Composable
+fun WhichSwing() {
+    WatchPreview {
+        SwingPickerUI(
+            confirm = ConfirmState(
+                step = ConfirmStep.Swing, clubs = clubsWithWedgeSwings, suggestedClubId = "pw", suggestedSwingId = "half-swing",
+                selectedClub = clubsWithWedgeSwings.first { it.id == "pw" },
+            ),
+            onSwingSelected = {},
+            onBack = {},
+        )
+    }
+}
+
+@PreviewTest
+@Preview(name = "How was the hit, with a swing", device = ROUND_WATCH)
+@Composable
+fun HowWasTheHitWithASwing() {
+    WatchPreview {
+        RatingUI(
+            confirm = ConfirmState(
+                step = ConfirmStep.Rating, clubs = clubsWithWedgeSwings, suggestedClubId = "pw",
+                selectedClub = clubsWithWedgeSwings.first { it.id == "pw" },
+                selectedSwing = SwingOption("half-swing", "Half swing", 80),
+            ),
+            onRated = {},
+            onBack = {},
         )
     }
 }
