@@ -200,3 +200,29 @@ fun HoleOnTheGreen() {
         )
     }
 }
+
+/** The hole after several shots, with the player on the green: the info list on the left is at its tallest, and Save hole shows. */
+@Composable
+private fun OnTheGreenAfterSeveralShots(holeRef: Int) {
+    val hole = Fixtures.hole(3)
+    val scene = HoleLayout.build(hole, Fixtures.along(hole, 0.97), frame = SceneFrame.Watch)
+    WatchPreview {
+        HoleUI(
+            state = RoundViewState(
+                loading = false, holeRef = holeRef, holePar = (hole.par ?: 4), shots = 4, lastShotYards = 143, yardsToPin = 6,
+                scene = scene, imagery = Fixtures.imagery(hole.ref), hasGpsFix = true, onGreen = true, closeToGreen = true,
+            ),
+            scene = scene,
+        )
+    }
+}
+
+@PreviewTest
+@Preview(name = "Hole 3 on the green after four shots", device = ROUND_WATCH)
+@Composable
+fun HoleOnTheGreenAfterFourShots() = OnTheGreenAfterSeveralShots(3)
+
+@PreviewTest
+@Preview(name = "Hole 18 on the green after four shots, small watch", device = "id:wearos_small_round")
+@Composable
+fun HoleOnTheGreenAfterFourShotsSmallWatch() = OnTheGreenAfterSeveralShots(18)

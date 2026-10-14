@@ -83,6 +83,8 @@ fun HoleUI(
             onTargetChanged(null)
         }
     }
+    // The Finish tracking or Save hole button at the bottom of the map.
+    val bottomButtonShowing = state.canMarkBall || state.onGreen
     // How far the player has zoomed and moved the map. It goes back to the usual view after a few seconds without a touch.
     var mapView by remember { mutableStateOf(MapView()) }
     // Counts the pinches and drags, so the wait starts over with each one, and the animation back doesn't restart it.
@@ -155,9 +157,11 @@ fun HoleUI(
             state.holeRef, state.holePar,
             yardsToPin = state.yardsToPin,
             cardYards = state.cardYardsAtTee,
+            compact = bottomButtonShowing,
             strokeNumber = state.strokeNumber.takeIf { state.shots > 0 },
             lastShotYards = state.lastShotYards.takeIf { state.shots > 0 },
-            modifier = Modifier.align(Alignment.CenterStart).padding(start = 8.dp),
+            // With a button at the bottom, the list sits higher so the button has room under it.
+            modifier = Modifier.align(Alignment.CenterStart).padding(start = 8.dp, bottom = if (bottomButtonShowing) SAVE_HOLE_BUTTON_ROOM else 0.dp),
         )
     }
 }
@@ -167,3 +171,6 @@ internal val PAGE_DOTS_CLEARANCE = 16.dp
 
 /** How far the Finish tracking and Save hole button sits above the bottom edge: just over the dots that show the page. */
 private val SAVE_HOLE_BOTTOM = 18.dp
+
+/** The height the Finish tracking or Save hole button takes at the bottom, which the list on the left leaves free. */
+private val SAVE_HOLE_BUTTON_ROOM = 56.dp
