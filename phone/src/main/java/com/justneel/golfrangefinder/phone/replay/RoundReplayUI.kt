@@ -150,6 +150,7 @@ class RoundReplayUI(
                 trailToPlayer = false,
                 showPlayer = false,
                 showDistances = false,
+                showLineOfPlay = false,
                 fairwayMarginMeters = FAIRWAY_MARGIN_METERS,
             )
 

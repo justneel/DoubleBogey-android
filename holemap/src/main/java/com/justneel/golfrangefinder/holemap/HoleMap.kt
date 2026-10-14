@@ -107,6 +107,8 @@ fun HoleMap(
     routeProgress: () -> Float = { 0f },
     showDistances: Boolean = true,
     straightLine: Boolean = false,
+    /** False to leave off the dashed line of play, such as when a replay shows each shot's own flight. */
+    showLineOfPlay: Boolean = true,
     dimming: Float = 1f,
     offFairwayLight: Float = 0f,
     fairwayMarginMeters: Float = 0f,
@@ -233,7 +235,9 @@ fun HoleMap(
         // Line of play. The phone draws a straight line to the green, and a route around a dogleg if there is one.
         val dashes = PathEffect.dashPathEffect(floatArrayOf(3f * scale, 3f * scale))
         val aimPoint = scene.aim
-        if (straightLine && aimPoint != null) {
+        if (!showLineOfPlay) {
+            // Nothing: the shots draw their own paths.
+        } else if (straightLine && aimPoint != null) {
             val aim = aimPoint.px()
             drawLine(Color.White.copy(alpha = 0.8f), scene.player.px(), aim, strokeWidth = 1.3f * scale, cap = StrokeCap.Round, pathEffect = dashes)
             scene.doglegRoute?.let { r ->
@@ -336,7 +340,8 @@ fun HoleMap(
             drawCircle(GolfColors.Accent, radius = 4.6f * scale, center = dot, style = Stroke(1.8f * scale))
         }
 
-        // A faint trail from each shot to the next, and on to where the player stands.
+        // Each shot is drawn as flight: a thin shadow on the ground from where it was hit to where it landed, and the
+        // ball's path as an arc that rises off the ground toward the top of the screen and comes back down.
         // The trail ends at the ball when the player has said where the last shot ended, and otherwise at the player.
         val trail = shots.map { it.at.px() } + when {
             ball != null -> listOf(ball.px())
@@ -344,7 +349,21 @@ fun HoleMap(
             else -> emptyList()
         }
         trail.zipWithNext().forEach { (a, b) ->
-            drawLine(Color.White.copy(alpha = 0.4f), a, b, strokeWidth = 1.3f * scale, cap = StrokeCap.Round)
+            val dx = b.x - a.x
+            val dy = b.y - a.y
+            val length = hypot(dx, dy)
+            if (length < 1f) return@forEach
+            drawLine(Color.Black.copy(alpha = 0.35f), a, b, strokeWidth = 1.6f * scale, cap = StrokeCap.Round)
+            // The arc always bows to the right of the way the ball travels, so a run of shots keeps one look.
+            val nx = -dy / length
+            val ny = dx / length
+            val peak = (length * 0.12f).coerceAtMost(40f * scale)
+            val control = Offset((a.x + b.x) / 2 + nx * peak * 2f, (a.y + b.y) / 2 + ny * peak * 2f)
+            val arc = Path().apply {
+                moveTo(a.x, a.y)
+                quadraticTo(control.x, control.y, b.x, b.y)
+            }
+            drawPath(arc, Color.White.copy(alpha = 0.92f), style = Stroke(1.8f * scale, cap = StrokeCap.Round))
         }
 
         // Shots already taken, where they were hit, with the club.
