@@ -201,8 +201,6 @@
         <item quantity="other">%1$d strokes · %2$d holes</item>
     </plurals>
     <string name="round">Round</string>
-    <string name="putts_count">%1$d putts</string>
-    <string name="shot_line">%1$d. %2$s · %3$s</string>
     <string name="distance_unknown">distance unknown</string>
     <string name="good_hit">Good hit</string>
     <string name="bad_hit">Bad hit</string>
@@ -265,10 +263,6 @@
     <string name="fewer_shots">Fewer shots</string>
     <string name="more_shots">More shots</string>
     <string name="penalty_strokes">Penalty strokes</string>
-    <plurals name="penalty_strokes_count">
-        <item quantity="one">%1$d penalty stroke</item>
-        <item quantity="other">%1$d penalty strokes</item>
-    </plurals>
     <string name="fewer_penalties">Fewer penalty strokes</string>
     <string name="more_penalties">More penalty strokes</string>
     <string name="penalty_on_map">Penalty +%1$d</string>
@@ -284,12 +278,6 @@
     <string name="close">Close</string>
     <string name="simulate_location">Simulate location</string>
     <string name="walk_to_tee">Walk to the tee</string>
-    <string name="score_eagle">Eagle or better</string>
-    <string name="score_birdie">Birdie</string>
-    <string name="score_par">Par</string>
-    <string name="score_bogey">Bogey</string>
-    <string name="score_double_bogey">Double bogey</string>
-    <string name="score_over_par">%1$d over par</string>
     <string name="round_in_progress_title">Round in progress</string>
     <string name="round_in_progress_detail">%1$s · Hole %2$d</string>
     <string name="resume">Resume</string>
@@ -341,13 +329,5 @@
     <string name="done">Done</string>
     <string name="round_not_found">That round isn\'t saved.</string>
     <string name="replay_round">Replay round</string>
-    <string name="replay_play">Play</string>
-    <string name="replay_pause">Pause</string>
     <string name="replay_unavailable">This round can\'t be replayed. Its course isn\'t on this phone, and it couldn\'t be downloaded.</string>
-    <string name="replay_shot_title">Shot %1$d of %2$d · %3$s</string>
-    <string name="replay_shot_detail">%1$s · %2$s</string>
-    <string name="replay_hole_result">Hole %1$d · %2$s</string>
-    <string name="replay_hole_strokes">%1$s · %2$s</string>
-    <string name="replay_no_shots">No shots were recorded on this hole.</string>
-    <string name="replay_position">Position in the hole</string>
 </resources>

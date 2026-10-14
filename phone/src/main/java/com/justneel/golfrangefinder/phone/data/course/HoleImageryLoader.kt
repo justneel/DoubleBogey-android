@@ -19,7 +19,7 @@ interface HoleImageryLoader {
     /** The image of the whole course, or null if the phone doesn't have its tiles (yet). */
     suspend fun overview(courseId: Long): HoleImagery?
 
-    /** Like [forHole], but downloads the tiles if the phone doesn't have them, as a replay of a finished round needs. */
+    /** The wide image of a hole for a replay of a finished round, which reaches well past the hole. It downloads the tiles if the phone doesn't have them. */
     suspend fun downloadHole(courseId: Long, holeRef: Int): HoleImagery? = forHole(courseId, holeRef)
 
     /** Deletes what [downloadHole] saved, once the replay is closed. */
@@ -57,15 +57,17 @@ class DecodingHoleImageryLoader @Inject constructor(
     }
 
     override suspend fun downloadHole(courseId: Long, holeRef: Int): HoleImagery? {
-        forHole(courseId, holeRef)?.let { return it }
         if (!appSettings.settings.first().aerialImagery) return null
+        // The wide replay image is a different picture from the hole's own, so it has its own place in the cache.
+        val key = "replay/$courseId/$holeRef"
+        synchronized(cache) { cache[key]?.let { return it } }
         val built = courseImagery.downloadHole(courseId, holeRef) ?: return null
-        synchronized(cache) { cache["$courseId/$holeRef"] = built }
+        synchronized(cache) { cache[key] = built }
         return built
     }
 
     override suspend fun discardDownloads(courseId: Long) {
-        synchronized(cache) { cache.keys.removeAll { it.startsWith("$courseId/") } }
+        synchronized(cache) { cache.keys.removeAll { it.startsWith("replay/$courseId/") } }
         courseImagery.discardDownloads(courseId)
     }
 

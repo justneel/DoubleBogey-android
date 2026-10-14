@@ -10,6 +10,7 @@ import com.justneel.golfrangefinder.phone.di.IODispatcher
 import com.justneel.golfrangefinder.shared.geo.TileId
 import com.justneel.golfrangefinder.shared.imagery.ImageBounds
 import com.justneel.golfrangefinder.shared.imagery.ImageryPlan
+import com.justneel.golfrangefinder.shared.imagery.MosaicLayout
 import com.justneel.golfrangefinder.shared.model.Course
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -58,7 +59,7 @@ interface CourseImagery {
     suspend fun encoded(courseId: Long, ref: Int): StoredImagery?
 
     /**
-     * Downloads the tiles of one hole's image, for a replay of a round that is over, and returns the image. Null when
+     * Downloads the tiles of one hole's wide image ([ImageryPlan.replayLayout]), for a replay of a round that is over, and returns the image. Null when
      * aerial images are off in Settings, or a tile couldn't be fetched. It doesn't touch the round in progress.
      */
     suspend fun downloadHole(courseId: Long, ref: Int): HoleImagery? = null
@@ -155,19 +156,25 @@ class TileCourseImagery @Inject constructor(
         if (!appSettings.settings.first().aerialImagery) return@withContext null
         val course = courseRepository.get(courseId) ?: return@withContext null
         val layout = ImageryPlan.layout(course, ref) ?: return@withContext null
-        if (!layout.tiles.all { isSaved(courseId, it) }) return@withContext null
-        runCatching { TileMosaics.build(layout) { store.read(courseId, it) } }.getOrNull()
+        build(courseId, layout)
+    }
+
+    /** The image [layout] describes, once all its tiles are saved. */
+    private fun build(courseId: Long, layout: MosaicLayout): HoleImagery? {
+        if (!layout.tiles.all { isSaved(courseId, it) }) return null
+        return runCatching { TileMosaics.build(layout) { store.read(courseId, it) } }.getOrNull()
     }
 
     override suspend fun downloadHole(courseId: Long, ref: Int): HoleImagery? = withContext(ioDispatcher) {
         if (!appSettings.settings.first().aerialImagery) return@withContext null
         val course = courseRepository.get(courseId) ?: return@withContext null
-        val layout = ImageryPlan.layout(course, ref) ?: return@withContext null
+        val hole = course.holes.firstOrNull { it.ref == ref } ?: return@withContext null
+        val layout = ImageryPlan.replayLayout(hole)
         val gate = Semaphore(PARALLEL_FETCHES)
         coroutineScope {
             layout.tiles.filterNot { isSaved(courseId, it) }.map { tile -> async { gate.withPermit { fetch(courseId, tile) } } }.awaitAll()
         }
-        image(courseId, ref)
+        build(courseId, layout)
     }
 
     override suspend fun discardDownloads(courseId: Long) {

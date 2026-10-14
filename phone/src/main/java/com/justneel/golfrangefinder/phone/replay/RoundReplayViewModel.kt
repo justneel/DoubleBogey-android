@@ -9,6 +9,7 @@ import com.justneel.golfrangefinder.phone.data.bag.ClubBagRepository
 import com.justneel.golfrangefinder.phone.data.course.CourseRepository
 import com.justneel.golfrangefinder.phone.data.course.HoleImageryLoader
 import com.justneel.golfrangefinder.phone.data.round.RoundRepository
+import com.justneel.golfrangefinder.phone.data.settings.AppSettingsRepository
 import com.justneel.golfrangefinder.phone.di.ApplicationScope
 import com.justneel.golfrangefinder.shared.club.ClubBag
 import com.justneel.golfrangefinder.shared.model.Hole
@@ -27,9 +28,9 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /** A club as the replay names it: in full on the card and short on the map. */
-data class ReplayClub(val name: String, val shortName: String, val swingNames: Map<String, String> = emptyMap())
+data class ReplayClub(val name: String, val shortName: String)
 
-/** One hole of the round that can be replayed. */
+/** One hole of the round that can be shown. */
 data class ReplayHole(val hole: Hole, val score: HoleScore, val replay: HoleReplay)
 
 data class RoundReplayViewState(
@@ -40,31 +41,23 @@ data class RoundReplayViewState(
     val holes: List<ReplayHole> = emptyList(),
     /** Which of [holes] is on the map. */
     val holeIndex: Int = 0,
-    /** Where the replay of the hole is: see [HoleReplay]. It runs on past the hole's length to hold the finished hole. */
-    val progress: Double = 0.0,
-    val playing: Boolean = false,
     /** Clubs by id, for the ones in the round. */
     val clubs: Map<String, ReplayClub> = emptyMap(),
     val imagery: HoleImagery? = null,
+    /** True when the player rates their hits, so the dot at each shot is green or red. Otherwise every shot's dot is yellow. */
+    val rateHits: Boolean = true,
+    /** True while the next hole's picture is on its way. The hole on show stays until it arrives. */
+    val changingHole: Boolean = false,
 ) {
     val current: ReplayHole? get() = holes.getOrNull(holeIndex)
-
-    /** True once the last shot of the hole has landed, and the hole's score is on show. */
-    val holeFinished: Boolean get() = current?.let { progress >= it.replay.length } ?: false
 
     val canGoToPrevious: Boolean get() = holeIndex > 0
     val canGoToNext: Boolean get() = holeIndex < holes.lastIndex
 
     fun club(id: String) = clubs[id] ?: ReplayClub(id, id)
-
-    /** The club's name, and after it the swing's when the shot wasn't a full swing and the club still has that swing. */
-    fun clubAndSwing(shot: Shot): String {
-        val club = club(shot.clubId)
-        return listOfNotNull(club.name, shot.swingId?.let { club.swingNames[it] }).joinToString(" · ")
-    }
 }
 
-/** Plays a saved round back, hole by hole, shot by shot. */
+/** Shows a saved round hole by hole, with every shot of a hole on the map at once. */
 @HiltViewModel
 class RoundReplayViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
@@ -72,6 +65,7 @@ class RoundReplayViewModel @Inject constructor(
     private val courseRepository: CourseRepository,
     private val clubBagRepository: ClubBagRepository,
     private val imageryLoader: HoleImageryLoader,
+    private val appSettings: AppSettingsRepository,
     @ApplicationScope private val applicationScope: CoroutineScope,
 ) : ViewModel() {
 
@@ -81,6 +75,8 @@ class RoundReplayViewModel @Inject constructor(
     private val uiStateFlow = MutableStateFlow(RoundReplayViewState())
     val uiState: StateFlow<RoundReplayViewState> = uiStateFlow.asStateFlow()
 
+    private val startHoleRef: Int? = savedStateHandle[ReplayRoute::holeRef.name]
+
     private var courseId = 0L
 
     init {
@@ -89,8 +85,9 @@ class RoundReplayViewModel @Inject constructor(
             if (loaded == null) {
                 uiStateFlow.update { it.copy(loading = false, notFound = true) }
             } else {
-                uiStateFlow.value = loaded
-                loadImagery()
+                val rateHits = runCatching { appSettings.settings.first().rateHits }.getOrDefault(true)
+                uiStateFlow.value = loaded.copy(holeIndex = loaded.holes.indexOfFirst { it.hole.ref == startHoleRef }.coerceAtLeast(0), rateHits = rateHits)
+                loadFirstImagery()
             }
         }
     }
@@ -111,8 +108,6 @@ class RoundReplayViewModel @Inject constructor(
             courseName = round.courseName,
             holes = holes,
             clubs = clubsOf(round, bag),
-            // The replay starts right away: that's what the player opened it for.
-            playing = true,
         )
     }
 
@@ -120,67 +115,48 @@ class RoundReplayViewModel @Inject constructor(
     private fun clubsOf(round: Round, bag: ClubBag): Map<String, ReplayClub> =
         round.allShots.map { it.clubId }.distinct().associateWith { id ->
             val club = bag.find(id) ?: ClubBag.Default.find(id)
-            ReplayClub(club?.name ?: id, club?.shortName ?: id, club?.swings.orEmpty().associate { it.id to it.name })
+            ReplayClub(club?.name ?: id, club?.shortName ?: id)
         }
 
-    /** Moves the replay on by [deltaMs] of real time. The screen calls it for each frame while [RoundReplayViewState.playing]. */
-    fun onTick(deltaMs: Long) {
-        uiStateFlow.update { state ->
-            val current = state.current ?: return@update state
-            if (!state.playing) return@update state
-            val progress = state.progress + deltaMs / 1000.0 / SECONDS_PER_SHOT
-            if (progress < current.replay.length + FINISHED_HOLD_SHOTS) return@update state.copy(progress = progress)
-            // The hole has been on show long enough: on to the next one, or stop at the end of the round.
-            if (state.canGoToNext) state.copy(holeIndex = state.holeIndex + 1, progress = 0.0) else state.copy(progress = current.replay.length, playing = false)
-        }
-        loadImageryIfChanged()
-    }
-
-    fun onPlayPause() {
-        uiStateFlow.update { state ->
-            val last = state.current ?: return@update state
-            // Playing from the end of the round starts it again.
-            if (!state.playing && !state.canGoToNext && state.progress >= last.replay.length) {
-                state.copy(holeIndex = 0, progress = 0.0, playing = true)
-            } else {
-                state.copy(playing = !state.playing)
-            }
-        }
-        loadImageryIfChanged()
-    }
-
-    /** Jumps to [progress] of the hole on the map, for the slider. */
-    fun onSeek(progress: Double) {
-        uiStateFlow.update { state ->
-            val length = state.current?.replay?.length ?: return@update state
-            state.copy(progress = progress.coerceIn(0.0, length))
-        }
-    }
-
+    /**
+     * Moves to the hole at [index]. The hole on show stays until the new one's picture has arrived, so the screen can
+     * change from one hole to the next in one go. A picture that can't be fetched leaves the hole drawn from its shapes.
+     */
     fun onHoleSelected(index: Int) {
-        uiStateFlow.update { if (index in it.holes.indices) it.copy(holeIndex = index, progress = 0.0) else it }
-        loadImageryIfChanged()
+        val state = uiStateFlow.value
+        if (index !in state.holes.indices || index == state.holeIndex || state.changingHole) return
+        uiStateFlow.update { it.copy(changingHole = true) }
+        viewModelScope.launch {
+            val image = fetch(index)
+            uiStateFlow.update { it.copy(holeIndex = index, imagery = image, changingHole = false) }
+            prefetchNeighbors(index)
+        }
     }
 
     fun onPreviousHole() = onHoleSelected(uiStateFlow.value.holeIndex - 1)
 
     fun onNextHole() = onHoleSelected(uiStateFlow.value.holeIndex + 1)
 
-    private var imageryFor: Int? = null
-
-    private fun loadImagery() {
+    /** The first hole shows from its shapes at once, and its picture is drawn over them when it arrives. */
+    private fun loadFirstImagery() {
         val index = uiStateFlow.value.holeIndex
-        val hole = uiStateFlow.value.current ?: return
-        imageryFor = index
-        uiStateFlow.update { it.copy(imagery = null) }
         viewModelScope.launch {
-            val image = runCatching { imageryLoader.downloadHole(courseId, hole.hole.ref) }.getOrNull()
-            if (imageryFor == index) uiStateFlow.update { it.copy(imagery = image) }
+            val image = fetch(index)
+            uiStateFlow.update { if (it.holeIndex == index) it.copy(imagery = image) else it }
+            prefetchNeighbors(index)
         }
     }
 
-    private fun loadImageryIfChanged() {
-        if (imageryFor != uiStateFlow.value.holeIndex && !uiStateFlow.value.loading) loadImagery()
+    private suspend fun fetch(index: Int): HoleImagery? {
+        val hole = uiStateFlow.value.holes.getOrNull(index) ?: return null
+        return runCatching { imageryLoader.downloadHole(courseId, hole.hole.ref) }.getOrNull()
+    }
+
+    /** Fetches the pictures of the holes either side, so moving to one doesn't wait. The loader keeps them. */
+    private fun prefetchNeighbors(index: Int) {
+        viewModelScope.launch {
+            listOf(index + 1, index - 1).forEach { fetch(it) }
+        }
     }
 
     override fun onCleared() = releaseImagery()
@@ -188,13 +164,5 @@ class RoundReplayViewModel @Inject constructor(
     internal fun releaseImagery() {
         // The tiles were downloaded for this replay only. Nothing waits on this, since the view model is gone.
         if (courseId != 0L) applicationScope.launch { runCatching { imageryLoader.discardDownloads(courseId) } }
-    }
-
-    companion object {
-        /** How long each shot takes to play: the flight of the ball, then a pause where it landed. */
-        const val SECONDS_PER_SHOT = 2.4
-
-        /** How long a finished hole stays on show before the replay moves on, in shots' worth of time. */
-        const val FINISHED_HOLD_SHOTS = 1.2
     }
 }

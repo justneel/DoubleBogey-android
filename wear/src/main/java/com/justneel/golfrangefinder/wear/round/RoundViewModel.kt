@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.justneel.golfrangefinder.shared.club.ClubBag
 import com.justneel.golfrangefinder.holemap.ShotMarker
+import com.justneel.golfrangefinder.holemap.shotDot
 import com.justneel.golfrangefinder.shared.geo.CourseOverGround
 import com.justneel.golfrangefinder.shared.geo.FacingTracker
 import com.justneel.golfrangefinder.shared.geo.Geo
@@ -371,7 +372,7 @@ class RoundViewModel @Inject constructor(
             cardYards = state.course.cardYards(state.teeId, hole.ref),
             yardsToPin = position?.let { Geo.distanceYards(it, hole.pin ?: hole.green?.let(Geo::centroid) ?: hole.line.last()).roundToInt() },
             ball = scene?.let { s -> tracking.ballAt?.let { s.placement.toScreen(it) } },
-            shotMarkers = scene?.let { s -> state.shots.map { shot -> ShotMarker(s.placement.toScreen(shot.from), bag.find(shot.clubId)?.shortName ?: shot.clubId) } }.orEmpty(),
+            shotMarkers = scene?.let { s -> state.shots.map { shot -> ShotMarker(s.placement.toScreen(shot.from), bag.find(shot.clubId)?.shortName ?: shot.clubId, dot = shotDot(shot.rating, rateHits)) } }.orEmpty(),
             lastShotYards = lastShotYards(state, tracking),
             confirm = confirm,
             puttSuggestion = state.puttSuggestion,

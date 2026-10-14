@@ -7,6 +7,8 @@ import com.justneel.golfrangefinder.phone.data.bag.ClubBagRepository
 import com.justneel.golfrangefinder.phone.data.course.CourseRepository
 import com.justneel.golfrangefinder.phone.data.course.HoleImageryLoader
 import com.justneel.golfrangefinder.phone.data.round.RoundRepository
+import com.justneel.golfrangefinder.phone.data.settings.AppSettings
+import com.justneel.golfrangefinder.phone.data.settings.AppSettingsRepository
 import com.justneel.golfrangefinder.shared.api.CourseSummaryDto
 import com.justneel.golfrangefinder.shared.club.ClubBag
 import com.justneel.golfrangefinder.shared.geo.LatLng
@@ -56,8 +58,8 @@ class RoundReplayViewModelTest {
 
     private val course = Course(5L, "Test Course", listOf(hole(1), hole(2)))
 
-    private fun viewModel(saved: Round? = round, courses: List<Course> = listOf(course), downloaded: Course? = null) = RoundReplayViewModel(
-        savedStateHandle = SavedStateHandle(mapOf<String, Any>("roundId" to "r1")),
+    private fun viewModel(saved: Round? = round, courses: List<Course> = listOf(course), downloaded: Course? = null, startHole: Int? = null, rateHits: Boolean = true, loader: HoleImageryLoader? = null) = RoundReplayViewModel(
+        savedStateHandle = SavedStateHandle(listOfNotNull<Pair<String, Any>>("roundId" to "r1", startHole?.let { "holeRef" to it }).toMap()),
         roundRepository = object : RoundRepository {
             override suspend fun save(round: Round) = Unit
             override suspend fun get(id: String) = saved?.takeIf { it.id == id }
@@ -76,11 +78,15 @@ class RoundReplayViewModelTest {
             override val bag: Flow<ClubBag> = MutableStateFlow(ClubBag.Default)
             override suspend fun save(bag: ClubBag) = Unit
         },
-        imageryLoader = object : HoleImageryLoader {
+        imageryLoader = loader ?: object : HoleImageryLoader {
             override suspend fun forHole(courseId: Long, holeRef: Int): HoleImagery? = null
             override suspend fun overview(courseId: Long): HoleImagery? = null
             override suspend fun downloadHole(courseId: Long, holeRef: Int): HoleImagery? { downloadedHoles.add(holeRef); return null }
             override suspend fun discardDownloads(courseId: Long) { discarded.add(courseId) }
+        },
+        appSettings = object : AppSettingsRepository {
+            override val settings: Flow<AppSettings> = MutableStateFlow(AppSettings(rateHits = rateHits))
+            override suspend fun save(settings: AppSettings) = Unit
         },
         applicationScope = kotlinx.coroutines.CoroutineScope(dispatcher),
     )
@@ -89,15 +95,21 @@ class RoundReplayViewModelTest {
     private val discarded: MutableList<Long> = mutableListOf()
 
     @Test
-    fun startsPlayingTheFirstHoleFromItsFirstShot() = runTest(dispatcher) {
+    fun opensAtTheFirstHoleByDefault() = runTest(dispatcher) {
         val state = viewModel().uiState.value
 
         assertThat(state.loading).isFalse()
         assertThat(state.holes.map { it.hole.ref }).containsExactly(1, 2).inOrder()
-        assertThat(state.playing).isTrue()
         assertThat(state.holeIndex).isEqualTo(0)
-        assertThat(state.progress).isEqualTo(0.0)
         assertThat(state.club("driver").name).isEqualTo("Driver")
+    }
+
+    @Test
+    fun opensAtTheHoleThatWasChosen() = runTest(dispatcher) {
+        val viewModel = viewModel(startHole = 2)
+
+        assertThat(viewModel.uiState.value.current!!.hole.ref).isEqualTo(2)
+        assertThat(downloadedHoles.first()).isEqualTo(2)
     }
 
     @Test
@@ -105,7 +117,8 @@ class RoundReplayViewModelTest {
         val viewModel = viewModel()
         viewModel.onNextHole()
 
-        assertThat(downloadedHoles).containsExactly(1, 2).inOrder()
+        // The first hole's picture, then the next one's, which is also fetched ahead of time.
+        assertThat(downloadedHoles.toSet()).containsExactly(1, 2)
         viewModel.releaseImagery()
         assertThat(discarded).containsExactly(5L)
     }
@@ -124,73 +137,42 @@ class RoundReplayViewModelTest {
     }
 
     @Test
-    fun timePassingMovesTheBallOn() = runTest(dispatcher) {
-        val viewModel = viewModel()
-
-        viewModel.onTick((RoundReplayViewModel.SECONDS_PER_SHOT * 1000).toLong())
-
-        // One shot's time on, the first shot is over and the second under way.
-        assertThat(viewModel.uiState.value.progress).isWithin(1e-6).of(1.0)
+    fun dotsFollowTheSettingForRatingHits() = runTest(dispatcher) {
+        assertThat(viewModel(rateHits = true).uiState.value.rateHits).isTrue()
+        assertThat(viewModel(rateHits = false).uiState.value.rateHits).isFalse()
     }
 
-    @Test
-    fun theReplayMovesToTheNextHoleAfterTheFinishedHoleHasBeenOnShow() = runTest(dispatcher) {
-        val viewModel = viewModel()
-        val hole = viewModel.uiState.value.current!!
-
-        viewModel.onTick(((hole.replay.length + RoundReplayViewModel.FINISHED_HOLD_SHOTS + 0.1) * RoundReplayViewModel.SECONDS_PER_SHOT * 1000).toLong())
-
-        assertThat(viewModel.uiState.value.holeIndex).isEqualTo(1)
-        assertThat(viewModel.uiState.value.progress).isEqualTo(0.0)
-        assertThat(viewModel.uiState.value.playing).isTrue()
-    }
+    private fun viewModelWithSlowImagery(gate: kotlinx.coroutines.CompletableDeferred<HoleImagery?>) = viewModel(
+        loader = object : HoleImageryLoader {
+            override suspend fun forHole(courseId: Long, holeRef: Int): HoleImagery? = null
+            override suspend fun overview(courseId: Long): HoleImagery? = null
+            override suspend fun downloadHole(courseId: Long, holeRef: Int): HoleImagery? = if (holeRef == 2) gate.await() else null
+        },
+    )
 
     @Test
-    fun theReplayStopsAtTheEndOfTheRound() = runTest(dispatcher) {
-        val viewModel = viewModel()
-        viewModel.onHoleSelected(1)
-
-        viewModel.onTick(60_000L)
-
-        val state = viewModel.uiState.value
-        assertThat(state.holeIndex).isEqualTo(1)
-        assertThat(state.playing).isFalse()
-        assertThat(state.holeFinished).isTrue()
-
-        // Playing again starts the round over.
-        viewModel.onPlayPause()
+    fun theHoleOnShowStaysUntilThePictureOfTheNextOneHasArrived() = runTest(dispatcher) {
+        val gate = kotlinx.coroutines.CompletableDeferred<HoleImagery?>()
+        val viewModel = viewModelWithSlowImagery(gate)
         assertThat(viewModel.uiState.value.holeIndex).isEqualTo(0)
-        assertThat(viewModel.uiState.value.playing).isTrue()
+
+        viewModel.onNextHole()
+        assertThat(viewModel.uiState.value.holeIndex).isEqualTo(0)
+        assertThat(viewModel.uiState.value.changingHole).isTrue()
+
+        gate.complete(null)
+        assertThat(viewModel.uiState.value.holeIndex).isEqualTo(1)
+        assertThat(viewModel.uiState.value.changingHole).isFalse()
     }
 
     @Test
-    fun pausedTimeDoesNotMoveTheBall() = runTest(dispatcher) {
+    fun theArrowsStopAtTheFirstAndLastHole() = runTest(dispatcher) {
         val viewModel = viewModel()
-        viewModel.onPlayPause()
-
-        viewModel.onTick(5_000L)
-
-        assertThat(viewModel.uiState.value.progress).isEqualTo(0.0)
-    }
-
-    @Test
-    fun seekingStaysWithinTheHole() = runTest(dispatcher) {
-        val viewModel = viewModel()
-
-        viewModel.onSeek(1.5)
-        assertThat(viewModel.uiState.value.progress).isEqualTo(1.5)
-        viewModel.onSeek(99.0)
-        assertThat(viewModel.uiState.value.progress).isEqualTo(2.0)
-    }
-
-    @Test
-    fun choosingAHoleStartsItAtTheFirstShot() = runTest(dispatcher) {
-        val viewModel = viewModel()
-        viewModel.onSeek(1.5)
+        assertThat(viewModel.uiState.value.canGoToPrevious).isFalse()
 
         viewModel.onNextHole()
         assertThat(viewModel.uiState.value.holeIndex).isEqualTo(1)
-        assertThat(viewModel.uiState.value.progress).isEqualTo(0.0)
+        assertThat(viewModel.uiState.value.canGoToNext).isFalse()
         viewModel.onNextHole()
         assertThat(viewModel.uiState.value.holeIndex).isEqualTo(1)
         viewModel.onPreviousHole()

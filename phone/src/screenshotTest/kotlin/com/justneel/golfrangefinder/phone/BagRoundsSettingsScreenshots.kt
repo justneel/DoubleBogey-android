@@ -14,7 +14,6 @@ import com.justneel.golfrangefinder.phone.rounddetail.HoleResultRow
 import com.justneel.golfrangefinder.phone.rounddetail.RoundDetail
 import com.justneel.golfrangefinder.phone.rounddetail.RoundDetailUI
 import com.justneel.golfrangefinder.phone.rounddetail.RoundDetailViewState
-import com.justneel.golfrangefinder.phone.rounddetail.ShotRow
 import com.justneel.golfrangefinder.phone.rounds.ClubStatsRow
 import com.justneel.golfrangefinder.phone.rounds.RoundsData
 import com.justneel.golfrangefinder.phone.rounds.RoundsUI
@@ -132,12 +131,7 @@ fun RoundDetailScreen() {
         roundId = round.id,
         courseName = round.courseName,
         totalStrokes = round.totalStrokes,
-        holes = round.holes.map { hole ->
-            HoleResultRow(
-                holeRef = hole.holeRef, strokes = hole.strokes, putts = hole.putts, penalties = hole.penalties,
-                shots = hole.shots.map { ShotRow(it.strokeNumber, Fixtures.club(it.clubId)?.name ?: it.clubId, it.distanceYards, it.rating) },
-            )
-        },
+        holes = round.holes.map { HoleResultRow(it.holeRef, it.par, it.strokes) },
     )
     PhonePreview { RoundDetailUI(unused(), onBack = {}).Content(RoundDetailViewState(detail = Success(detail))) }
 }

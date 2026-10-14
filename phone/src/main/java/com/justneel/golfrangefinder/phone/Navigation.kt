@@ -27,9 +27,9 @@ data class CourseDetailRoute(val courseId: Long)
 @Serializable
 data class RoundDetailRoute(val roundId: String)
 
-/** A saved round played back on the hole map. */
+/** A saved round's shots on the hole map, starting at [holeRef], or at the first hole when it's null. */
 @Serializable
-data class ReplayRoute(val roundId: String)
+data class ReplayRoute(val roundId: String, val holeRef: Int? = null)
 
 @Serializable
 object RoundRoute

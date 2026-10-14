@@ -530,6 +530,7 @@ class RoundViewModel @Inject constructor(
             confirm = buildConfirmState(round),
             nextHoleRef = round.holes.getOrNull(viewedIndex + 1)?.ref,
             shots = shotsOnMap(round, viewed.ref),
+            rateHits = rateHits,
             ballAt = tracking.ballAt.takeIf { viewed.ref == round.currentHole.ref },
             measureTarget = target.takeIf { targetHoleRef == viewed.ref },
             simulating = simulating,
@@ -575,7 +576,7 @@ class RoundViewModel @Inject constructor(
         val shots = if (holeRef == round.currentHole.ref) round.shots else round.completedHoles.firstOrNull { it.holeRef == holeRef }?.shots.orEmpty()
         val current = holeRef == round.currentHole.ref
         return shots.map {
-            ShotOnMap(it.from, bag.find(it.clubId)?.shortName ?: it.clubId, strokeNumber = if (current) it.strokeNumber else 0, yards = it.distanceYards)
+            ShotOnMap(it.from, bag.find(it.clubId)?.shortName ?: it.clubId, strokeNumber = if (current) it.strokeNumber else 0, yards = it.distanceYards, rating = it.rating)
         }
     }
 

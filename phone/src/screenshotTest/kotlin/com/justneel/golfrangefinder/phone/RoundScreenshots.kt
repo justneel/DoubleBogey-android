@@ -51,7 +51,7 @@ private fun nearPin(holeRef: Int, meters: Double): LatLng {
 
 /** The shots of hole [holeRef] before [count], as the map marks them. */
 private fun shotsOnMap(holeRef: Int, count: Int) = Fixtures.score(holeRef).shots.take(count).map {
-    ShotOnMap(it.from, Fixtures.club(it.clubId)?.shortName ?: it.clubId, strokeNumber = it.strokeNumber, yards = it.distanceYards)
+    ShotOnMap(it.from, Fixtures.club(it.clubId)?.shortName ?: it.clubId, strokeNumber = it.strokeNumber, yards = it.distanceYards, rating = it.rating)
 }
 
 /**
@@ -313,34 +313,39 @@ fun RoundBallIsHere() {
 @Composable
 fun RoundCloseToTheGreen() = Round(playing(1, shots = 4, lastShotYards = 178, at = nearPin(1, 8.0)).copy(shots = shotsOnMap(1, 4), closeToGreen = true, canMarkBall = true))
 
-/** The replay of hole 9 of the real round: five shots, one of them 50 m off the line, [progress] of the way through. */
-private fun replaying(progress: Double): RoundReplayViewState {
-    val holeRef = 9
-    return RoundReplayViewState(
-        loading = false,
-        holes = Fixtures.round.holes.map { score ->
-            val h = Fixtures.hole(score.holeRef)
-            ReplayHole(h, score, HoleReplay.of(h, score))
-        },
-        holeIndex = Fixtures.round.holes.indexOfFirst { it.holeRef == holeRef },
-        progress = progress,
-        playing = true,
-        clubs = Fixtures.bag.clubs.associate { it.id to ReplayClub(it.name, it.shortName) },
-        imagery = sampleImagery(holeRef),
-    )
-}
+/** The shots of hole [holeRef] of the real round. Hole 9 has five shots, one of them 50 m off the line, and water. */
+private fun replaying(holeRef: Int): RoundReplayViewState = RoundReplayViewState(
+    loading = false,
+    holes = Fixtures.round.holes.map { score ->
+        val h = Fixtures.hole(score.holeRef)
+        ReplayHole(h, score, HoleReplay.of(h, score))
+    },
+    holeIndex = Fixtures.round.holes.indexOfFirst { it.holeRef == holeRef },
+    clubs = Fixtures.bag.clubs.associate { it.id to ReplayClub(it.name, it.shortName) },
+    imagery = sampleImagery(holeRef),
+)
 
 @PreviewTest
-@Preview(name = "Replay, the drive in the air", device = PHONE)
+@Preview(name = "Replay, hole with water", device = PHONE)
 @Composable
-fun ReplayDriveInTheAir() = PhonePreview { RoundReplayUI(unused(), onBack = {}).Content(replaying(0.35)) }
+fun ReplayHoleWithWater() = PhonePreview { RoundReplayUI(unused(), onBack = {}).Content(replaying(9)) }
 
 @PreviewTest
-@Preview(name = "Replay, second shot", device = PHONE)
+@Preview(name = "Replay, first hole", device = PHONE)
 @Composable
-fun ReplaySecondShot() = PhonePreview { RoundReplayUI(unused(), onBack = {}).Content(replaying(1.5)) }
+fun ReplayFirstHole() = PhonePreview { RoundReplayUI(unused(), onBack = {}).Content(replaying(1)) }
 
 @PreviewTest
-@Preview(name = "Replay, hole finished", device = PHONE)
+@Preview(name = "Replay, hole at par", device = PHONE)
 @Composable
-fun ReplayHoleFinished() = PhonePreview { RoundReplayUI(unused(), onBack = {}).Content(replaying(Fixtures.score(9).shots.size + 0.4).copy(playing = false)) }
+fun ReplayHoleAtPar() = PhonePreview { RoundReplayUI(unused(), onBack = {}).Content(replaying(3)) }
+
+@PreviewTest
+@Preview(name = "Replay, last hole", device = PHONE)
+@Composable
+fun ReplayLastHole() = PhonePreview { RoundReplayUI(unused(), onBack = {}).Content(replaying(18)) }
+
+@PreviewTest
+@Preview(name = "Replay, hole with no shots", device = PHONE)
+@Composable
+fun ReplayHoleWithNoShots() = PhonePreview { RoundReplayUI(unused(), onBack = {}).Content(replaying(17)) }

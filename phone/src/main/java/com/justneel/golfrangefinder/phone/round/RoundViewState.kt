@@ -2,6 +2,7 @@ package com.justneel.golfrangefinder.phone.round
 
 import com.justneel.golfrangefinder.holemap.HoleImagery
 import com.justneel.golfrangefinder.shared.geo.LatLng
+import com.justneel.golfrangefinder.shared.round.ShotRating
 import com.justneel.golfrangefinder.shared.model.Hole
 
 enum class ConfirmStep { Club, Rating }
@@ -37,6 +38,7 @@ data class ShotOnMap(
     /** The stroke it is, for a confirmed shot of the hole being played. Zero for a shot on another hole. */
     val strokeNumber: Int = 0,
     val yards: Int? = null,
+    val rating: ShotRating? = null,
 ) {
     /** Only the hole being played can have a shot taken away. */
     val canDelete: Boolean get() = strokeNumber > 0
@@ -47,6 +49,8 @@ enum class SimulationDirection { Up, Down, Left, Right }
 
 data class RoundViewState(
     val loading: Boolean = true,
+    /** True when the player rates their hits, so the dot at each shot on the map is green or red. Otherwise it's yellow. */
+    val rateHits: Boolean = true,
     /** False once the round is over, or when there never was one. */
     val hasRound: Boolean = false,
     /** The hole on the map. It's the hole being played, unless the player looked at another one. */

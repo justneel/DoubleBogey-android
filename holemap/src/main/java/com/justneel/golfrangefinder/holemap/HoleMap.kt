@@ -39,7 +39,10 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
@@ -65,8 +68,11 @@ class MapMeasure(
  */
 class MapRoute(val to: ScreenPoint, val yards: Int)
 
-/** A shot already taken, drawn where it was hit. [at] is a point of the scene. */
-class ShotMarker(val at: ScreenPoint, val label: String, val selected: Boolean = false)
+/**
+ * A shot already taken, drawn where it was hit. [at] is a point of the scene. [dot] is the color of the dot at the spot,
+ * or null for the standard one. [distance] is how far the shot went, such as "134yd", shown beside the club in smaller type.
+ */
+class ShotMarker(val at: ScreenPoint, val label: String, val selected: Boolean = false, val dot: Color? = null, val distance: String? = null)
 
 /**
  * Draws a [HoleScene]: the hole from the player's position, with distance labels.
@@ -353,38 +359,62 @@ fun HoleMap(
             val dy = b.y - a.y
             val length = hypot(dx, dy)
             if (length < 1f) return@forEach
-            drawLine(Color.Black.copy(alpha = 0.35f), a, b, strokeWidth = 1.6f * scale, cap = StrokeCap.Round)
-            // The arc always bows to the right of the way the ball travels, so a run of shots keeps one look.
+            drawLine(Color.Black.copy(alpha = 0.35f), a, b, strokeWidth = 1.3f * scale, cap = StrokeCap.Round)
+            // The arc always bows to the right of the way the ball travels, so a run of shots keeps one look, and it can be
+            // told apart from the straight shadow on the ground.
             val nx = -dy / length
             val ny = dx / length
-            val peak = (length * 0.12f).coerceAtMost(40f * scale)
-            val control = Offset((a.x + b.x) / 2 + nx * peak * 2f, (a.y + b.y) / 2 + ny * peak * 2f)
+            val yards = length / zScale / scene.placement.unitsPerMeter.toFloat() * YARDS_PER_METER
             val arc = Path().apply {
                 moveTo(a.x, a.y)
-                quadraticTo(control.x, control.y, b.x, b.y)
+                if (yards > LONG_SHOT_YARDS) {
+                    // A long shot's flight climbs in a straight line to the top of its flight two thirds of the way along,
+                    // then curves down onto where it landed. The top is rounded off: the straight climb stops short of the
+                    // apex, a curve with the apex as its corner takes over, and the drop is a gentle curve that carries on in
+                    // the direction the rounding leaves it.
+                    val peak = (length * 0.16f).coerceAtMost(48f * scale)
+                    val apex = Offset(a.x + dx * APEX_ALONG + nx * peak, a.y + dy * APEX_ALONG + ny * peak)
+                    val climbEnd = Offset(a.x + (apex.x - a.x) * CLIMB_STRAIGHT_FRACTION, a.y + (apex.y - a.y) * CLIMB_STRAIGHT_FRACTION)
+                    val dropStart = Offset(apex.x + (b.x - apex.x) * DROP_ROUNDING_FRACTION, apex.y + (b.y - apex.y) * DROP_ROUNDING_FRACTION)
+                    val dropControl = Offset(dropStart.x + (dropStart.x - apex.x) * 0.3f, dropStart.y + (dropStart.y - apex.y) * 0.3f)
+                    lineTo(climbEnd.x, climbEnd.y)
+                    quadraticTo(apex.x, apex.y, dropStart.x, dropStart.y)
+                    quadraticTo(dropControl.x, dropControl.y, b.x, b.y)
+                } else {
+                    // A short shot is one smooth arc.
+                    val peak = (length * 0.12f).coerceAtMost(40f * scale)
+                    quadraticTo((a.x + b.x) / 2 + nx * peak * 2f, (a.y + b.y) / 2 + ny * peak * 2f, b.x, b.y)
+                }
             }
-            drawPath(arc, Color.White.copy(alpha = 0.92f), style = Stroke(1.8f * scale, cap = StrokeCap.Round))
+            drawPath(arc, Color.White.copy(alpha = 0.92f), style = Stroke(1.1f * scale, cap = StrokeCap.Round))
         }
 
         // Shots already taken, where they were hit, with the club.
         shots.forEach { shot ->
             val p = shot.at.px()
-            if (shot.selected) drawCircle(GolfColors.Accent, radius = 10f * scale, center = p, style = Stroke(2f * scale))
-            drawCircle(Color.Black.copy(alpha = 0.6f), radius = 6f * scale, center = p)
-            drawCircle(Color.White, radius = 6f * scale, center = p, style = Stroke(1.6f * scale))
-            drawCircle(GolfColors.Accent, radius = 2.4f * scale, center = p)
-            val pill = measurePill(textMeasurer, shot.label, scale, density, textUnits = 10f)
-            val center = Offset(p.x + 9f * scale + pill.width / 2, p.y)
-            drawPill(textMeasurer, PlacedLabel(shot.label, Color.White, Rect(Offset(center.x - pill.width / 2, center.y - pill.height / 2), pill)), scale, density)
+            if (shot.selected) drawCircle(GolfColors.Accent, radius = 8f * scale, center = p, style = Stroke(2f * scale))
+            drawCircle(GolfColors.ShotRing, radius = 4.6f * scale, center = p, style = Stroke(1.1f * scale))
+            drawCircle(shot.dot ?: GolfColors.Accent, radius = 2.2f * scale, center = p)
+            if (shot.distance == null) {
+                val pill = measurePill(textMeasurer, shot.label, scale, density, textUnits = 10f)
+                val center = Offset(p.x + 7.5f * scale + pill.width / 2, p.y)
+                drawPill(textMeasurer, PlacedLabel(shot.label, Color.White, Rect(Offset(center.x - pill.width / 2, center.y - pill.height / 2), pill)), scale, density)
+            } else {
+                // The club, then how far the shot went in smaller type: "Dr 134yd".
+                val text = buildAnnotatedString {
+                    append(shot.label)
+                    withStyle(SpanStyle(fontSize = (7.5f * scale / density).sp, color = Color.White.copy(alpha = 0.78f))) { append(" ${shot.distance}") }
+                }
+                val layout = textMeasurer.measure(text, TextStyle(fontSize = (10f * scale / density).sp, fontWeight = FontWeight.SemiBold, color = Color.White))
+                val size = Size(layout.size.width + 2 * PILL_PADDING_X * scale, layout.size.height + 2 * PILL_PADDING_Y * scale)
+                val topLeft = Offset(p.x + 7.5f * scale, p.y - size.height / 2)
+                drawRoundRect(Color.Black.copy(alpha = 0.72f), topLeft, size, CornerRadius(size.height / 2))
+                drawText(layout, topLeft = Offset(topLeft.x + PILL_PADDING_X * scale, topLeft.y + PILL_PADDING_Y * scale))
+            }
         }
 
-        // Where the last shot ended, before the putts: the same size of marker as a shot, with a white center in place of the accent one.
-        ball?.let { b ->
-            val p = b.px()
-            drawCircle(Color.Black.copy(alpha = 0.6f), radius = 6f * scale, center = p)
-            drawCircle(Color.White, radius = 6f * scale, center = p, style = Stroke(1.6f * scale))
-            drawCircle(Color.White, radius = 2.4f * scale, center = p)
-        }
+        // Where the last shot ended, before the putts: a white dot, with no ring around it.
+        ball?.let { b -> drawCircle(Color.White, radius = 2.6f * scale, center = b.px()) }
 
         // A spot the player tapped: a line from the player to it and on to the green, with the distance of each part.
         measure?.let { m ->
@@ -631,6 +661,17 @@ fun measurePill(measurer: TextMeasurer, text: String, scale: Float, density: Flo
 
 /** Text sized in screen units (like the rest of the map), converted from pixels to sp. */
 private fun pillTextStyle(scale: Float, density: Float, textUnits: Float = PILL_TEXT_UNITS) = TextStyle(fontSize = (textUnits * scale / density).sp, fontWeight = FontWeight.SemiBold)
+
+/** How far along a shot the ball is at the top of its flight, as a fraction of the way from where it was hit to where it landed. */
+private const val APEX_ALONG = 2f / 3f
+
+/** Shots longer than this fly the straight-then-curving path, and shorter ones a smooth arc. */
+private const val LONG_SHOT_YARDS = 100f
+private const val YARDS_PER_METER = 1.09361f
+
+/** How much of the climb to the top of a flight is straight, and how far down the drop the rounding at the top reaches. */
+private const val CLIMB_STRAIGHT_FRACTION = 0.7f
+private const val DROP_ROUNDING_FRACTION = 0.3f
 
 private const val PILL_TEXT_UNITS = 10f
 

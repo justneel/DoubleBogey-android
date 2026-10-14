@@ -81,9 +81,9 @@ internal fun Modifier.glass(shape: Shape = RoundedCornerShape(22.dp), solid: Boo
         .background(if (solid) SheetColor.copy(alpha = 0.96f) else Glass, shape)
         .border(BorderStroke(1.dp, GlassBorder), shape)
 
-/** The hole number, par, and length, at the top left of the map. */
+/** The hole number, par, and length at the top of the map, with a line under them when there is [detail] to add, such as the strokes of a played hole. */
 @Composable
-internal fun HoleChip(holeRef: Int, par: Int?, lengthYards: Int, modifier: Modifier = Modifier) {
+internal fun HoleChip(holeRef: Int, par: Int?, lengthYards: Int, modifier: Modifier = Modifier, detail: String? = null) {
     Row(modifier.glass().padding(start = 14.dp, end = 18.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Column {
             Text(stringResource(R.string.hole_label).uppercase(), color = OnDarkMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
@@ -92,7 +92,10 @@ internal fun HoleChip(holeRef: Int, par: Int?, lengthYards: Int, modifier: Modif
         Spacer(Modifier.width(14.dp))
         Box(Modifier.width(1.dp).height(38.dp).background(GlassBorder))
         Spacer(Modifier.width(14.dp))
-        Text(if (par != null) stringResource(R.string.par_and_yards, par, lengthYards) else stringResource(R.string.yards_value, lengthYards), color = OnDark, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        Column {
+            Text(if (par != null) stringResource(R.string.par_and_yards, par, lengthYards) else stringResource(R.string.yards_value, lengthYards), color = OnDark, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            if (detail != null) Text(detail, color = OnDarkMuted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        }
     }
 }
 
@@ -252,17 +255,6 @@ internal fun HoleBar(state: RoundViewState, onPrevious: () -> Unit, onNext: () -
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, stringResource(R.string.next_hole), tint = if (state.canGoToNextHole) OnDark else OnDarkMuted.copy(alpha = 0.4f))
         }
     }
-}
-
-/** The name of a score against par, such as "Bogey". */
-@Composable
-internal fun scoreName(strokes: Int, par: Int): String = when (val over = strokes - par) {
-    in Int.MIN_VALUE..-2 -> stringResource(R.string.score_eagle)
-    -1 -> stringResource(R.string.score_birdie)
-    0 -> stringResource(R.string.score_par)
-    1 -> stringResource(R.string.score_bogey)
-    2 -> stringResource(R.string.score_double_bogey)
-    else -> stringResource(R.string.score_over_par, over)
 }
 
 /**

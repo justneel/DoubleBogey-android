@@ -138,7 +138,7 @@ private fun PhoneApp() {
                     RoundDetailUI(
                         viewModel,
                         onBack = { navController.popBackStack() },
-                        onReplay = { navController.navigate(ReplayRoute(it)) },
+                        onHoleClick = { roundId, holeRef -> navController.navigate(ReplayRoute(roundId, holeRef)) },
                     ).Content()
                 }
                 composable<ReplayRoute> {

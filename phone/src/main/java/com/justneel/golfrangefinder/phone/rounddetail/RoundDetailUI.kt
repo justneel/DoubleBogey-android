@@ -1,5 +1,6 @@
 package com.justneel.golfrangefinder.phone.rounddetail
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,6 +23,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -38,14 +40,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.justneel.golfrangefinder.phone.Fail
 import com.justneel.golfrangefinder.phone.R
 import com.justneel.golfrangefinder.phone.Success
-import com.justneel.golfrangefinder.shared.round.ShotRating
+import com.justneel.golfrangefinder.phone.ui.ScoreMark
 
-/** One round, hole by hole: each shot's club, distance, and rating. */
+/** One round as a list of holes with their strokes. A hole opens its shots on the map. */
 @OptIn(ExperimentalMaterial3Api::class)
 class RoundDetailUI(
     private val viewModel: RoundDetailViewModel,
     private val onBack: () -> Unit,
-    private val onReplay: (roundId: String) -> Unit = {},
+    private val onHoleClick: (roundId: String, holeRef: Int) -> Unit = { _, _ -> },
 ) {
     @Composable
     fun Content() {
@@ -105,33 +107,14 @@ class RoundDetailUI(
                     style = MaterialTheme.typography.titleMedium,
                 )
             }
-            item {
-                Button(onClick = { onReplay(detail.roundId) }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
-                    Text(stringResource(R.string.replay_round))
-                }
-            }
             items(detail.holes, key = { it.holeRef }) { hole ->
                 ListItem(
-                    overlineContent = { Text(stringResource(R.string.hole_number, hole.holeRef)) },
-                    headlineContent = { Text(pluralStringResource(R.plurals.round_strokes_short, hole.strokes, hole.strokes)) },
-                    supportingContent = {
-                        Column {
-                            hole.shots.forEach { shot ->
-                                Text(
-                                    stringResource(
-                                        R.string.shot_line,
-                                        shot.strokeNumber,
-                                        shot.clubName,
-                                        shot.distanceYards?.let { stringResource(R.string.yards, it) } ?: stringResource(R.string.distance_unknown),
-                                    ) + " · " + stringResource(if (shot.rating == ShotRating.Good) R.string.good_hit else R.string.bad_hit),
-                                    color = if (shot.rating == ShotRating.Good) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            Text(stringResource(R.string.putts_count, hole.putts))
-                            if (hole.penalties > 0) Text(pluralStringResource(R.plurals.penalty_strokes_count, hole.penalties, hole.penalties))
-                        }
-                    },
+                    headlineContent = { Text(stringResource(R.string.hole_number, hole.holeRef)) },
+                    supportingContent = hole.par?.let { par -> { Text(stringResource(R.string.par_label, par)) } },
+                    trailingContent = { ScoreMark(hole.strokes, hole.par) },
+                    modifier = Modifier.clickable { onHoleClick(detail.roundId, hole.holeRef) },
                 )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             }
             item {
                 FilledTonalButton(onClick = onDelete, Modifier.fillMaxWidth().padding(16.dp)) {

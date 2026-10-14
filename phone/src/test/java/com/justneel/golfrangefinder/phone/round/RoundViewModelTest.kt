@@ -1031,7 +1031,7 @@ class RoundViewModelTest {
 
         val shots = createViewModel().uiState.value.shots
 
-        assertThat(shots).containsExactly(ShotOnMap(course.holes[0].tee, "Dr", strokeNumber = 1, yards = 240))
+        assertThat(shots).containsExactly(ShotOnMap(course.holes[0].tee, "Dr", strokeNumber = 1, yards = 240, rating = com.justneel.golfrangefinder.shared.round.ShotRating.Good))
     }
 
     @Test

@@ -9,34 +9,23 @@ import com.justneel.golfrangefinder.phone.Loading
 import com.justneel.golfrangefinder.phone.RoundDetailRoute
 import com.justneel.golfrangefinder.phone.Success
 import com.justneel.golfrangefinder.phone.Uninitialized
-import com.justneel.golfrangefinder.phone.data.bag.ClubBagRepository
 import com.justneel.golfrangefinder.phone.data.health.ExerciseResults
 import com.justneel.golfrangefinder.phone.data.round.RoundRepository
-import com.justneel.golfrangefinder.shared.club.ClubBag
 import com.justneel.golfrangefinder.shared.round.Round
 import com.justneel.golfrangefinder.shared.round.ShotRating
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-data class ShotRow(
-    val strokeNumber: Int,
-    val clubName: String,
-    val distanceYards: Int?,
-    val rating: ShotRating,
-)
-
 data class HoleResultRow(
     val holeRef: Int,
+    /** Null when neither the scorecard nor the map gave the hole's par. */
+    val par: Int?,
     val strokes: Int,
-    val putts: Int,
-    val shots: List<ShotRow>,
-    val penalties: Int = 0,
 )
 
 data class RoundDetail(
@@ -56,7 +45,6 @@ data class RoundDetailViewState(
 class RoundDetailViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val roundRepository: RoundRepository,
-    private val clubBagRepository: ClubBagRepository,
     private val exerciseResults: ExerciseResults,
 ) : ViewModel() {
 
@@ -75,7 +63,7 @@ class RoundDetailViewModel @Inject constructor(
         viewModelScope.launch {
             val result = runCatching {
                 val round = roundRepository.get(roundId) ?: error("Round not found")
-                toDetail(round, clubBagRepository.bag.first())
+                toDetail(round)
             }
             uiStateFlow.update { it.copy(detail = result.fold({ d -> Success(d) }, { e -> Fail(e, it.detail()) })) }
         }
@@ -93,29 +81,10 @@ class RoundDetailViewModel @Inject constructor(
         }
     }
 
-    /** Names clubs from the bag, then from the standard clubs (a shot may use a club since removed from the bag). */
-    private fun toDetail(round: Round, bag: ClubBag) = RoundDetail(
+    private fun toDetail(round: Round) = RoundDetail(
         roundId = round.id,
         courseName = round.courseName,
         totalStrokes = round.totalStrokes,
-        holes = round.holes.map { hole ->
-            HoleResultRow(
-                holeRef = hole.holeRef,
-                strokes = hole.strokes,
-                putts = hole.putts,
-                penalties = hole.penalties,
-                shots = hole.shots.map { shot ->
-                    ShotRow(
-                        strokeNumber = shot.strokeNumber,
-                        clubName = (bag.find(shot.clubId) ?: ClubBag.Default.find(shot.clubId)).let { club ->
-                            // A swing other than a full one follows the club's name, when the club still has it.
-                            listOfNotNull(club?.name ?: shot.clubId, club?.swing(shot.swingId)?.name).joinToString(" · ")
-                        },
-                        distanceYards = shot.distanceYards,
-                        rating = shot.rating,
-                    )
-                },
-            )
-        },
+        holes = round.holes.map { HoleResultRow(it.holeRef, it.par, it.strokes) },
     )
 }

@@ -55,6 +55,7 @@ import com.justneel.golfrangefinder.holemap.GolfColors
 import com.justneel.golfrangefinder.holemap.HoleMap
 import com.justneel.golfrangefinder.holemap.MapMeasure
 import com.justneel.golfrangefinder.holemap.ShotMarker
+import com.justneel.golfrangefinder.holemap.shotDot
 import com.justneel.golfrangefinder.holemap.MapRoute
 import com.justneel.golfrangefinder.holemap.rememberRouteProgress
 import com.justneel.golfrangefinder.phone.R
@@ -207,7 +208,7 @@ class RoundUI(
                         yardsToAim = Geo.distanceYards(spot, aimSpot).roundToInt(),
                     )
                 }
-                val shotMarkers = state.shots.map { ShotMarker(placement.toScreen(it.position), it.club, selected = it == state.selectedShot) }
+                val shotMarkers = state.shots.map { ShotMarker(placement.toScreen(it.position), it.club, selected = it == state.selectedShot, dot = shotDot(it.rating, state.rateHits)) }
                 HoleMap(
                     scene, state.imagery, Modifier.fillMaxSize(),
                     view = shownView, onViewChange = { if (walkView == null && !turned.turning) mapView = it },

@@ -21,4 +21,11 @@ object GolfColors {
     val GoodHit = Color(0xFF2D6A35)
     val BadHit = Color(0xFF7A2A2A)
     val Muted = Color(0xFF9BD3A0)
+
+    /** The thin ring around the dot at the spot of a shot. */
+    val ShotRing = Color(0xFF1E6B34)
+
+    /** The dot at the spot of a shot the player rated a good hit, and a bad one. Shots that aren't rated keep the [Accent] dot. */
+    val GoodShotDot = Color(0xFF3DDC61)
+    val BadShotDot = Color(0xFFFF4D4D)
 }
