@@ -405,6 +405,69 @@ class RoundViewModelTest {
         verify { session.addShot("gw", ShotRating.Good, spot, any(), null) }
     }
 
+    /** Hole 1's tee. */
+    private val holeTee get() = course.holes[0].tee
+
+    private fun withAShotTaken() = update { RoundEngine.addShot(it, "driver", ShotRating.Good, holeTee, 1_000L) }
+
+    @Test
+    fun theRecommendedClubFitsTheDistanceToThePin() = runTest(dispatcher) {
+        startRound()
+        track { it.copy(position = holeTee) }
+        val viewModel = createViewModel()
+        // A 336 yard hole from the tee: the driver.
+        assertThat(viewModel.uiState.value.recommendedClub).isEqualTo("Dr")
+
+        withAShotTaken()
+        track { it.copy(position = north(holeTee, 150.0)) }
+        assertThat(viewModel.uiState.value.recommendedClub).isEqualTo("5i")
+    }
+
+    @Test
+    fun aRecommendedClubCanBeASwing() = runTest(dispatcher) {
+        withWedgeSwings()
+        startRound()
+        withAShotTaken()
+        track { it.copy(position = north(holeTee, 234.0)) }
+
+        assertThat(createViewModel().uiState.value.recommendedClub).isEqualTo("PW · Half swing")
+    }
+
+    @Test
+    fun nothingIsRecommendedWhenTheSettingIsOff() = runTest(dispatcher) {
+        appSettings.value = AppSettings(recommendClub = false)
+        startRound()
+        track { it.copy(position = holeTee) }
+
+        assertThat(createViewModel().uiState.value.recommendedClub).isNull()
+    }
+
+    @Test
+    fun nothingIsRecommendedWithoutAPositionOrWhileWalkingToTheTee() = runTest(dispatcher) {
+        startRound()
+        assertThat(createViewModel().uiState.value.recommendedClub).isNull()
+
+        track { it.copy(position = north(holeTee, 150.0)) }
+        assertThat(createViewModel().uiState.value.recommendedClub).isNull()
+    }
+
+    @Test
+    fun nothingIsRecommendedCloseToTheGreenOnItOrWhilePutting() = runTest(dispatcher) {
+        startRound()
+        withAShotTaken()
+        track { it.copy(position = north(holeTee, 150.0)) }
+        val viewModel = createViewModel()
+        assertThat(viewModel.uiState.value.recommendedClub).isNotNull()
+
+        // Within 10 yards of the green.
+        track { it.copy(position = north(holeTee, 295.0)) }
+        assertThat(viewModel.uiState.value.recommendedClub).isNull()
+
+        // The player said where the ball is, and is putting.
+        track { it.copy(position = north(holeTee, 270.0), ballAt = north(holeTee, 270.0)) }
+        assertThat(viewModel.uiState.value.recommendedClub).isNull()
+    }
+
     @Test
     fun ratingDoesNothingWithoutAShotBeingAdded() = runTest(dispatcher) {
         startRound()

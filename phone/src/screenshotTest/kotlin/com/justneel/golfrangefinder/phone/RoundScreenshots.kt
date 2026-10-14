@@ -68,6 +68,16 @@ fun RoundOnTheTee() = Round(playing(1))
 fun RoundAfterAShot() = Round(playing(3, fraction = 0.4, shots = 1, lastShotYards = 152))
 
 @PreviewTest
+@Preview(name = "Recommended club", device = PHONE)
+@Composable
+fun RecommendedClub() = Round(playing(3, fraction = 0.4, shots = 1, lastShotYards = 152).copy(recommendedClub = "7i"))
+
+@PreviewTest
+@Preview(name = "Recommended swing", device = PHONE)
+@Composable
+fun RecommendedSwing() = Round(playing(3, fraction = 0.7, shots = 2, lastShotYards = 138).copy(recommendedClub = "PW · Half swing"))
+
+@PreviewTest
 @Preview(name = "Round, waiting for GPS", device = PHONE)
 @Composable
 fun RoundWaitingForGps() = Round(playing(8).copy(position = null, accuracyMeters = null, watchConnected = false))

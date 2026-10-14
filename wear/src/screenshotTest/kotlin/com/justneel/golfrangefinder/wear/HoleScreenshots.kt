@@ -99,6 +99,46 @@ fun HoleAfterTheFirstShot() {
     }
 }
 
+@Composable
+private fun Recommending(club: String, shots: Int = 1) {
+    val hole = Fixtures.hole(3)
+    val scene = HoleLayout.build(hole, Fixtures.along(hole, 0.55), frame = SceneFrame.Watch.copy(mapBottom = 160.0))
+    WatchPreview {
+        HoleUI(
+            state = RoundViewState(
+                loading = false, holeRef = 3, holePar = (hole.par ?: 4), shots = shots, lastShotYards = 250.takeIf { shots > 0 }, yardsToPin = 152, recommendedClub = club,
+                scene = scene, imagery = Fixtures.imagery(hole.ref), hasGpsFix = true,
+            ),
+            scene = scene,
+        )
+    }
+}
+
+@PreviewTest
+@Preview(name = "Recommended club", device = ROUND_WATCH)
+@Composable
+fun RecommendedClub() = Recommending("7i")
+
+@PreviewTest
+@Preview(name = "Recommended swing", device = ROUND_WATCH)
+@Composable
+fun RecommendedSwing() = Recommending("PW · Shortened…")
+
+@PreviewTest
+@Preview(name = "Recommended swing, small watch", device = "id:wearos_small_round")
+@Composable
+fun RecommendedSwingSmallWatch() = Recommending("PW · Half swi…")
+
+@PreviewTest
+@Preview(name = "Recommended club, small watch", device = "id:wearos_small_round")
+@Composable
+fun RecommendedClubSmallWatch() = Recommending("7i")
+
+@PreviewTest
+@Preview(name = "Recommended club, first shot", device = ROUND_WATCH)
+@Composable
+fun RecommendedClubFirstShot() = Recommending("Dr", shots = 0)
+
 @PreviewTest
 @Preview(name = "Hole 3 finish tracking", device = ROUND_WATCH)
 @Composable

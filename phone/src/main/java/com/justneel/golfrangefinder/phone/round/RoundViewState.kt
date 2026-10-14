@@ -69,6 +69,8 @@ data class RoundViewState(
     val onGreen: Boolean = false,
     /** Confirmed shots on the hole being played. */
     val shotsOnHole: Int = 0,
+    /** The club the app recommends for the distance to the pin, such as "7i", or "PW · Half" for a swing. Null when there's nothing to recommend. */
+    val recommendedClub: String? = null,
     /** How far the previous shot went, once the player has walked to the ball. */
     val lastShotYards: Int? = null,
     /** The shot the player tapped on the map, to delete it. */

@@ -39,6 +39,8 @@ data class SettingsViewState(
     val swingVibration: Boolean = true,
     /** Download aerial map images. Off draws the maps from the hole's shapes. */
     val aerialImagery: Boolean = true,
+    /** Show the club recommended for the distance to the pin. */
+    val recommendClub: Boolean = true,
     /** Use a virtual player instead of the GPS. */
     val simulateLocation: Boolean = false,
     /** Keep the last course's map tiles after its round. */
@@ -69,7 +71,7 @@ class SettingsViewModel @Inject constructor(
 
     init {
         appSettings.settings
-            .onEach { settings -> uiStateFlow.update { it.copy(watchEnabled = settings.watchEnabled, rateHits = settings.rateHits, autoShotTracking = settings.autoShotTracking, swingSensitivity = settings.swingSensitivity, swingVibration = settings.swingVibration, aerialImagery = settings.aerialImagery, simulateLocation = settings.simulateLocation, keepCourseTiles = settings.keepCourseTiles, recordSwingData = settings.recordSwingData, recordAllSensors = settings.recordAllSensors, recordExercise = settings.recordExercise) } }
+            .onEach { settings -> uiStateFlow.update { it.copy(watchEnabled = settings.watchEnabled, rateHits = settings.rateHits, autoShotTracking = settings.autoShotTracking, swingSensitivity = settings.swingSensitivity, swingVibration = settings.swingVibration, aerialImagery = settings.aerialImagery, recommendClub = settings.recommendClub, simulateLocation = settings.simulateLocation, keepCourseTiles = settings.keepCourseTiles, recordSwingData = settings.recordSwingData, recordAllSensors = settings.recordAllSensors, recordExercise = settings.recordExercise) } }
             .launchIn(viewModelScope)
     }
 
@@ -87,6 +89,8 @@ class SettingsViewModel @Inject constructor(
     fun onSwingVibrationChanged(enabled: Boolean) = changeAppSettings { it.copy(swingVibration = enabled) }
 
     fun onAerialImageryChanged(enabled: Boolean) = changeAppSettings { it.copy(aerialImagery = enabled) }
+
+    fun onRecommendClubChanged(enabled: Boolean) = changeAppSettings { it.copy(recommendClub = enabled) }
 
     fun onSimulateLocationChanged(enabled: Boolean) = changeAppSettings { it.copy(simulateLocation = enabled) }
 

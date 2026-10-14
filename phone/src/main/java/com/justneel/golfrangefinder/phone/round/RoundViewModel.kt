@@ -100,6 +100,7 @@ class RoundViewModel @Inject constructor(
     private var watchConnected = false
     private var watchEnabled = true
     private var rateHits = true
+    private var recommendClub = true
     private var simulating = false
     private var aerialImagery = true
     private var target: LatLng? = null
@@ -125,6 +126,7 @@ class RoundViewModel @Inject constructor(
             appSettings.settings.onEach {
                 watchEnabled = it.watchEnabled
                 rateHits = it.rateHits
+                recommendClub = it.recommendClub
                 simulating = BuildConfig.DEBUG && it.simulateLocation
                 // Aerial images on or off: the maps ask for their images again, and draw the shapes alone when they are off.
                 if (aerialImagery != it.aerialImagery) {
@@ -502,6 +504,7 @@ class RoundViewModel @Inject constructor(
             headingDegrees = trueHeading,
             shotsOnHole = if (editing) 0 else round.shots.size,
             lastShotYards = lastShotYards(round, tracking),
+            recommendedClub = recommendedClub(round, tracking, isCurrent = viewed.ref == playing.ref, walking = walking),
             selectedShot = shotsOnMap(round, viewed.ref).firstOrNull { it.canDelete && it.strokeNumber == selectedShot },
             closeToGreen = position != null && playing.distanceToGreenMeters(position) <= CLOSE_TO_GREEN_METERS,
             canMarkBall = canMarkBall(round, tracking),
@@ -606,6 +609,24 @@ class RoundViewModel @Inject constructor(
         if (last.distanceYards != null) return last.measuredDistanceYards
         val position = tracking.position ?: return null
         return Geo.distanceYards(last.from, position).roundToInt().takeIf { it >= Shot.MIN_MEASURED_YARDS }
+    }
+
+    /**
+     * The club to recommend for the distance from the player to the pin, such as "7i", or "PW · Half swing" for a swing. Null when
+     * the setting is off, or the player isn't in a position to hit: not on the hole in play, still walking to its tee, close to the
+     * green, on it, or putting.
+     */
+    private fun recommendedClub(round: RoundState, tracking: HoleTracking, isCurrent: Boolean, walking: Boolean): String? {
+        val position = tracking.position ?: return null
+        if (!recommendClub || !isCurrent || walking || round.complete || tracking.onGreen || tracking.ballAt != null) return null
+        val hole = round.currentHole
+        if (hole.distanceToGreenMeters(position) <= CLOSE_TO_GREEN_METERS) return null
+        val aim = hole.pin ?: hole.green?.let(Geo::centroid) ?: hole.line.last()
+        return ClubSuggester.suggestShot(
+            bag, stats, Geo.distanceYards(position, aim).roundToInt(),
+            firstShotOfHole = round.shots.isEmpty(),
+            nearBunker = hole.isNearBunker(position, ClubSuggester.NEAR_BUNKER_METERS),
+        )?.label()
     }
 
     private fun buildConfirmState(round: RoundState): ConfirmState? {

@@ -89,6 +89,7 @@ class RoundViewModel @Inject constructor(
     private var arrivedAtTeeOf: Int? = null
     private var backdropFor: Long? = null
     private var rateHits = true
+    private var recommendClub = true
     private var aerialImagery = true
 
     /** The compass heading, in degrees clockwise from magnetic north. Null until the compass reports one. */
@@ -104,6 +105,10 @@ class RoundViewModel @Inject constructor(
             session.state.onEach { publish() }.launchIn(this)
             settingsRepository.settings.onEach {
                 rateHits = it.rateHits
+                if (recommendClub != it.recommendClub) {
+                    recommendClub = it.recommendClub
+                    publish()
+                }
                 SwingRecorder.enabled = it.recordSwingData
                 // Turning images on or off redraws the maps at once, from the images the watch already has or from the shapes.
                 if (aerialImagery != it.aerialImagery) {
@@ -369,6 +374,7 @@ class RoundViewModel @Inject constructor(
             confirm = confirm,
             puttSuggestion = state.puttSuggestion,
             penaltyStrokes = state.penaltyStrokes,
+            recommendedClub = recommendedClub(state, tracking),
             nextTee = buildNextTee(state, tracking, sessionState.accuracyMeters),
             scorecard = scorecardOf(state),
             closeToGreen = tracking.position?.let { hole.distanceToGreenMeters(it) <= CLOSE_TO_GREEN_METERS } == true,
@@ -507,6 +513,25 @@ class RoundViewModel @Inject constructor(
             return clubOptionsCache
         }
 
+    /**
+     * The club to recommend for the distance from the player to the pin, such as "7i", or "PW · Half" for a swing, with a long swing
+     * name cut short. Null when the setting is off, or the player isn't in a position to hit: still walking to the tee, close to
+     * the green, on it, or putting.
+     */
+    private fun recommendedClub(state: RoundState, tracking: HoleTracking): String? {
+        val position = tracking.position ?: return null
+        if (!recommendClub || state.complete || tracking.onGreen || tracking.ballAt != null) return null
+        if (HoleTracker.isWalkingToTee(LiveRound(state, tracking))) return null
+        val hole = state.currentHole
+        if (hole.distanceToGreenMeters(position) <= CLOSE_TO_GREEN_METERS) return null
+        val aim = hole.pin ?: hole.green?.let(Geo::centroid) ?: hole.line.last()
+        return ClubSuggester.suggestShot(
+            bag, stats, Geo.distanceYards(position, aim).roundToInt(),
+            firstShotOfHole = state.shots.isEmpty(),
+            nearBunker = hole.isNearBunker(position, ClubSuggester.NEAR_BUNKER_METERS),
+        )?.label(maxSwingChars = MAX_SWING_NAME_CHARS)
+    }
+
     private fun clubOption(club: com.justneel.golfrangefinder.shared.club.Club) =
         ClubOption(club.id, club.name, club.shortName, club.swings.map { SwingOption(it.id, it.name, it.carryYards) }, club.typicalCarryYards)
 
@@ -533,6 +558,9 @@ class RoundViewModel @Inject constructor(
     private companion object {
         /** On or this close to the green, the distances to the hole's features are left off. 10 yards. */
         const val CLOSE_TO_GREEN_METERS = 9.144
+
+        /** A swing's name is cut to this many characters in the recommendation, which curves along the edge of a small screen. */
+        const val MAX_SWING_NAME_CHARS = 10
 
         /** On or this close to the green, the player can say where the ball is. 30 yards. */
         const val BALL_BUTTON_METERS = 27.432

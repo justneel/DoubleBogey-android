@@ -10,6 +10,8 @@
     <string name="setting_exercise_title">Record rounds as exercise</string>
     <string name="setting_exercise_hint">Your watch measures heart rate, calories, and steps during a round. The phone saves them to Health Connect as a golf exercise, which the Google Health app shows. You choose what to allow the first time you turn this on.</string>
     <string name="setting_exercise_unavailable">Health Connect isn\'t available on this phone. Install or update it from Google Play, then come back.</string>
+    <string name="setting_recommend_title">Recommend a club</string>
+    <string name="setting_recommend_hint">Shows the club for the distance to the pin on the round screen and on the watch, such as "Recommended: 7i". It uses how far you hit each club, and your swings. Off hides it.</string>
     <string name="setting_imagery_title">Aerial map images</string>
     <string name="setting_imagery_hint">Download aerial photos of each hole from Esri, and send them to the watch. When this is off, nothing is downloaded and the maps are drawn from the hole\'s shapes. It applies to rounds you start after you change it.</string>
     <string name="setting_auto_shots_title">Automatic shot tracking</string>
@@ -218,6 +220,7 @@
     <string name="back_to_courses">Back to courses</string>
     <string name="hole_label">Hole</string>
     <string name="par_and_yards">Par %1$d · %2$d yd</string>
+    <string name="recommended_club">Recommended: %1$s</string>
     <string name="last_shot_yards">Last shot %1$d yd</string>
     <string name="watch">Watch</string>
     <string name="add_shot">Add shot</string>

@@ -225,6 +225,66 @@ class RoundViewModelTest {
     }
 
     @Test
+    fun theRecommendedClubFitsTheDistanceToThePin() = runTest(dispatcher) {
+        val viewModel = createViewModel(backgroundScope)
+        locations.emit(fix(tee))
+        // A 336 yard hole from the tee: the driver.
+        assertThat(viewModel.uiState.value.recommendedClub).isEqualTo("Dr")
+
+        viewModel.onAddShot()
+        viewModel.onClubSelected("driver")
+        viewModel.onShotRated(com.justneel.golfrangefinder.shared.round.ShotRating.Good)
+        locations.emit(fix(north(tee, 150.0)))
+        assertThat(viewModel.uiState.value.recommendedClub).isEqualTo("5i")
+    }
+
+    @Test
+    fun aRecommendedSwingHasItsNameCutShortForTheSmallScreen() = runTest(dispatcher) {
+        val wedge = com.justneel.golfrangefinder.shared.club.Club("pw", "Pitching Wedge", "PW", 120).withSwing("Shortened half swing", 80)
+        bagInUse = ClubBag(ClubBag.Default.clubs.map { if (it.id == "pw") wedge else it })
+        val viewModel = createViewModel(backgroundScope)
+        locations.emit(fix(tee))
+        viewModel.onAddShot()
+        viewModel.onClubSelected("driver")
+        viewModel.onShotRated(com.justneel.golfrangefinder.shared.round.ShotRating.Good)
+
+        locations.emit(fix(north(tee, 234.0)))
+
+        assertThat(viewModel.uiState.value.recommendedClub).isEqualTo("PW · Shortened…")
+    }
+
+    @Test
+    fun nothingIsRecommendedWhenTheSettingIsOffOrNearTheGreenOrOnIt() = runTest(dispatcher) {
+        val viewModel = createViewModel(backgroundScope)
+        locations.emit(fix(tee))
+        assertThat(viewModel.uiState.value.recommendedClub).isNotNull()
+
+        watchSettings.value = WatchSettings(recommendClub = false)
+        assertThat(viewModel.uiState.value.recommendedClub).isNull()
+        watchSettings.value = WatchSettings(recommendClub = true)
+        assertThat(viewModel.uiState.value.recommendedClub).isNotNull()
+
+        viewModel.onAddShot()
+        viewModel.onClubSelected("driver")
+        viewModel.onShotRated(com.justneel.golfrangefinder.shared.round.ShotRating.Good)
+        locations.emit(fix(north(tee, 295.0)))
+        assertThat(viewModel.uiState.value.recommendedClub).isNull()
+
+        viewModel.onMarkOnGreen()
+        locations.emit(fix(north(tee, 150.0)))
+        assertThat(viewModel.uiState.value.recommendedClub).isNull()
+    }
+
+    @Test
+    fun nothingIsRecommendedWhileWalkingToTheTee() = runTest(dispatcher) {
+        val viewModel = createViewModel(backgroundScope)
+
+        locations.emit(fix(north(tee, 150.0)))
+
+        assertThat(viewModel.uiState.value.recommendedClub).isNull()
+    }
+
+    @Test
     fun penaltyStrokesShowOnTheMapAndAreScoredWithTheHole() = runTest(dispatcher) {
         val session = createSession(backgroundScope)
         val viewModel = createViewModel(backgroundScope, session)

@@ -21,6 +21,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -51,6 +52,15 @@ private const val FAIRWAY_MARGIN_METERS = 12f
 /** How long a tapped measurement stays before it fades out, and how long the fade takes. */
 private const val MEASURE_VISIBLE_MS = 8_000L
 private const val MEASURE_FADE_MS = 600
+
+/** Screens narrower than this, in dp, are the small round watches. */
+private const val SMALL_SCREEN_DP = 210
+
+/** A recommendation longer than this, such as a club with a swing, drops "Recommended" for "Rec" so it fits along the edge. */
+private const val LONG_RECOMMENDATION_CHARS = 6
+
+/** On a small screen, the recommendation is cut to this many characters, so it stays clear of the list on the left. */
+private const val SMALL_SCREEN_MAX_CHARS = 9
 
 /** How long the map keeps the player's zoom and position without a touch, and how long it takes to go back. */
 private const val VIEW_RESET_MS = 10_000L
@@ -149,6 +159,22 @@ fun HoleUI(
         } else if (state.onGreen) {
             CompactButton(onClick = onSaveHole, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = SAVE_HOLE_BOTTOM)) {
                 Text(stringResource(R.string.save_hole))
+            }
+        }
+        // The club the app recommends curves along the bottom edge, above the dots that show the page. A button at the bottom has that room.
+        state.recommendedClub?.takeIf { !bottomButtonShowing }?.let { club ->
+            // A small screen has less room along its bottom edge, and so does a long name, so they say less.
+            val small = LocalConfiguration.current.screenWidthDp < SMALL_SCREEN_DP
+            val short = small || club.length > LONG_RECOMMENDATION_CHARS
+            val shown = if (small && club.length > SMALL_SCREEN_MAX_CHARS) club.take(SMALL_SCREEN_MAX_CHARS - 1).trimEnd() + "…" else club
+            val text = stringResource(if (short) R.string.recommended_club_short else R.string.recommended_club, shown)
+            CurvedLayout(Modifier.fillMaxSize(), anchor = 90f, angularDirection = CurvedDirection.Angular.CounterClockwise) {
+                basicCurvedText(
+                    text,
+                    modifier = CurvedModifier.padding(radial = PAGE_DOTS_CLEARANCE),
+                    style = CurvedTextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = GolfColors.Accent),
+                    angularDirection = CurvedDirection.Angular.CounterClockwise,
+                )
             }
         }
         // The time curves along the top edge. The hole, the par, and the shot are a short list on the left.
