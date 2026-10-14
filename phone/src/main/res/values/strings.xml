@@ -172,6 +172,10 @@
     <string name="club_stat_good_percent">Good hits</string>
     <string name="club_stat_good_average">Average good hit</string>
     <string name="club_stat_bad_average">Average bad hit</string>
+    <string name="round_delete">Delete round</string>
+    <string name="round_delete_title">Delete this round?</string>
+    <string name="round_delete_message">It leaves your round history and your stats. This can\'t be undone.</string>
+    <string name="round_delete_confirm">Delete</string>
     <string name="club_delete">Delete club</string>
     <string name="club_delete_title">Delete %1$s?</string>
     <string name="club_delete_message">It leaves your bag, and the watch stops offering it. Shots you already tracked keep their club.</string>

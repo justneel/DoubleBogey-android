@@ -114,6 +114,9 @@ class HomeViewModel @Inject constructor(
     /** Called once the screen has shown the finished or discarded round. */
     fun onFinishedHandled() = session.acknowledgeFinished()
 
+    /** Reads the round history again, such as after a round was deleted from its detail screen. */
+    fun refreshHistory() = loadHistory()
+
     private fun loadHistory() {
         viewModelScope.launch {
             val rounds = runCatching { roundRepository.all() }.getOrDefault(emptyList()).filter { it.holes.isNotEmpty() }.sortedByDescending { it.startedAtMs }

@@ -110,6 +110,7 @@ class RoundViewModelTest {
             override suspend fun save(round: Round) { savedRounds += round }
             override suspend fun get(id: String) = savedRounds.firstOrNull { it.id == id }
             override suspend fun all() = savedRounds.toList()
+            override suspend fun delete(id: String) = Unit
         },
         imageryLoader = object : HoleImageryLoader {
             override suspend fun forHole(courseId: Long, holeRef: Int) = images[courseId to holeRef]

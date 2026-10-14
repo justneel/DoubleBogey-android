@@ -19,6 +19,9 @@ import javax.inject.Singleton
 interface ExerciseResults {
     suspend fun save(summary: ExerciseSummary)
 
+    /** Forgets the exercise of [roundId], when the round is deleted. */
+    suspend fun delete(roundId: String)
+
     /** The exercise of [roundId], and again when it arrives or changes. Null until the watch has sent it. */
     fun observe(roundId: String): Flow<ExerciseSummary?>
 }
@@ -34,6 +37,11 @@ class FileExerciseResults @Inject constructor(
 
     override suspend fun save(summary: ExerciseSummary) {
         withContext(ioDispatcher) { File(directory, "${summary.roundId}.json").writeText(summary.toJson()) }
+        saves.value++
+    }
+
+    override suspend fun delete(roundId: String) {
+        withContext(ioDispatcher) { File(directory, "$roundId.json").delete() }
         saves.value++
     }
 

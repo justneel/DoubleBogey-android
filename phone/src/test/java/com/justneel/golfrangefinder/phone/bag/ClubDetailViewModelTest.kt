@@ -71,6 +71,7 @@ class ClubDetailViewModelTest {
             override suspend fun save(round: Round) = Unit
             override suspend fun get(id: String) = rounds.firstOrNull { it.id == id }
             override suspend fun all() = rounds
+            override suspend fun delete(id: String) = Unit
         },
     )
 

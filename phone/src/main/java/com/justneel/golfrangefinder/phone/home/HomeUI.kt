@@ -36,6 +36,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.justneel.golfrangefinder.holemap.GolfColors
 import com.justneel.golfrangefinder.phone.R
@@ -65,6 +66,11 @@ class HomeUI(
     @Composable
     fun Content() {
         val state by viewModel.uiState.collectAsStateWithLifecycle()
+        // A round deleted from its detail screen is gone from the recent rounds when this screen comes back.
+        LifecycleResumeEffect(Unit) {
+            viewModel.refreshHistory()
+            onPauseOrDispose {}
+        }
         LaunchedEffect(state.finishedRoundId) {
             state.finishedRoundId?.let {
                 onRoundFinished(it)

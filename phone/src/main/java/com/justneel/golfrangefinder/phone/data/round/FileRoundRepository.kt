@@ -26,6 +26,10 @@ class FileRoundRepository @Inject constructor(
         File(directory, "$id.json").takeIf { it.exists() }?.let { RoundJson.decode(it.readText()) }
     }
 
+    override suspend fun delete(id: String): Unit = withContext(ioDispatcher) {
+        File(directory, "$id.json").delete()
+    }
+
     override suspend fun all(): List<Round> = withContext(ioDispatcher) {
         directory.listFiles { f -> f.extension == "json" }.orEmpty()
             .mapNotNull { runCatching { RoundJson.decode(it.readText()) }.getOrNull() }

@@ -62,6 +62,7 @@ class RoundReplayViewModelTest {
             override suspend fun save(round: Round) = Unit
             override suspend fun get(id: String) = saved?.takeIf { it.id == id }
             override suspend fun all() = listOfNotNull(saved)
+            override suspend fun delete(id: String) = Unit
         },
         courseRepository = object : CourseRepository {
             override suspend fun savedCourses() = courses

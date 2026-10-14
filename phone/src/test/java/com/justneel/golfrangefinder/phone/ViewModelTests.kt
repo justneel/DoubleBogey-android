@@ -672,7 +672,7 @@ class ViewModelTests {
         }
 
         val viewModel = com.justneel.golfrangefinder.phone.rounddetail.RoundDetailViewModel(
-            androidx.lifecycle.SavedStateHandle(mapOf<String, Any>("roundId" to "r1")), roundRepo, bagRepo,
+            androidx.lifecycle.SavedStateHandle(mapOf<String, Any>("roundId" to "r1")), roundRepo, bagRepo, mockk(relaxed = true),
         )
 
         val detail = viewModel.uiState.value.detail()!!
@@ -680,5 +680,43 @@ class ViewModelTests {
         assertThat(detail.holes.single().shots.map { it.clubName }).containsExactly("Driver", "7 Iron").inOrder()
         assertThat(detail.holes.single().shots[0].distanceYards).isEqualTo(240)
         assertThat(detail.holes.single().shots[1].distanceYards).isNull()
+    }
+
+    @Test
+    fun deletingARoundRemovesItAndWhatTheWatchMeasured() = runTest(dispatcher) {
+        val roundRepo = mockk<com.justneel.golfrangefinder.phone.data.round.RoundRepository>(relaxed = true)
+        val exercise = mockk<com.justneel.golfrangefinder.phone.data.health.ExerciseResults>(relaxed = true)
+        coEvery { roundRepo.get("r1") } returns com.justneel.golfrangefinder.shared.round.Round("r1", 5L, "Test Course", startedAtMs = 0L, holes = emptyList())
+        val bagRepo = object : ClubBagRepository {
+            override val bag = MutableStateFlow(ClubBag.Default)
+            override suspend fun save(bag: ClubBag) = Unit
+        }
+        val viewModel = com.justneel.golfrangefinder.phone.rounddetail.RoundDetailViewModel(
+            androidx.lifecycle.SavedStateHandle(mapOf<String, Any>("roundId" to "r1")), roundRepo, bagRepo, exercise,
+        )
+
+        viewModel.delete()
+
+        coVerify { roundRepo.delete("r1") }
+        coVerify { exercise.delete("r1") }
+        assertThat(viewModel.uiState.value.deleted).isTrue()
+    }
+
+    @Test
+    fun aRoundThatCouldNotBeDeletedStaysOnScreen() = runTest(dispatcher) {
+        val roundRepo = mockk<com.justneel.golfrangefinder.phone.data.round.RoundRepository>(relaxed = true)
+        coEvery { roundRepo.get("r1") } returns com.justneel.golfrangefinder.shared.round.Round("r1", 5L, "Test Course", startedAtMs = 0L, holes = emptyList())
+        coEvery { roundRepo.delete("r1") } throws java.io.IOException("disk full")
+        val bagRepo = object : ClubBagRepository {
+            override val bag = MutableStateFlow(ClubBag.Default)
+            override suspend fun save(bag: ClubBag) = Unit
+        }
+        val viewModel = com.justneel.golfrangefinder.phone.rounddetail.RoundDetailViewModel(
+            androidx.lifecycle.SavedStateHandle(mapOf<String, Any>("roundId" to "r1")), roundRepo, bagRepo, mockk(relaxed = true),
+        )
+
+        viewModel.delete()
+
+        assertThat(viewModel.uiState.value.deleted).isFalse()
     }
 }

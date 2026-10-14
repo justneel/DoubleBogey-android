@@ -9,7 +9,15 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -47,6 +55,9 @@ class RoundDetailUI(
 
     @Composable
     fun Content(state: RoundDetailViewState) {
+        // Deleting the round leaves nothing to show.
+        LaunchedEffect(state.deleted) { if (state.deleted) onBack() }
+        var confirmingDelete by remember { mutableStateOf(false) }
         Scaffold(
             topBar = {
                 TopAppBar(
@@ -59,7 +70,7 @@ class RoundDetailUI(
         ) { padding ->
             Box(Modifier.fillMaxSize().padding(padding)) {
                 when (val detail = state.detail) {
-                    is Success -> Holes(detail())
+                    is Success -> Holes(detail(), onDelete = { confirmingDelete = true })
                     is Fail -> Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(stringResource(R.string.something_went_wrong))
                         Button(onClick = viewModel::load) { Text(stringResource(R.string.try_again)) }
@@ -67,11 +78,25 @@ class RoundDetailUI(
                     else -> CircularProgressIndicator(Modifier.align(Alignment.Center))
                 }
             }
+            if (confirmingDelete) {
+                AlertDialog(
+                    onDismissRequest = { confirmingDelete = false },
+                    title = { Text(stringResource(R.string.round_delete_title)) },
+                    text = { Text(stringResource(R.string.round_delete_message)) },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            confirmingDelete = false
+                            viewModel.delete()
+                        }) { Text(stringResource(R.string.round_delete_confirm), color = MaterialTheme.colorScheme.error) }
+                    },
+                    dismissButton = { TextButton(onClick = { confirmingDelete = false }) { Text(stringResource(R.string.cancel)) } },
+                )
+            }
         }
     }
 
     @Composable
-    private fun Holes(detail: RoundDetail) {
+    private fun Holes(detail: RoundDetail, onDelete: () -> Unit) {
         LazyColumn {
             item {
                 Text(
@@ -99,7 +124,7 @@ class RoundDetailUI(
                                         shot.clubName,
                                         shot.distanceYards?.let { stringResource(R.string.yards, it) } ?: stringResource(R.string.distance_unknown),
                                     ) + " · " + stringResource(if (shot.rating == ShotRating.Good) R.string.good_hit else R.string.bad_hit),
-                                    color = if (shot.rating == ShotRating.Good) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                                    color = if (shot.rating == ShotRating.Good) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
                             Text(stringResource(R.string.putts_count, hole.putts))
@@ -107,6 +132,11 @@ class RoundDetailUI(
                         }
                     },
                 )
+            }
+            item {
+                FilledTonalButton(onClick = onDelete, Modifier.fillMaxWidth().padding(16.dp)) {
+                    Text(stringResource(R.string.round_delete), color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+                }
             }
         }
     }

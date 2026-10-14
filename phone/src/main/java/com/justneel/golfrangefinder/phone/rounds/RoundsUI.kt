@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.justneel.golfrangefinder.phone.Fail
 import com.justneel.golfrangefinder.phone.R
@@ -39,6 +40,11 @@ class RoundsUI(
     @Composable
     fun Content() {
         val state by viewModel.uiState.collectAsStateWithLifecycle()
+        // A round deleted from its detail screen is gone from the list when this screen comes back.
+        LifecycleResumeEffect(Unit) {
+            viewModel.load()
+            onPauseOrDispose {}
+        }
         Content(state)
     }
 

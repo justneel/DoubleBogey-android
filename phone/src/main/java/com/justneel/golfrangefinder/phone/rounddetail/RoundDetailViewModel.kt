@@ -10,6 +10,7 @@ import com.justneel.golfrangefinder.phone.RoundDetailRoute
 import com.justneel.golfrangefinder.phone.Success
 import com.justneel.golfrangefinder.phone.Uninitialized
 import com.justneel.golfrangefinder.phone.data.bag.ClubBagRepository
+import com.justneel.golfrangefinder.phone.data.health.ExerciseResults
 import com.justneel.golfrangefinder.phone.data.round.RoundRepository
 import com.justneel.golfrangefinder.shared.club.ClubBag
 import com.justneel.golfrangefinder.shared.round.Round
@@ -47,6 +48,8 @@ data class RoundDetail(
 
 data class RoundDetailViewState(
     val detail: Async<RoundDetail> = Uninitialized,
+    /** True once the round has been deleted, and there is nothing left to show. */
+    val deleted: Boolean = false,
 )
 
 @HiltViewModel
@@ -54,6 +57,7 @@ class RoundDetailViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val roundRepository: RoundRepository,
     private val clubBagRepository: ClubBagRepository,
+    private val exerciseResults: ExerciseResults,
 ) : ViewModel() {
 
     // Type-safe navigation stores each route argument in the SavedStateHandle under its property name.
@@ -74,6 +78,18 @@ class RoundDetailViewModel @Inject constructor(
                 toDetail(round, clubBagRepository.bag.first())
             }
             uiStateFlow.update { it.copy(detail = result.fold({ d -> Success(d) }, { e -> Fail(e, it.detail()) })) }
+        }
+    }
+
+    /** Removes the round from the history, with what the watch measured during it. */
+    fun delete() {
+        viewModelScope.launch {
+            val result = runCatching {
+                roundRepository.delete(roundId)
+                exerciseResults.delete(roundId)
+            }
+            // A round that couldn't be deleted is still there, so the screen stays.
+            if (result.isSuccess) uiStateFlow.update { it.copy(deleted = true) }
         }
     }
 

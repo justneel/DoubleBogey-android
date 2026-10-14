@@ -54,6 +54,7 @@ class RoundSummaryViewModelTest {
             override suspend fun save(round: Round) = Unit
             override suspend fun get(id: String) = saved?.takeIf { it.id == id }
             override suspend fun all() = listOfNotNull(saved)
+            override suspend fun delete(id: String) = Unit
         },
         clubBagRepository = object : ClubBagRepository {
             override val bag: Flow<ClubBag> = MutableStateFlow(bag)
@@ -61,6 +62,7 @@ class RoundSummaryViewModelTest {
         },
         exerciseResults = object : ExerciseResults {
             override suspend fun save(summary: ExerciseSummary) = Unit
+            override suspend fun delete(roundId: String) = Unit
             override fun observe(roundId: String): Flow<ExerciseSummary?> = flowOf(exercise)
         },
     )
