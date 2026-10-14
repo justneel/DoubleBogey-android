@@ -4,7 +4,12 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.gestures.calculateCentroid
+import androidx.compose.foundation.gestures.calculateCentroidSize
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.ui.input.pointer.positionChanged
+import kotlin.math.abs
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -110,6 +115,11 @@ fun HoleMap(
     playerArrow: Boolean = false,
     /** False to leave the player off the map, such as when it replays a round and only the ball moves. */
     showPlayer: Boolean = true,
+    /**
+     * True to leave a quick drag with one finger to whatever the map sits in, such as the watch's page swipe. A finger that
+     * has been pressed for a moment before it moves drags the map, and so does any drag once the map is zoomed in. A pinch always works.
+     */
+    panWithHoldOnly: Boolean = false,
 ) {
     val textMeasurer = rememberTextMeasurer()
     val currentView by rememberUpdatedState(view)
@@ -122,14 +132,45 @@ fun HoleMap(
     val gestures = modifier
         .then(
             if (onViewChange == null) Modifier else Modifier.pointerInput(scene) {
-                detectTransformGestures { centroid, pan, zoomChange, _ ->
-                    val anchor = MapFrame(Size(size.width.toFloat(), size.height.toFloat()), currentScene, currentView).anchor
-                    currentOnViewChange?.invoke(
-                        currentView.transformed(
-                            centroid.x.toDouble(), centroid.y.toDouble(), pan.x.toDouble(), pan.y.toDouble(),
-                            zoomChange.toDouble(), anchor.x.toDouble(), anchor.y.toDouble(), size.width.toDouble(), size.height.toDouble(),
-                        ),
-                    )
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    var holdPans = false
+                    var zoomProduct = 1f
+                    var totalPan = Offset.Zero
+                    var engaged = false
+                    do {
+                        val event = awaitPointerEvent()
+                        val canceled = event.changes.any { it.isConsumed }
+                        if (!canceled) {
+                            val zoomChange = event.calculateZoom()
+                            val pan = event.calculatePan()
+                            val twoFingers = event.changes.count { it.pressed } > 1
+                            // Once the fingers have moved past the touch slop, the gesture is a pinch or a drag, and not a tap.
+                            if (!engaged) {
+                                zoomProduct *= zoomChange
+                                totalPan += pan
+                                val zoomMotion = abs(1 - zoomProduct) * event.calculateCentroidSize(useCurrent = false)
+                                if (zoomMotion > viewConfiguration.touchSlop || totalPan.getDistance() > viewConfiguration.touchSlop) {
+                                    engaged = true
+                                    // The finger has been down long enough before it moved: the player means to move the map.
+                                    holdPans = event.changes.first().uptimeMillis - down.uptimeMillis >= viewConfiguration.longPressTimeoutMillis
+                                }
+                            }
+                            // A quick drag with one finger is left to the page swipe around the map, until the map is zoomed in.
+                            val moves = twoFingers || !panWithHoldOnly || currentView.zoom > 1.0 || holdPans
+                            if (engaged && moves && (zoomChange != 1f || pan != Offset.Zero)) {
+                                val anchor = MapFrame(Size(size.width.toFloat(), size.height.toFloat()), currentScene, currentView).anchor
+                                val centroid = event.calculateCentroid(useCurrent = false)
+                                currentOnViewChange?.invoke(
+                                    currentView.transformed(
+                                        centroid.x.toDouble(), centroid.y.toDouble(), pan.x.toDouble(), pan.y.toDouble(),
+                                        zoomChange.toDouble(), anchor.x.toDouble(), anchor.y.toDouble(), size.width.toDouble(), size.height.toDouble(),
+                                    ),
+                                )
+                                event.changes.forEach { if (it.positionChanged()) it.consume() }
+                            }
+                        }
+                    } while (!canceled && event.changes.any { it.pressed })
                 }
             },
         )

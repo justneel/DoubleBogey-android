@@ -13,6 +13,10 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.justneel.golfrangefinder.shared.scene.MapView
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,6 +52,10 @@ private const val FAIRWAY_MARGIN_METERS = 12f
 private const val MEASURE_VISIBLE_MS = 8_000L
 private const val MEASURE_FADE_MS = 600
 
+/** How long the map keeps the player's zoom and position without a touch, and how long it takes to go back. */
+private const val VIEW_RESET_MS = 10_000L
+private const val VIEW_RESET_ANIMATION_MS = 400
+
 /** A tap this close to the measuring target, in scene units, is a tap on the target. */
 private const val TARGET_TAP_UNITS = 12.0
 
@@ -75,6 +83,18 @@ fun HoleUI(
             onTargetChanged(null)
         }
     }
+    // How far the player has zoomed and moved the map. It goes back to the usual view after a few seconds without a touch.
+    var mapView by remember { mutableStateOf(MapView()) }
+    // Counts the pinches and drags, so the wait starts over with each one, and the animation back doesn't restart it.
+    var interactions by remember { mutableIntStateOf(0) }
+    LaunchedEffect(interactions) {
+        if (interactions == 0) return@LaunchedEffect
+        delay(VIEW_RESET_MS)
+        val from = mapView
+        val progress = Animatable(0f)
+        progress.animateTo(1f, tween(VIEW_RESET_ANIMATION_MS)) { mapView = from.lerp(MapView(), value.toDouble()) }
+    }
+    LaunchedEffect(state.holeRef) { mapView = MapView() }
     Box(
         modifier
             .fillMaxSize()
@@ -85,6 +105,8 @@ fun HoleUI(
             val offFairwayLight by animateFloatAsState(if (scene.playerOffFairway) 1f else 0f, tween(600), label = "light")
             HoleMap(
                 scene, state.imagery,
+                // Pinch to zoom, and press and hold, then drag, to move the map. A quick drag still swipes between the pages.
+                view = mapView, onViewChange = { mapView = it; interactions++ }, panWithHoldOnly = true,
                 backdrop = state.backdrop,
                 shots = state.shotMarkers,
                 ball = state.ball,
