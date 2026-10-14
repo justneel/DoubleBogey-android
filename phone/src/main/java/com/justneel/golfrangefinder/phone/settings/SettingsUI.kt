@@ -82,6 +82,8 @@ class SettingsUI(
                 HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
                 SwitchRow(stringResource(R.string.setting_recommend_title), stringResource(R.string.setting_recommend_hint), state.recommendClub, viewModel::onRecommendClubChanged)
                 HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                SwitchRow(stringResource(R.string.setting_plays_like_title), stringResource(R.string.setting_plays_like_hint), state.playsLike, viewModel::onPlaysLikeChanged)
+                HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
                 SwitchRow(stringResource(R.string.setting_swing_vibration_title), stringResource(R.string.setting_swing_vibration_hint), state.swingVibration, viewModel::onSwingVibrationChanged)
                 HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
                 SwitchRow(stringResource(R.string.setting_imagery_title), stringResource(R.string.setting_imagery_hint), state.aerialImagery, viewModel::onAerialImageryChanged)

@@ -59,9 +59,11 @@ class RoundViewModelTest {
     private val tee = LatLng(37.98, -122.06)
     private fun north(p: LatLng, meters: Double) = LatLng(p.lat + meters / 111_195.0, p.lon)
 
-    private val hole1 = Hole(
+    private var slopingFirstHole = false
+    private val hole1 get() = Hole(
         ref = 1,
         line = listOf(tee, north(tee, 300.0)),
+        elevation = if (slopingFirstHole) com.justneel.golfrangefinder.shared.model.HoleElevation(listOf(50.0, 70.0), resolutionMeters = 1) else null,
         green = north(tee, 300.0).let { g ->
             listOf(
                 g.copy(lon = g.lon - 0.0001), g.copy(lon = g.lon + 0.0001),
@@ -69,8 +71,8 @@ class RoundViewModelTest {
             )
         },
     )
-    private val hole2 = hole1.copy(ref = 2, line = hole1.line.map { it.copy(lon = it.lon + 0.01) }, green = null)
-    private val course = Course(7L, "Test Course", listOf(hole1, hole2))
+    private val hole2 get() = hole1.copy(ref = 2, line = hole1.line.map { it.copy(lon = it.lon + 0.01) }, green = null)
+    private val course get() = Course(7L, "Test Course", listOf(hole1, hole2))
 
     private val locations = MutableSharedFlow<PlayerLocation>(extraBufferCapacity = 8)
     private val swings = MutableSharedFlow<SwingEvent>(extraBufferCapacity = 8)
@@ -236,6 +238,22 @@ class RoundViewModelTest {
         viewModel.onShotRated(com.justneel.golfrangefinder.shared.round.ShotRating.Good)
         locations.emit(fix(north(tee, 150.0)))
         assertThat(viewModel.uiState.value.recommendedClub).isEqualTo("5i")
+    }
+
+    @Test
+    fun playsLikeCountsTheClimbToThePinInTheRecommendation() = runTest(dispatcher) {
+        slopingFirstHole = true
+        val viewModel = createViewModel(backgroundScope)
+        locations.emit(fix(tee))
+        viewModel.onAddShot()
+        viewModel.onClubSelected("driver")
+        viewModel.onShotRated(com.justneel.golfrangefinder.shared.round.ShotRating.Good)
+        locations.emit(fix(north(tee, 150.0)))
+        // 150 m along a 300 m hole that climbs 20 m: 10 m (11 yd) still to climb.
+        assertThat(viewModel.uiState.value.recommendedPlaysLike).isEqualTo(viewModel.uiState.value.yardsToPin!! + 11)
+
+        watchSettings.value = WatchSettings(playsLike = false)
+        assertThat(viewModel.uiState.value.recommendedPlaysLike).isNull()
     }
 
     @Test

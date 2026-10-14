@@ -294,7 +294,7 @@ class RoundUI(
                     }
                 }
                 state.lastShotYards?.takeIf { state.isCurrentHole }?.let { InfoChip(stringResource(R.string.last_shot_yards, it), Modifier.padding(top = 8.dp)) }
-                state.recommendedClub?.takeIf { state.isCurrentHole }?.let { InfoChip(stringResource(R.string.recommended_club, it), Modifier.padding(top = 8.dp)) }
+                state.recommendation?.takeIf { state.isCurrentHole }?.let { RecommendationChip(it, Modifier.padding(top = 8.dp)) }
                 // Penalty strokes added on the hole, so the player sees they're counted.
                 if (state.isCurrentHole && state.penaltyStrokes > 0) InfoChip(stringResource(R.string.penalty_on_map, state.penaltyStrokes), Modifier.padding(top = 8.dp))
             }

@@ -21,6 +21,7 @@ import com.justneel.golfrangefinder.shared.scene.HoleLayout
 import com.justneel.golfrangefinder.shared.scene.WalkLayout
 import com.justneel.golfrangefinder.shared.round.ClubStats
 import com.justneel.golfrangefinder.shared.round.ClubSuggester
+import com.justneel.golfrangefinder.shared.round.PlaysLike
 import com.justneel.golfrangefinder.shared.round.HoleTracker
 import com.justneel.golfrangefinder.shared.round.HoleTracking
 import com.justneel.golfrangefinder.shared.round.LiveRound
@@ -101,6 +102,8 @@ class RoundViewModel @Inject constructor(
     private var watchEnabled = true
     private var rateHits = true
     private var recommendClub = true
+    private var playsLike = true
+    private var pastShots: List<com.justneel.golfrangefinder.shared.round.Shot> = emptyList()
     private var simulating = false
     private var aerialImagery = true
     private var target: LatLng? = null
@@ -118,7 +121,8 @@ class RoundViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             bag = clubBagRepository.bag.first()
-            stats = ClubStats.compute(roundRepository.all().flatMap { it.allShots })
+            pastShots = roundRepository.all().flatMap { it.allShots }
+            stats = ClubStats.compute(pastShots, playsLike)
             session.resume()
             publish()
             session.state.onEach { publish() }.launchIn(this)
@@ -127,6 +131,10 @@ class RoundViewModel @Inject constructor(
                 watchEnabled = it.watchEnabled
                 rateHits = it.rateHits
                 recommendClub = it.recommendClub
+                if (playsLike != it.playsLike) {
+                    playsLike = it.playsLike
+                    stats = ClubStats.compute(pastShots, playsLike)
+                }
                 simulating = BuildConfig.DEBUG && it.simulateLocation
                 // Aerial images on or off: the maps ask for their images again, and draw the shapes alone when they are off.
                 if (aerialImagery != it.aerialImagery) {
@@ -504,7 +512,7 @@ class RoundViewModel @Inject constructor(
             headingDegrees = trueHeading,
             shotsOnHole = if (editing) 0 else round.shots.size,
             lastShotYards = lastShotYards(round, tracking),
-            recommendedClub = recommendedClub(round, tracking, isCurrent = viewed.ref == playing.ref, walking = walking),
+            recommendation = recommendation(round, tracking, isCurrent = viewed.ref == playing.ref, walking = walking),
             selectedShot = shotsOnMap(round, viewed.ref).firstOrNull { it.canDelete && it.strokeNumber == selectedShot },
             closeToGreen = position != null && playing.distanceToGreenMeters(position) <= CLOSE_TO_GREEN_METERS,
             canMarkBall = canMarkBall(round, tracking),
@@ -612,21 +620,17 @@ class RoundViewModel @Inject constructor(
     }
 
     /**
-     * The club to recommend for the distance from the player to the pin, such as "7i", or "PW · Half swing" for a swing. Null when
-     * the setting is off, or the player isn't in a position to hit: not on the hole in play, still walking to its tee, close to the
-     * green, on it, or putting.
+     * The club to recommend for the distance from the player to the pin, such as "7i", or "PW · Half swing" for a swing, and with
+     * Plays like on, the distance the shot plays and the climb or drop behind it. Null when the setting is off, or the player isn't
+     * in a position to hit: not on the hole in play, still walking to its tee, close to the green, on it, or putting.
      */
-    private fun recommendedClub(round: RoundState, tracking: HoleTracking, isCurrent: Boolean, walking: Boolean): String? {
+    private fun recommendation(round: RoundState, tracking: HoleTracking, isCurrent: Boolean, walking: Boolean): ClubRecommendationState? {
         val position = tracking.position ?: return null
         if (!recommendClub || !isCurrent || walking || round.complete || tracking.onGreen || tracking.ballAt != null) return null
         val hole = round.currentHole
         if (hole.distanceToGreenMeters(position) <= CLOSE_TO_GREEN_METERS) return null
-        val aim = hole.pin ?: hole.green?.let(Geo::centroid) ?: hole.line.last()
-        return ClubSuggester.suggestShot(
-            bag, stats, Geo.distanceYards(position, aim).roundToInt(),
-            firstShotOfHole = round.shots.isEmpty(),
-            nearBunker = hole.isNearBunker(position, ClubSuggester.NEAR_BUNKER_METERS),
-        )?.label()
+        val rec = ClubSuggester.recommend(bag, stats, hole, position, firstShotOfHole = round.shots.isEmpty(), playsLike = playsLike) ?: return null
+        return ClubRecommendationState(rec.choice.label(), rec.flatYards, rec.playsLikeYards.takeIf { rec.adjustmentYards != null })
     }
 
     private fun buildConfirmState(round: RoundState): ConfirmState? {
@@ -636,7 +640,7 @@ class RoundViewModel @Inject constructor(
         fun option(club: com.justneel.golfrangefinder.shared.club.Club) =
             ClubOption(club.id, club.name, club.shortName, club.swings.map { SwingOption(it.id, it.name, it.carryYards) }, club.typicalCarryYards)
         val suggestion = ClubSuggester.suggestShot(
-            bag, stats, yardsToPin,
+            bag, stats, PlaysLike.yards(yardsToPin, if (playsLike) hole.heightChangeToAim(swing.position) else null),
             firstShotOfHole = round.nextStrokeNumber == 1,
             nearBunker = hole.isNearBunker(swing.position, ClubSuggester.NEAR_BUNKER_METERS),
         )

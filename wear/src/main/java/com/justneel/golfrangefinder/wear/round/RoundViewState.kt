@@ -88,6 +88,8 @@ data class RoundViewState(
     val puttSuggestion: Int = 2,
     /** The club the app recommends for the distance to the pin, such as "7i", or "PW · Half" for a swing. Null when there's nothing to recommend. */
     val recommendedClub: String? = null,
+    /** How far the recommended shot plays with the climb or drop to the pin counted, when that changes it. Null when it plays as it measures. */
+    val recommendedPlaysLike: Int? = null,
     /** Penalty strokes added so far on this hole. */
     val penaltyStrokes: Int = 0,
     val nextTee: NextTeeState? = null,

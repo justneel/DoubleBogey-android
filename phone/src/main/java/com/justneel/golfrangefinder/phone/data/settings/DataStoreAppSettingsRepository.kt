@@ -26,6 +26,7 @@ class DataStoreAppSettingsRepository @Inject constructor(
     private val recordSwingDataKey = booleanPreferencesKey("record_swing_data")
     private val recordAllSensorsKey = booleanPreferencesKey("record_all_sensors")
     private val recommendClubKey = booleanPreferencesKey("recommend_club")
+    private val playsLikeKey = booleanPreferencesKey("plays_like")
     private val autoShotTrackingKey = booleanPreferencesKey("auto_shot_tracking")
     private val swingSensitivityKey = intPreferencesKey("swing_sensitivity")
     private val recordExerciseKey = booleanPreferencesKey("record_exercise")
@@ -39,6 +40,7 @@ class DataStoreAppSettingsRepository @Inject constructor(
             swingVibration = prefs[swingVibrationKey] ?: true,
             aerialImagery = prefs[aerialImageryKey] ?: true,
             recommendClub = prefs[recommendClubKey] ?: true,
+            playsLike = prefs[playsLikeKey] ?: true,
             simulateLocation = prefs[simulateLocationKey] ?: false,
             keepCourseTiles = prefs[keepCourseTilesKey] ?: true,
             recordSwingData = prefs[recordSwingDataKey] ?: false,
@@ -56,6 +58,7 @@ class DataStoreAppSettingsRepository @Inject constructor(
             it[swingVibrationKey] = settings.swingVibration
             it[aerialImageryKey] = settings.aerialImagery
             it[recommendClubKey] = settings.recommendClub
+            it[playsLikeKey] = settings.playsLike
             it[simulateLocationKey] = settings.simulateLocation
             it[keepCourseTilesKey] = settings.keepCourseTiles
             it[recordSwingDataKey] = settings.recordSwingData

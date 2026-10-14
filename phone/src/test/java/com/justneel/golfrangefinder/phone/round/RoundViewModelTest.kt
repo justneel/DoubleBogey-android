@@ -65,7 +65,14 @@ class RoundViewModelTest {
         )
     }
 
-    private val course = Course(5L, "Test Course", listOf(hole(1), hole(2), hole(3)))
+    private var course = Course(5L, "Test Course", listOf(hole(1), hole(2), hole(3)))
+
+    /** The test course with hole 1 rising 20 m from the tee to the green, so a player halfway up has 10 m still to climb. */
+    private fun withASlopingFirstHole() {
+        course = course.copy(holes = course.holes.map {
+            if (it.ref == 1) it.copy(elevation = com.justneel.golfrangefinder.shared.model.HoleElevation(listOf(50.0, 70.0), resolutionMeters = 1)) else it
+        })
+    }
 
     private val dispatcher = UnconfinedTestDispatcher()
     private val sessionState = MutableStateFlow(SessionState())
@@ -416,11 +423,43 @@ class RoundViewModelTest {
         track { it.copy(position = holeTee) }
         val viewModel = createViewModel()
         // A 336 yard hole from the tee: the driver.
-        assertThat(viewModel.uiState.value.recommendedClub).isEqualTo("Dr")
+        assertThat(viewModel.uiState.value.recommendation?.club).isEqualTo("Dr")
 
         withAShotTaken()
         track { it.copy(position = north(holeTee, 150.0)) }
-        assertThat(viewModel.uiState.value.recommendedClub).isEqualTo("5i")
+        assertThat(viewModel.uiState.value.recommendation?.club).isEqualTo("5i")
+    }
+
+    @Test
+    fun playsLikeCountsTheClimbToThePinInTheRecommendation() = runTest(dispatcher) {
+        withASlopingFirstHole()
+        startRound()
+        withAShotTaken()
+        track { it.copy(position = north(holeTee, 150.0)) }
+        val rec = createViewModel().uiState.value.recommendation!!
+        // 150 m along a 300 m hole that climbs 20 m: 10 m (11 yd) still to climb.
+        assertThat(rec.adjustmentYards).isEqualTo(11)
+        assertThat(rec.playsLikeYards).isEqualTo(rec.yardsToPin + 11)
+    }
+
+    @Test
+    fun theRecommendationIsTheFlatDistanceWhenPlaysLikeIsOff() = runTest(dispatcher) {
+        appSettings.value = AppSettings(playsLike = false)
+        withASlopingFirstHole()
+        startRound()
+        withAShotTaken()
+        track { it.copy(position = north(holeTee, 150.0)) }
+        val rec = createViewModel().uiState.value.recommendation!!
+        assertThat(rec.playsLikeYards).isNull()
+        assertThat(rec.adjustmentYards).isNull()
+    }
+
+    @Test
+    fun aHoleWithoutHeightsRecommendsFromTheFlatDistance() = runTest(dispatcher) {
+        startRound()
+        withAShotTaken()
+        track { it.copy(position = north(holeTee, 150.0)) }
+        assertThat(createViewModel().uiState.value.recommendation!!.playsLikeYards).isNull()
     }
 
     @Test
@@ -430,7 +469,7 @@ class RoundViewModelTest {
         withAShotTaken()
         track { it.copy(position = north(holeTee, 234.0)) }
 
-        assertThat(createViewModel().uiState.value.recommendedClub).isEqualTo("PW · Half swing")
+        assertThat(createViewModel().uiState.value.recommendation?.club).isEqualTo("PW · Half swing")
     }
 
     @Test
@@ -439,16 +478,16 @@ class RoundViewModelTest {
         startRound()
         track { it.copy(position = holeTee) }
 
-        assertThat(createViewModel().uiState.value.recommendedClub).isNull()
+        assertThat(createViewModel().uiState.value.recommendation?.club).isNull()
     }
 
     @Test
     fun nothingIsRecommendedWithoutAPositionOrWhileWalkingToTheTee() = runTest(dispatcher) {
         startRound()
-        assertThat(createViewModel().uiState.value.recommendedClub).isNull()
+        assertThat(createViewModel().uiState.value.recommendation?.club).isNull()
 
         track { it.copy(position = north(holeTee, 150.0)) }
-        assertThat(createViewModel().uiState.value.recommendedClub).isNull()
+        assertThat(createViewModel().uiState.value.recommendation?.club).isNull()
     }
 
     @Test
@@ -457,15 +496,15 @@ class RoundViewModelTest {
         withAShotTaken()
         track { it.copy(position = north(holeTee, 150.0)) }
         val viewModel = createViewModel()
-        assertThat(viewModel.uiState.value.recommendedClub).isNotNull()
+        assertThat(viewModel.uiState.value.recommendation?.club).isNotNull()
 
         // Within 10 yards of the green.
         track { it.copy(position = north(holeTee, 295.0)) }
-        assertThat(viewModel.uiState.value.recommendedClub).isNull()
+        assertThat(viewModel.uiState.value.recommendation?.club).isNull()
 
         // The player said where the ball is, and is putting.
         track { it.copy(position = north(holeTee, 270.0), ballAt = north(holeTee, 270.0)) }
-        assertThat(viewModel.uiState.value.recommendedClub).isNull()
+        assertThat(viewModel.uiState.value.recommendation?.club).isNull()
     }
 
     @Test

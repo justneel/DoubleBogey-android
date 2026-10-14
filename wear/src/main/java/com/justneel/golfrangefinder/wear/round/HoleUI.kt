@@ -56,11 +56,14 @@ private const val MEASURE_FADE_MS = 600
 /** Screens narrower than this, in dp, are the small round watches. */
 private const val SMALL_SCREEN_DP = 210
 
-/** A recommendation longer than this, such as a club with a swing, drops "Recommended" for "Rec" so it fits along the edge. */
+/** A recommendation longer than this, such as a club with a swing, drops "plays" from the plays-like text so it fits along the edge. */
 private const val LONG_RECOMMENDATION_CHARS = 6
 
 /** On a small screen, the recommendation is cut to this many characters, so it stays clear of the list on the left. */
 private const val SMALL_SCREEN_MAX_CHARS = 9
+
+/** The recommendation that counts the climb or drop is in the yellow of the route on the map. */
+private val PLAYS_LIKE_YELLOW = Color(0xFFFFD54F)
 
 /** How long the map keeps the player's zoom and position without a touch, and how long it takes to go back. */
 private const val VIEW_RESET_MS = 10_000L
@@ -167,14 +170,32 @@ fun HoleUI(
             val small = LocalConfiguration.current.screenWidthDp < SMALL_SCREEN_DP
             val short = small || club.length > LONG_RECOMMENDATION_CHARS
             val shown = if (small && club.length > SMALL_SCREEN_MAX_CHARS) club.take(SMALL_SCREEN_MAX_CHARS - 1).trimEnd() + "…" else club
-            val text = stringResource(if (short) R.string.recommended_club_short else R.string.recommended_club, shown)
+            // With the climb or drop counted, the club is in white and then how far the shot plays, in the yellow of the route: "6i · plays 159".
+            val playsLike = state.recommendedPlaysLike
+            val playsLikeText = playsLike?.let { stringResource(if (short) R.string.plays_like_short else R.string.plays_like, it) }
+            val basicText = stringResource(R.string.recommended_club_short, shown)
             CurvedLayout(Modifier.fillMaxSize(), anchor = 90f, angularDirection = CurvedDirection.Angular.CounterClockwise) {
-                basicCurvedText(
-                    text,
-                    modifier = CurvedModifier.padding(radial = PAGE_DOTS_CLEARANCE),
-                    style = CurvedTextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = GolfColors.Accent),
-                    angularDirection = CurvedDirection.Angular.CounterClockwise,
-                )
+                if (playsLikeText != null) {
+                    basicCurvedText(
+                        "$shown · ",
+                        modifier = CurvedModifier.padding(radial = PAGE_DOTS_CLEARANCE),
+                        style = CurvedTextStyle(fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.White),
+                        angularDirection = CurvedDirection.Angular.CounterClockwise,
+                    )
+                    basicCurvedText(
+                        "\u00A0" + playsLikeText,
+                        modifier = CurvedModifier.padding(radial = PAGE_DOTS_CLEARANCE),
+                        style = CurvedTextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = PLAYS_LIKE_YELLOW),
+                        angularDirection = CurvedDirection.Angular.CounterClockwise,
+                    )
+                } else {
+                    basicCurvedText(
+                        basicText,
+                        modifier = CurvedModifier.padding(radial = PAGE_DOTS_CLEARANCE),
+                        style = CurvedTextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = GolfColors.Accent),
+                        angularDirection = CurvedDirection.Angular.CounterClockwise,
+                    )
+                }
             }
         }
         // The time curves along the top edge. The hole, the par, and the shot are a short list on the left.

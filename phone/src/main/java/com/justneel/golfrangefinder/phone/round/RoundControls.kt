@@ -116,6 +116,32 @@ internal fun InfoChip(text: String, modifier: Modifier = Modifier, onClick: (() 
     )
 }
 
+/**
+ * The recommended club. When the climb or drop to the pin changes how far the shot plays, a second line says so, in the route's
+ * yellow, with the distance the club was picked for: "Plays like 158 yd · ▲ 8 uphill".
+ */
+@Composable
+internal fun RecommendationChip(recommendation: ClubRecommendationState, modifier: Modifier = Modifier) {
+    val adjustment = recommendation.adjustmentYards
+    val playsLike = recommendation.playsLikeYards
+    if (adjustment == null || playsLike == null) {
+        InfoChip(stringResource(R.string.recommended_club, recommendation.club), modifier)
+        return
+    }
+    Column(
+        modifier.glass(RoundedCornerShape(17.dp)).padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Text(stringResource(R.string.recommended_club, recommendation.club), color = OnDark, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        Text(
+            stringResource(if (adjustment > 0) R.string.plays_like_uphill else R.string.plays_like_downhill, playsLike, kotlin.math.abs(adjustment)),
+            color = PlaysLikeYellow, fontSize = 12.sp, fontWeight = FontWeight.Medium,
+        )
+    }
+}
+
+private val PlaysLikeYellow = Color(0xFFFFD54F)
+
 /** A round glass button for the controls down the side of the map. */
 @Composable
 internal fun GlassIconButton(onClick: () -> Unit, contentDescription: String, modifier: Modifier = Modifier, content: @Composable () -> Unit) {

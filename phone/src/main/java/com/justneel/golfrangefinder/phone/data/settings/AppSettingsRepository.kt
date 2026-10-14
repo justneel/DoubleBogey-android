@@ -18,6 +18,8 @@ data class AppSettings(
     val aerialImagery: Boolean = true,
     /** Show the club the app recommends for the distance to the pin, on the round screen and on the watch. */
     val recommendClub: Boolean = true,
+    /** Count the climb or drop to the pin when recommending a club, and how far past shots went on a slope. */
+    val playsLike: Boolean = true,
     /** Debug builds only: use a virtual player instead of the GPS, moved with the arrows on the round screen. */
     val simulateLocation: Boolean = false,
     /** Debug builds only: keep the last course's map tiles after its round, so testing doesn't download them again. */
@@ -32,7 +34,7 @@ data class AppSettings(
     val recordExercise: Boolean = false,
 ) {
     /** What the watch follows. */
-    val forWatch: WatchSettings get() = WatchSettings(rateHits = rateHits, autoShotTracking = autoShotTracking, swingSensitivity = if (BuildConfig.DEBUG) swingSensitivity else 0, swingVibration = swingVibration, recordSwingData = BuildConfig.DEBUG && recordSwingData, recordAllSensors = BuildConfig.DEBUG && recordAllSensors, simulateLocation = BuildConfig.DEBUG && simulateLocation, aerialImagery = aerialImagery, recommendClub = recommendClub, recordExercise = recordExercise)
+    val forWatch: WatchSettings get() = WatchSettings(rateHits = rateHits, autoShotTracking = autoShotTracking, swingSensitivity = if (BuildConfig.DEBUG) swingSensitivity else 0, swingVibration = swingVibration, recordSwingData = BuildConfig.DEBUG && recordSwingData, recordAllSensors = BuildConfig.DEBUG && recordAllSensors, simulateLocation = BuildConfig.DEBUG && simulateLocation, aerialImagery = aerialImagery, recommendClub = recommendClub, playsLike = playsLike, recordExercise = recordExercise)
 }
 
 interface AppSettingsRepository {

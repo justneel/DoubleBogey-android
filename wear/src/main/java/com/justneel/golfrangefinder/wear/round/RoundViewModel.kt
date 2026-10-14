@@ -20,7 +20,9 @@ import com.justneel.golfrangefinder.shared.round.PendingSwing
 import com.justneel.golfrangefinder.shared.round.RoundEngine
 import com.justneel.golfrangefinder.shared.geo.LatLng
 import com.justneel.golfrangefinder.shared.round.ClubStats
+import com.justneel.golfrangefinder.shared.round.ClubRecommendation
 import com.justneel.golfrangefinder.shared.round.ClubSuggester
+import com.justneel.golfrangefinder.shared.round.PlaysLike
 import com.justneel.golfrangefinder.shared.round.RoundState
 import com.justneel.golfrangefinder.shared.round.ShotRating
 import com.justneel.golfrangefinder.shared.scene.WalkLayout
@@ -90,6 +92,8 @@ class RoundViewModel @Inject constructor(
     private var backdropFor: Long? = null
     private var rateHits = true
     private var recommendClub = true
+    private var playsLike = true
+    private var pastShots: List<com.justneel.golfrangefinder.shared.round.Shot> = emptyList()
     private var aerialImagery = true
 
     /** The compass heading, in degrees clockwise from magnetic north. Null until the compass reports one. */
@@ -100,13 +104,16 @@ class RoundViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             bag = clubBagRepository.bag.first()
-            stats = ClubStats.compute(roundRepository.all().flatMap { it.allShots })
+            pastShots = roundRepository.all().flatMap { it.allShots }
+            stats = ClubStats.compute(pastShots, playsLike)
             beginOrResume()
             session.state.onEach { publish() }.launchIn(this)
             settingsRepository.settings.onEach {
                 rateHits = it.rateHits
-                if (recommendClub != it.recommendClub) {
+                if (recommendClub != it.recommendClub || playsLike != it.playsLike) {
                     recommendClub = it.recommendClub
+                    playsLike = it.playsLike
+                    stats = ClubStats.compute(pastShots, playsLike)
                     publish()
                 }
                 SwingRecorder.enabled = it.recordSwingData
@@ -336,6 +343,7 @@ class RoundViewModel @Inject constructor(
         val position = tracking.position
         trackPosition(position)
         val confirm = buildConfirmState(state, tracking)
+        val recommendation = recommendation(state, tracking)
         // While a swing is being confirmed the map isn't on screen, so a new GPS fix doesn't rebuild it.
         val confirming = confirm != null && uiStateFlow.value.confirm != null && uiStateFlow.value.holeRef == hole.ref
         val scene = if (confirming) uiStateFlow.value.scene else position?.let {
@@ -368,7 +376,8 @@ class RoundViewModel @Inject constructor(
             confirm = confirm,
             puttSuggestion = state.puttSuggestion,
             penaltyStrokes = state.penaltyStrokes,
-            recommendedClub = recommendedClub(state, tracking),
+            recommendedClub = recommendation?.choice?.label(maxSwingChars = MAX_SWING_NAME_CHARS),
+            recommendedPlaysLike = recommendation?.playsLikeYards?.takeIf { recommendation.adjustmentYards != null },
             nextTee = buildNextTee(state, tracking, sessionState.accuracyMeters),
             scorecard = scorecardOf(state),
             closeToGreen = tracking.position?.let { hole.distanceToGreenMeters(it) <= CLOSE_TO_GREEN_METERS } == true,
@@ -512,18 +521,13 @@ class RoundViewModel @Inject constructor(
      * name cut short. Null when the setting is off, or the player isn't in a position to hit: still walking to the tee, close to
      * the green, on it, or putting.
      */
-    private fun recommendedClub(state: RoundState, tracking: HoleTracking): String? {
+    private fun recommendation(state: RoundState, tracking: HoleTracking): ClubRecommendation? {
         val position = tracking.position ?: return null
         if (!recommendClub || state.complete || tracking.onGreen || tracking.ballAt != null) return null
         if (HoleTracker.isWalkingToTee(LiveRound(state, tracking))) return null
         val hole = state.currentHole
         if (hole.distanceToGreenMeters(position) <= CLOSE_TO_GREEN_METERS) return null
-        val aim = hole.pin ?: hole.green?.let(Geo::centroid) ?: hole.line.last()
-        return ClubSuggester.suggestShot(
-            bag, stats, Geo.distanceYards(position, aim).roundToInt(),
-            firstShotOfHole = state.shots.isEmpty(),
-            nearBunker = hole.isNearBunker(position, ClubSuggester.NEAR_BUNKER_METERS),
-        )?.label(maxSwingChars = MAX_SWING_NAME_CHARS)
+        return ClubSuggester.recommend(bag, stats, hole, position, firstShotOfHole = state.shots.isEmpty(), playsLike = playsLike)
     }
 
     private fun clubOption(club: com.justneel.golfrangefinder.shared.club.Club) =
@@ -534,7 +538,7 @@ class RoundViewModel @Inject constructor(
         val hole = state.currentHole
         val distance = Geo.distanceYards(swing.position, hole.green?.let(Geo::centroid) ?: hole.line.last())
         val suggestion = ClubSuggester.suggestShot(
-            bag, stats, distance.roundToInt(),
+            bag, stats, PlaysLike.yards(distance.roundToInt(), if (playsLike) hole.heightChangeToAim(swing.position) else null),
             firstShotOfHole = state.nextStrokeNumber == 1,
             nearBunker = hole.isNearBunker(swing.position, ClubSuggester.NEAR_BUNKER_METERS),
         )

@@ -39,6 +39,7 @@ class DataStoreWatchSettingsRepository @Inject constructor(
     private val simulateLocationKey = booleanPreferencesKey("simulate_location")
     private val aerialImageryKey = booleanPreferencesKey("aerial_imagery")
     private val recommendClubKey = booleanPreferencesKey("recommend_club")
+    private val playsLikeKey = booleanPreferencesKey("plays_like")
     private val recordExerciseKey = booleanPreferencesKey("record_exercise")
 
     override val settings: Flow<WatchSettings> = context.settingsDataStore.data.map { prefs ->
@@ -48,6 +49,7 @@ class DataStoreWatchSettingsRepository @Inject constructor(
             simulateLocation = prefs[simulateLocationKey] ?: BuildConfig.SIMULATE_SENSORS,
             aerialImagery = prefs[aerialImageryKey] ?: true,
             recommendClub = prefs[recommendClubKey] ?: true,
+            playsLike = prefs[playsLikeKey] ?: true,
             recordExercise = prefs[recordExerciseKey] ?: false,
         )
     }.onEach { haptics.swingVibration = it.swingVibration }
@@ -66,6 +68,7 @@ class DataStoreWatchSettingsRepository @Inject constructor(
             it[simulateLocationKey] = settings.simulateLocation
             it[aerialImageryKey] = settings.aerialImagery
             it[recommendClubKey] = settings.recommendClub
+            it[playsLikeKey] = settings.playsLike
             it[recordExerciseKey] = settings.recordExercise
         }
     }

@@ -69,8 +69,8 @@ data class RoundViewState(
     val onGreen: Boolean = false,
     /** Confirmed shots on the hole being played. */
     val shotsOnHole: Int = 0,
-    /** The club the app recommends for the distance to the pin, such as "7i", or "PW · Half" for a swing. Null when there's nothing to recommend. */
-    val recommendedClub: String? = null,
+    /** The club the app recommends for the distance to the pin, and how far the shot plays. Null when there's nothing to recommend. */
+    val recommendation: ClubRecommendationState? = null,
     /** How far the previous shot went, once the player has walked to the ball. */
     val lastShotYards: Int? = null,
     /** The shot the player tapped on the map, to delete it. */
@@ -124,4 +124,13 @@ data class RoundViewState(
 
     /** The score if the hole were saved now. */
     val holeStrokes: Int get() = shotsToGreen + putts + penalties
+}
+
+/**
+ * A recommended club. [club] is its short name, such as "7i", or "PW · Half swing" for a swing. [playsLikeYards] is set only when the
+ * climb or drop to the pin changes how far the shot plays, and then the club was picked for it rather than for [yardsToPin].
+ */
+data class ClubRecommendationState(val club: String, val yardsToPin: Int, val playsLikeYards: Int? = null) {
+    /** Yards the shot plays beyond the measured distance: positive uphill, negative downhill. Null when it plays as it measures. */
+    val adjustmentYards: Int? get() = playsLikeYards?.minus(yardsToPin)
 }

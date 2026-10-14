@@ -21,6 +21,7 @@ import com.justneel.golfrangefinder.phone.replay.ReplayHole
 import com.justneel.golfrangefinder.phone.replay.RoundReplayUI
 import com.justneel.golfrangefinder.phone.replay.RoundReplayViewState
 import com.justneel.golfrangefinder.phone.round.ClubOption
+import com.justneel.golfrangefinder.phone.round.ClubRecommendationState
 import com.justneel.golfrangefinder.phone.round.ConfirmState
 import com.justneel.golfrangefinder.phone.round.ConfirmStep
 import com.justneel.golfrangefinder.phone.round.ConfirmSheetContent
@@ -70,12 +71,22 @@ fun RoundAfterAShot() = Round(playing(3, fraction = 0.4, shots = 1, lastShotYard
 @PreviewTest
 @Preview(name = "Recommended club", device = PHONE)
 @Composable
-fun RecommendedClub() = Round(playing(3, fraction = 0.4, shots = 1, lastShotYards = 152).copy(recommendedClub = "7i"))
+fun RecommendedClub() = Round(playing(3, fraction = 0.4, shots = 1, lastShotYards = 152).copy(recommendation = ClubRecommendationState("GW", 91)))
+
+@PreviewTest
+@Preview(name = "Recommended club, plays like uphill", device = PHONE)
+@Composable
+fun RecommendedClubPlaysLikeUphill() = Round(playing(3, fraction = 0.4, shots = 1, lastShotYards = 152).copy(recommendation = ClubRecommendationState("PW", 91, playsLikeYards = 100)))
+
+@PreviewTest
+@Preview(name = "Recommended club, plays like downhill", device = PHONE)
+@Composable
+fun RecommendedClubPlaysLikeDownhill() = Round(playing(3, fraction = 0.4, shots = 1, lastShotYards = 152).copy(recommendation = ClubRecommendationState("SW", 91, playsLikeYards = 82)))
 
 @PreviewTest
 @Preview(name = "Recommended swing", device = PHONE)
 @Composable
-fun RecommendedSwing() = Round(playing(3, fraction = 0.7, shots = 2, lastShotYards = 138).copy(recommendedClub = "PW · Half swing"))
+fun RecommendedSwing() = Round(playing(3, fraction = 0.7, shots = 2, lastShotYards = 138).copy(recommendation = ClubRecommendationState("PW · Half swing", 91)))
 
 @PreviewTest
 @Preview(name = "Round, waiting for GPS", device = PHONE)
