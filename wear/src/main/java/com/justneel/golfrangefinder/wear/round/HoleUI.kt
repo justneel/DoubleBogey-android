@@ -157,6 +157,7 @@ fun HoleUI(
             state.holeRef, state.holePar,
             yardsToPin = state.yardsToPin,
             cardYards = state.cardYardsAtTee,
+            penaltyStrokes = state.penaltyStrokes,
             compact = bottomButtonShowing,
             strokeNumber = state.strokeNumber.takeIf { state.shots > 0 },
             lastShotYards = state.lastShotYards.takeIf { state.shots > 0 },

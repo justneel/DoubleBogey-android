@@ -28,7 +28,7 @@ import androidx.wear.compose.material3.Text
 import com.justneel.golfrangefinder.wear.R
 
 /** What is on top of the pages. */
-private enum class Overlay { None, Save, DebugLog }
+private enum class Overlay { None, Save, Penalty, DebugLog }
 
 /** The pages, left to right: the holes, the map, and the actions. The map is the page the round opens on. */
 private const val PAGE_HOLES = 0
@@ -114,8 +114,9 @@ class RoundUI(
                         title = if (row.par != null) stringResource(R.string.hole_and_par, row.holeRef, row.par) else stringResource(R.string.hole_number, row.holeRef),
                         initialShots = row.shots ?: 0,
                         initialPutts = row.putts ?: state.puttSuggestion,
-                        onSave = { shots, putts ->
-                            viewModel.onEditScore(row.holeRef, shots, putts)
+                        initialPenalties = row.penalties,
+                        onSave = { shots, putts, penalties ->
+                            viewModel.onEditScore(row.holeRef, shots, putts, penalties)
                             editing = null
                         },
                     )
@@ -125,7 +126,16 @@ class RoundUI(
             overlay == Overlay.DebugLog -> DebugLogUI(onBack = { overlay = Overlay.None }).Content()
             overlay == Overlay.Save -> {
                 BackHandler { overlay = Overlay.None }
-                GreenUI(state.holeRef, state.holePar, state.shots, state.puttSuggestion, viewModel::onPuttsConfirmed)
+                GreenUI(state.holeRef, state.holePar, state.shots, state.puttSuggestion, state.penaltyStrokes, onSave = viewModel::onPuttsConfirmed)
+            }
+            overlay == Overlay.Penalty -> {
+                BackHandler { overlay = Overlay.None }
+                PenaltyUI(onAdd = { count ->
+                    viewModel.onAddPenaltyStrokes(count)
+                    overlay = Overlay.None
+                    // They show on the map, so that is where the player goes.
+                    showMap()
+                })
             }
             else -> {
                 // Back from the holes or the actions goes to the map. From the map it leaves, as usual.
@@ -150,6 +160,7 @@ class RoundUI(
                                         viewModel.onAddShot()
                                         showMap()
                                     },
+                                    onAddPenalty = { overlay = Overlay.Penalty },
                                     onSaveScore = {
                                         viewModel.onMarkOnGreen()
                                         overlay = Overlay.Save

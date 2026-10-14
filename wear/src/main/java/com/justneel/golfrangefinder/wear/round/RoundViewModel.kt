@@ -249,13 +249,16 @@ class RoundViewModel @Inject constructor(
     fun onMarkOnGreen() = session.markOnGreen()
 
     /** Saves the hole. [strokeAdjustment] is the shots the player added to, or took off, the ones the watch recorded. */
-    fun onPuttsConfirmed(putts: Int, strokeAdjustment: Int = 0) = session.finishHole(putts, strokeAdjustment)
+    fun onPuttsConfirmed(putts: Int, strokeAdjustment: Int = 0, penalties: Int? = null) = session.finishHole(putts, strokeAdjustment, penalties)
+
+    /** Adds penalty strokes to the hole in play. They show on the map and are scored with the hole. */
+    fun onAddPenaltyStrokes(count: Int) = session.addPenaltyStrokes(count)
 
     /** Makes a later hole the hole in play, for a player who is further along than the round thinks. The holes between stay unscored. */
     fun onGoToHole(holeRef: Int) = session.goToHole(holeRef)
 
     /** Sets the score of an earlier hole, or enters one that was skipped. */
-    fun onEditScore(holeRef: Int, shots: Int, putts: Int) = session.editHoleScore(holeRef, shots, putts)
+    fun onEditScore(holeRef: Int, shots: Int, putts: Int, penalties: Int? = null) = session.editHoleScore(holeRef, shots, putts, penalties)
 
     /** Called once the summary has been shown. */
     fun onSummaryShown() = session.acknowledgeFinished()
@@ -365,6 +368,7 @@ class RoundViewModel @Inject constructor(
             lastShotYards = lastShotYards(state, tracking),
             confirm = confirm,
             puttSuggestion = state.puttSuggestion,
+            penaltyStrokes = state.penaltyStrokes,
             nextTee = buildNextTee(state, tracking, sessionState.accuracyMeters),
             scorecard = scorecardOf(state),
             closeToGreen = tracking.position?.let { hole.distanceToGreenMeters(it) <= CLOSE_TO_GREEN_METERS } == true,
@@ -458,6 +462,7 @@ class RoundViewModel @Inject constructor(
                 par = hole.par,
                 shots = score?.let { it.shots.size + it.strokeAdjustment },
                 putts = score?.putts,
+                penalties = score?.penalties ?: 0,
                 status = when {
                     score != null -> RowStatus.Played
                     index < state.holeIndex -> RowStatus.Skipped

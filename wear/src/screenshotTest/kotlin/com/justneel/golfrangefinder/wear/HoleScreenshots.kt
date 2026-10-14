@@ -226,3 +226,20 @@ fun HoleOnTheGreenAfterFourShots() = OnTheGreenAfterSeveralShots(3)
 @Preview(name = "Hole 18 on the green after four shots, small watch", device = "id:wearos_small_round")
 @Composable
 fun HoleOnTheGreenAfterFourShotsSmallWatch() = OnTheGreenAfterSeveralShots(18)
+
+@PreviewTest
+@Preview(name = "Hole 3 after the first shot, with a penalty", device = ROUND_WATCH)
+@Composable
+fun HoleAfterTheFirstShotWithAPenalty() {
+    val hole = Fixtures.hole(3)
+    val scene = HoleLayout.build(hole, Fixtures.along(hole, 0.55), frame = SceneFrame.Watch.copy(mapBottom = 160.0))
+    WatchPreview {
+        HoleUI(
+            state = RoundViewState(
+                loading = false, holeRef = 3, holePar = (hole.par ?: 4), shots = 1, lastShotYards = 250, yardsToPin = 85, penaltyStrokes = 1,
+                scene = scene, imagery = Fixtures.imagery(hole.ref), hasGpsFix = true,
+            ),
+            scene = scene,
+        )
+    }
+}

@@ -225,6 +225,54 @@ class RoundViewModelTest {
     }
 
     @Test
+    fun penaltyStrokesShowOnTheMapAndAreScoredWithTheHole() = runTest(dispatcher) {
+        val session = createSession(backgroundScope)
+        val viewModel = createViewModel(backgroundScope, session)
+        locations.emit(fix(tee))
+
+        viewModel.onAddPenaltyStrokes(1)
+        viewModel.onAddPenaltyStrokes(2)
+        assertThat(viewModel.uiState.value.penaltyStrokes).isEqualTo(3)
+
+        viewModel.onMarkOnGreen()
+        viewModel.onPuttsConfirmed(2)
+        // The ones added are scored, and the next hole starts with none.
+        assertThat(session.state.value.round?.completedHoles?.single()?.penalties).isEqualTo(3)
+        assertThat(viewModel.uiState.value.penaltyStrokes).isEqualTo(0)
+        assertThat(viewModel.uiState.value.scorecard.first().strokes).isEqualTo(5)
+    }
+
+    @Test
+    fun theSaveScreenCanChangeThePenaltyStrokes() = runTest(dispatcher) {
+        val session = createSession(backgroundScope)
+        val viewModel = createViewModel(backgroundScope, session)
+        locations.emit(fix(tee))
+        viewModel.onAddPenaltyStrokes(1)
+
+        viewModel.onMarkOnGreen()
+        viewModel.onPuttsConfirmed(2, 0, penalties = 3)
+
+        assertThat(session.state.value.round?.completedHoles?.single()?.penalties).isEqualTo(3)
+    }
+
+    @Test
+    fun fixingAnEarlierHoleCanChangeItsPenaltyStrokesAndKeepsThemOtherwise() = runTest(dispatcher) {
+        val session = createSession(backgroundScope)
+        val viewModel = createViewModel(backgroundScope, session)
+        locations.emit(fix(tee))
+        viewModel.onAddPenaltyStrokes(2)
+        viewModel.onMarkOnGreen()
+        viewModel.onPuttsConfirmed(2)
+        assertThat(viewModel.uiState.value.scorecard.first().penalties).isEqualTo(2)
+
+        viewModel.onEditScore(1, 0, 2)
+        assertThat(session.state.value.round?.completedHoles?.single()?.penalties).isEqualTo(2)
+
+        viewModel.onEditScore(1, 0, 2, penalties = 0)
+        assertThat(session.state.value.round?.completedHoles?.single()?.penalties).isEqualTo(0)
+    }
+
+    @Test
     fun theMapSwitchesToTheNextHolesImageWhenTheNextHoleStarts() = runTest(dispatcher) {
         holeImages[7L to 1] = imagery()
         val second = imagery().also { holeImages[7L to 2] = it }

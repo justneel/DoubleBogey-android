@@ -83,6 +83,9 @@ class RoundViewModel @Inject constructor(
     private var manualSwing: PendingSwing? = null
     private var putts: Int? = null
     private var strokeAdjustment = 0
+    /** The penalty strokes the player set on the panel that saves the hole. Null until they do: the ones added so far count. */
+    private var penalties: Int? = null
+    private var editPenalties = 0
     private var editShots = 0
     private var editPutts = 2
     /** The shots and putts panel stays closed on the green until the player asks to save the hole. */
@@ -287,6 +290,7 @@ class RoundViewModel @Inject constructor(
         val saved = round.completedHoles.firstOrNull { it.holeRef == ref }
         editShots = saved?.let { it.shots.size + it.strokeAdjustment } ?: 0
         editPutts = saved?.putts ?: round.puttSuggestion
+        editPenalties = saved?.penalties ?: 0
     }
 
     // --- Shots ---
@@ -379,6 +383,16 @@ class RoundViewModel @Inject constructor(
         publish()
     }
 
+    fun onPenaltiesChanged(delta: Int) {
+        if (uiStateFlow.value.editingPastHole) {
+            editPenalties = (editPenalties + delta).coerceIn(0, RoundEngine.MAX_PENALTY_STROKES)
+            scheduleReturnToCurrentHole()
+        } else {
+            penalties = ((penalties ?: uiStateFlow.value.penalties) + delta).coerceIn(0, RoundEngine.MAX_PENALTY_STROKES)
+        }
+        publish()
+    }
+
     /** Hides the panel that saves the hole, so the player can look at the map. */
     fun onGreenPanelHidden() {
         greenPanelHidden = true
@@ -407,11 +421,11 @@ class RoundViewModel @Inject constructor(
     fun onSaveHole() {
         val state = uiStateFlow.value
         if (state.editingPastHole) {
-            session.editHoleScore(state.holeRef, editShots, editPutts)
+            session.editHoleScore(state.holeRef, editShots, editPutts, editPenalties)
             viewedHoleRef = null
             publish()
         } else {
-            session.finishHole(state.putts, strokeAdjustment)
+            session.finishHole(state.putts, strokeAdjustment, state.penalties)
         }
     }
 
@@ -444,6 +458,7 @@ class RoundViewModel @Inject constructor(
             viewedHoleRef = null
             putts = null
             strokeAdjustment = 0
+            penalties = null
             confirmStep = ConfirmStep.Club
             selectedClubId = null
             manualSwing = null
@@ -498,6 +513,8 @@ class RoundViewModel @Inject constructor(
             watchEnabled = watchEnabled,
             putts = if (editing) editPutts else putts ?: round.puttSuggestion,
             strokeAdjustment = if (editing) editShots else strokeAdjustment,
+            penalties = if (editing) editPenalties else penalties ?: round.penaltyStrokes,
+            penaltyStrokes = round.penaltyStrokes.takeIf { !editing } ?: 0,
             greenPanelHidden = greenPanelHidden,
             confirm = buildConfirmState(round),
             nextHoleRef = round.holes.getOrNull(viewedIndex + 1)?.ref,

@@ -539,7 +539,44 @@ class RoundViewModelTest {
 
         viewModel.onSaveHole()
 
-        verify { session.finishHole(3) }
+        verify { session.finishHole(3, 0, 0) }
+    }
+
+    @Test
+    fun penaltyStrokesAddedOnTheWatchShowOnTheMapAndStartTheStepper() = runTest(dispatcher) {
+        startRound()
+        update { RoundEngine.addPenaltyStrokes(it, 2) }
+        updateLive { HoleTracker.markOnGreen(it) }
+        val viewModel = createViewModel()
+
+        assertThat(viewModel.uiState.value.penaltyStrokes).isEqualTo(2)
+        assertThat(viewModel.uiState.value.penalties).isEqualTo(2)
+        // They count in the score the panel shows: no shots, 2 putts, 2 penalty strokes.
+        assertThat(viewModel.uiState.value.holeStrokes).isEqualTo(4)
+    }
+
+    @Test
+    fun theStepperChangesThePenaltyStrokesWithinNoneAndTheMostAHoleTakes() = runTest(dispatcher) {
+        startRound()
+        val viewModel = createViewModel()
+
+        viewModel.onPenaltiesChanged(-1)
+        assertThat(viewModel.uiState.value.penalties).isEqualTo(0)
+        repeat(12) { viewModel.onPenaltiesChanged(1) }
+        assertThat(viewModel.uiState.value.penalties).isEqualTo(RoundEngine.MAX_PENALTY_STROKES)
+    }
+
+    @Test
+    fun savingTheHoleScoresThePenaltyStrokesOnTheStepper() = runTest(dispatcher) {
+        startRound()
+        update { RoundEngine.addPenaltyStrokes(it, 1) }
+        updateLive { HoleTracker.markOnGreen(it) }
+        val viewModel = createViewModel()
+        viewModel.onPenaltiesChanged(2)
+
+        viewModel.onSaveHole()
+
+        verify { session.finishHole(2, 0, 3) }
     }
 
     @Test
@@ -1034,7 +1071,7 @@ class RoundViewModelTest {
 
         assertThat(state.shotsToGreen).isEqualTo(3)
         assertThat(state.holeStrokes).isEqualTo(3 + state.putts)
-        verify { session.finishHole(state.putts, 1) }
+        verify { session.finishHole(state.putts, 1, 0) }
     }
 
     @Test
@@ -1276,8 +1313,8 @@ class RoundViewModelTest {
 
         viewModel.onSaveHole()
 
-        verify { session.editHoleScore(1, 3, 3) }
-        verify(exactly = 0) { session.finishHole(any(), any()) }
+        verify { session.editHoleScore(1, 3, 3, 0) }
+        verify(exactly = 0) { session.finishHole(any(), any(), any()) }
         // Saving goes back to the hole being played.
         assertThat(viewModel.uiState.value.isCurrentHole).isTrue()
         assertThat(viewModel.uiState.value.editingPastHole).isFalse()

@@ -70,6 +70,8 @@ fun HolesPageUI(rows: List<ScorecardRow>, onSelect: (ScorecardRow) -> Unit) {
 /** What the player can do from the page to the right of the map. */
 data class RoundActions(
     val onAddShot: () -> Unit,
+    /** Opens the screen that adds penalty strokes to the hole. */
+    val onAddPenalty: () -> Unit,
     val onSaveScore: () -> Unit,
     /** Says the last shot ended where the player stands. Null unless the player is at the green with a shot to finish. */
     val onFinishTracking: (() -> Unit)? = null,
@@ -77,7 +79,7 @@ data class RoundActions(
     val onOpenDebugLog: (() -> Unit)? = null,
 )
 
-/** The page to the right of the map: add a shot, and save the score. */
+/** The page to the right of the map: add a shot, add penalty strokes, and save the score. */
 @Composable
 fun ActionsPageUI(actions: RoundActions) {
     val listState = rememberTransformingLazyColumnState()
@@ -85,6 +87,7 @@ fun ActionsPageUI(actions: RoundActions) {
         TransformingLazyColumn(state = listState, contentPadding = contentPadding) {
             item { ListHeader { Text(stringResource(R.string.actions_title)) } }
             item { ActionButton(R.string.action_add_shot, actions.onAddShot) }
+            item { ActionButton(R.string.action_add_penalty, actions.onAddPenalty) }
             item { ActionButton(R.string.action_save_score, actions.onSaveScore) }
             actions.onFinishTracking?.let { finish -> item { ActionButton(R.string.action_finish_tracking, finish) } }
             actions.onOpenDebugLog?.let { open -> item { ActionButton(R.string.action_debug_log, open) } }

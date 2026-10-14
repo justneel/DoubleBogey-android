@@ -44,12 +44,12 @@ private val noop = {}
 @Preview(name = "Actions page", device = ROUND_WATCH)
 @Composable
 fun ActionsPage() {
-    WatchPreview { ActionsPageUI(RoundActions(onAddShot = noop, onSaveScore = noop)) }
+    WatchPreview { ActionsPageUI(RoundActions(onAddShot = noop, onAddPenalty = noop, onSaveScore = noop)) }
 }
 
 @PreviewTest
 @Preview(name = "Actions page near the green with debug controls", device = ROUND_WATCH)
 @Composable
 fun ActionsPageNearTheGreen() {
-    WatchPreview { ActionsPageUI(RoundActions(onAddShot = noop, onSaveScore = noop, onFinishTracking = noop, onOpenDebugLog = noop)) }
+    WatchPreview { ActionsPageUI(RoundActions(onAddShot = noop, onAddPenalty = noop, onSaveScore = noop, onFinishTracking = noop, onOpenDebugLog = noop)) }
 }

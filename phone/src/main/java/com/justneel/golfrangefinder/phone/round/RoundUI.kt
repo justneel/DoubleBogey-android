@@ -294,6 +294,8 @@ class RoundUI(
                     }
                 }
                 state.lastShotYards?.takeIf { state.isCurrentHole }?.let { InfoChip(stringResource(R.string.last_shot_yards, it), Modifier.padding(top = 8.dp)) }
+                // Penalty strokes added on the hole, so the player sees they're counted.
+                if (state.isCurrentHole && state.penaltyStrokes > 0) InfoChip(stringResource(R.string.penalty_on_map, state.penaltyStrokes), Modifier.padding(top = 8.dp))
             }
 
             if (padVisible) {
@@ -320,11 +322,11 @@ class RoundUI(
                     !state.isCurrentHole -> {
                         InfoChip(stringResource(R.string.back_to_hole, state.currentHoleRef), onClick = viewModel::onBackToCurrentHole)
                         // An earlier hole: its score is here to fix, or to fill in if the hole was skipped.
-                        if (state.editingPastHole) PuttsPanel(state, viewModel::onShotsChanged, viewModel::onPuttsChanged, viewModel::onSaveHole)
+                        if (state.editingPastHole) PuttsPanel(state, viewModel::onShotsChanged, viewModel::onPuttsChanged, viewModel::onSaveHole, onPenaltiesChanged = viewModel::onPenaltiesChanged)
                         HoleBar(state, viewModel::onPreviousHole, viewModel::onNextHole)
                     }
                     state.onGreen && !state.greenPanelHidden ->
-                        PuttsPanel(state, viewModel::onShotsChanged, viewModel::onPuttsChanged, viewModel::onSaveHole)
+                        PuttsPanel(state, viewModel::onShotsChanged, viewModel::onPuttsChanged, viewModel::onSaveHole, onPenaltiesChanged = viewModel::onPenaltiesChanged)
                     state.onGreen -> {
                         GreenActions(state.canMarkBall, onFinishTracking = viewModel::onBallHere, onSaveHole = viewModel::onGreenPanelShown)
                         HoleBar(state, viewModel::onPreviousHole, viewModel::onNextHole)

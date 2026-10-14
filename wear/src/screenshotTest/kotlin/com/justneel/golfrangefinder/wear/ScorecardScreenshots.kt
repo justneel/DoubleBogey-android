@@ -30,7 +30,7 @@ fun HolesPage() {
 @Composable
 fun FixAnEarlierScore() {
     WatchPreview {
-        ScoreCountersUI(key = 4, title = "Hole 4 · Par 4", initialShots = 4, initialPutts = 3, onSave = { _, _ -> })
+        ScoreCountersUI(key = 4, title = "Hole 4 · Par 4", initialShots = 4, initialPutts = 3, onSave = { _, _, _ -> })
     }
 }
 
@@ -39,6 +39,6 @@ fun FixAnEarlierScore() {
 @Composable
 fun EnterASkippedScore() {
     WatchPreview {
-        ScoreCountersUI(key = 3, title = "Hole 3 · Par 3", initialShots = 0, initialPutts = 2, onSave = { _, _ -> })
+        ScoreCountersUI(key = 3, title = "Hole 3 · Par 3", initialShots = 0, initialPutts = 2, onSave = { _, _, _ -> })
     }
 }

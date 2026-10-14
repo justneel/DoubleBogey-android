@@ -253,6 +253,14 @@
     <string name="shots">Shots</string>
     <string name="fewer_shots">Fewer shots</string>
     <string name="more_shots">More shots</string>
+    <string name="penalty_strokes">Penalty strokes</string>
+    <plurals name="penalty_strokes_count">
+        <item quantity="one">%1$d penalty stroke</item>
+        <item quantity="other">%1$d penalty strokes</item>
+    </plurals>
+    <string name="fewer_penalties">Fewer penalty strokes</string>
+    <string name="more_penalties">More penalty strokes</string>
+    <string name="penalty_on_map">Penalty +%1$d</string>
     <string name="fewer_putts">Fewer putts</string>
     <string name="more_putts">More putts</string>
     <string name="end_round">End round</string>

@@ -47,7 +47,7 @@ class SummaryUI(
                         val hole = round.holes[i]
                         Text(stringResource(R.string.hole_score, hole.holeRef, hole.strokes), style = MaterialTheme.typography.labelLarge)
                         Text(
-                            stringResource(R.string.hole_score_detail, hole.shots.size, hole.putts),
+                            if (hole.penalties > 0) stringResource(R.string.hole_score_detail_penalty, hole.shots.size, hole.putts, hole.penalties) else stringResource(R.string.hole_score_detail, hole.shots.size, hole.putts),
                             style = MaterialTheme.typography.labelSmall,
                             color = GolfColors.Muted,
                         )

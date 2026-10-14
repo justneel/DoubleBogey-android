@@ -21,7 +21,7 @@ import com.justneel.golfrangefinder.wear.R
  * player's distance to the pin, which the map shows too, is left off, so the list doesn't run down behind the button. The map is drawn to the right of it ([com.justneel.golfrangefinder.shared.scene.SceneFrame.Watch]).
  */
 @Composable
-fun HoleInfoList(holeRef: Int, par: Int?, yardsToPin: Int? = null, cardYards: Int? = null, strokeNumber: Int? = null, lastShotYards: Int? = null, compact: Boolean = false, modifier: Modifier = Modifier) {
+fun HoleInfoList(holeRef: Int, par: Int?, yardsToPin: Int? = null, cardYards: Int? = null, strokeNumber: Int? = null, lastShotYards: Int? = null, penaltyStrokes: Int = 0, compact: Boolean = false, modifier: Modifier = Modifier) {
     val bright = Color(0xFFE6ECE6)
     Column(modifier.background(Color(0xB30B1A12), RoundedCornerShape(14.dp)).padding(horizontal = 8.dp, vertical = 6.dp)) {
         Text(stringResource(R.string.hole_number, holeRef), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = bright)
@@ -41,6 +41,10 @@ fun HoleInfoList(holeRef: Int, par: Int?, yardsToPin: Int? = null, cardYards: In
             if (lastShotYards != null) {
                 Text(stringResource(R.string.last_shot_yards, lastShotYards), fontSize = 10.sp, color = GolfColors.Muted)
             }
+        }
+        // Penalty strokes added on the hole, so the player sees they're counted.
+        if (penaltyStrokes > 0) {
+            Text(stringResource(R.string.penalty_on_map, penaltyStrokes), Modifier.padding(top = 5.dp), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = GolfColors.Accent)
         }
     }
 }

@@ -244,7 +244,7 @@ internal fun scoreName(strokes: Int, par: Int): String = when (val over = stroke
  * hole. The shots start at what the watch recorded, so a shot it missed can be added.
  */
 @Composable
-internal fun PuttsPanel(state: RoundViewState, onShotsChanged: (Int) -> Unit, onPuttsChanged: (Int) -> Unit, onSave: () -> Unit, modifier: Modifier = Modifier) {
+internal fun PuttsPanel(state: RoundViewState, onShotsChanged: (Int) -> Unit, onPuttsChanged: (Int) -> Unit, onSave: () -> Unit, modifier: Modifier = Modifier, onPenaltiesChanged: (Int) -> Unit = {}) {
     Column(
         modifier.fillMaxWidth().glass(RoundedCornerShape(28.dp), solid = true).padding(horizontal = 18.dp, vertical = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -266,6 +266,8 @@ internal fun PuttsPanel(state: RoundViewState, onShotsChanged: (Int) -> Unit, on
         Spacer(Modifier.height(4.dp))
         Counter(stringResource(R.string.putts), state.putts, stringResource(R.string.fewer_putts), stringResource(R.string.more_putts), onPuttsChanged)
         Spacer(Modifier.height(8.dp))
+        PenaltyRow(state.penalties, onPenaltiesChanged)
+        Spacer(Modifier.height(10.dp))
         Box(
             Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(28.dp)).background(BrightGreen).clickable(onClick = onSave),
             contentAlignment = Alignment.Center,
@@ -274,6 +276,19 @@ internal fun PuttsPanel(state: RoundViewState, onShotsChanged: (Int) -> Unit, on
                 pluralStringResource(R.plurals.save_hole_strokes, state.holeStrokes, state.holeStrokes),
                 color = OnBrightGreen, fontSize = 17.sp, fontWeight = FontWeight.Bold,
             )
+        }
+    }
+}
+
+/** The penalty strokes on the hole, in a short row under the larger counters, since most holes have none. */
+@Composable
+private fun PenaltyRow(value: Int, onChange: (Int) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(stringResource(R.string.penalty_strokes).uppercase(), Modifier.weight(1f), color = OnDarkMuted, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            StepperButton("−", stringResource(R.string.fewer_penalties)) { onChange(-1) }
+            Text("$value", color = OnDark, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center, modifier = Modifier.width(44.dp))
+            StepperButton("+", stringResource(R.string.more_penalties)) { onChange(1) }
         }
     }
 }

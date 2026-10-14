@@ -35,6 +35,7 @@ data class HoleResultRow(
     val strokes: Int,
     val putts: Int,
     val shots: List<ShotRow>,
+    val penalties: Int = 0,
 )
 
 data class RoundDetail(
@@ -86,6 +87,7 @@ class RoundDetailViewModel @Inject constructor(
                 holeRef = hole.holeRef,
                 strokes = hole.strokes,
                 putts = hole.putts,
+                penalties = hole.penalties,
                 shots = hole.shots.map { shot ->
                     ShotRow(
                         strokeNumber = shot.strokeNumber,

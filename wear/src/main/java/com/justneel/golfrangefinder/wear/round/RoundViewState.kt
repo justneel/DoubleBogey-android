@@ -56,8 +56,9 @@ enum class RowStatus {
 }
 
 /** One hole on the scorecard. [shots] and [putts] are null until the hole has a score. */
-data class ScorecardRow(val holeRef: Int, val par: Int?, val shots: Int?, val putts: Int?, val status: RowStatus) {
-    val strokes: Int? get() = if (shots != null && putts != null) shots + putts else null
+data class ScorecardRow(val holeRef: Int, val par: Int?, val shots: Int?, val putts: Int?, val status: RowStatus, val penalties: Int = 0) {
+    /** Shots, putts and penalty strokes. */
+    val strokes: Int? get() = if (shots != null && putts != null) shots + putts + penalties else null
 
     /** True for a hole whose score can be fixed or entered: an earlier hole. */
     val editable: Boolean get() = status == RowStatus.Played || status == RowStatus.Skipped
@@ -83,6 +84,8 @@ data class RoundViewState(
     val nextImagery: HoleImagery? = null,
     val confirm: ConfirmState? = null,
     val puttSuggestion: Int = 2,
+    /** Penalty strokes added so far on this hole. */
+    val penaltyStrokes: Int = 0,
     val nextTee: NextTeeState? = null,
     /** Set when the round is saved, so the screen can show the summary. */
     val finishedRoundId: String? = null,

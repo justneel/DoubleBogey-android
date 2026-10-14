@@ -331,13 +331,16 @@ class RoundSession @Inject constructor(
 
     fun deletePendingSwing(index: Int) = change { HoleTracker.deletePendingSwing(it, index) }
 
-    fun finishHole(putts: Int, strokeAdjustment: Int = 0) = change { HoleTracker.finishHole(it, putts, strokeAdjustment) }
+    fun finishHole(putts: Int, strokeAdjustment: Int = 0, penalties: Int? = null) = change { HoleTracker.finishHole(it, putts, strokeAdjustment, penalties) }
+
+    /** Adds penalty strokes to the hole being played. */
+    fun addPenaltyStrokes(count: Int) = change { HoleTracker.addPenaltyStrokes(it, count) }
 
     /** Moves the round on to a later hole, leaving the holes in between unscored. */
     fun goToHole(holeRef: Int) = change { HoleTracker.goToHole(it, holeRef) }
 
     /** Sets the score of a hole other than the one being played, replacing it or adding one that was skipped. */
-    fun editHoleScore(holeRef: Int, shotCount: Int, putts: Int) = change { HoleTracker.editHoleScore(it, holeRef, shotCount, putts) }
+    fun editHoleScore(holeRef: Int, shotCount: Int, putts: Int, penalties: Int? = null) = change { HoleTracker.editHoleScore(it, holeRef, shotCount, putts, penalties) }
 
     /** Clears the finished round, once the summary has been shown. */
     fun acknowledgeFinished() {

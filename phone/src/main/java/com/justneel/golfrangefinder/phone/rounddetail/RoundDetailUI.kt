@@ -103,6 +103,7 @@ class RoundDetailUI(
                                 )
                             }
                             Text(stringResource(R.string.putts_count, hole.putts))
+                            if (hole.penalties > 0) Text(pluralStringResource(R.plurals.penalty_strokes_count, hole.penalties, hole.penalties))
                         }
                     },
                 )

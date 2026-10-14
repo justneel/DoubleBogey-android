@@ -29,6 +29,13 @@
     <string name="actions_title">Actions</string>
     <string name="action_add_shot">Add shot</string>
     <string name="action_save_score">Save score</string>
+    <string name="action_add_penalty">Add penalty strokes</string>
+    <string name="penalty_strokes_title">Penalty strokes</string>
+    <plurals name="add_penalty_strokes">
+        <item quantity="one">Add %1$d stroke</item>
+        <item quantity="other">Add %1$d strokes</item>
+    </plurals>
+    <string name="penalty_on_map">Penalty +%1$d</string>
     <string name="finish_tracking_title">Finish tracking?</string>
     <string name="finish_tracking_message">Your last shot ends here. Putts start from this spot.</string>
     <string name="action_finish_tracking">Finish tracking</string>
@@ -64,6 +71,7 @@
     </plurals>
     <string name="hole_score">Hole %1$d: %2$d</string>
     <string name="hole_score_detail">%1$d shots, %2$d putts</string>
+    <string name="hole_score_detail_penalty">%1$d shots, %2$d putts, %3$d penalty</string>
     <string name="done">Done</string>
     <string name="save_hole">Save hole</string>
     <string name="course_not_found">Course not found</string>

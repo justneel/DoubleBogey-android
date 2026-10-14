@@ -94,6 +94,10 @@ data class RoundViewState(
     val putts: Int = 2,
     /** True when the player swiped back from the panel that saves the hole. The map shows a Save score button to bring it back. */
     val greenPanelHidden: Boolean = false,
+    /** Penalty strokes added so far on the hole in play, for the map. */
+    val penaltyStrokes: Int = 0,
+    /** Penalty strokes on the hole, as the stepper shows them: the ones added so far on the hole, or what the player changed them to. */
+    val penalties: Int = 0,
     /** Strokes the player added to, or took off, the shots to the green with the stepper. */
     val strokeAdjustment: Int = 0,
     val confirm: ConfirmState? = null,
@@ -117,5 +121,5 @@ data class RoundViewState(
     val shotsToGreen: Int get() = (shotsOnHole + strokeAdjustment).coerceAtLeast(0)
 
     /** The score if the hole were saved now. */
-    val holeStrokes: Int get() = shotsToGreen + putts
+    val holeStrokes: Int get() = shotsToGreen + putts + penalties
 }
