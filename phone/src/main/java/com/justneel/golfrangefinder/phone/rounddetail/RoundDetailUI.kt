@@ -3,6 +3,7 @@ package com.justneel.golfrangefinder.phone.rounddetail
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -36,6 +37,7 @@ import com.justneel.golfrangefinder.shared.round.ShotRating
 class RoundDetailUI(
     private val viewModel: RoundDetailViewModel,
     private val onBack: () -> Unit,
+    private val onReplay: (roundId: String) -> Unit = {},
 ) {
     @Composable
     fun Content() {
@@ -77,6 +79,11 @@ class RoundDetailUI(
                     Modifier.padding(16.dp),
                     style = MaterialTheme.typography.titleMedium,
                 )
+            }
+            item {
+                Button(onClick = { onReplay(detail.roundId) }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+                    Text(stringResource(R.string.replay_round))
+                }
             }
             items(detail.holes, key = { it.holeRef }) { hole ->
                 ListItem(

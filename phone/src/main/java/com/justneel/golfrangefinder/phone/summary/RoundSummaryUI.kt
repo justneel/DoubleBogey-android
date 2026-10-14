@@ -22,6 +22,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -52,6 +53,7 @@ private val HeroBottom = Color(0xFF0A1A10)
 class RoundSummaryUI(
     private val viewModel: RoundSummaryViewModel,
     private val onDone: () -> Unit,
+    private val onReplay: (roundId: String) -> Unit = {},
 ) {
     @Composable
     fun Content() {
@@ -84,6 +86,9 @@ class RoundSummaryUI(
                     }
                 }
                 if (state.clubs.isNotEmpty()) Clubs(state.clubs)
+                OutlinedButton(onClick = { onReplay(state.roundId) }, Modifier.fillMaxWidth().height(50.dp)) {
+                    Text(stringResource(R.string.replay_round), fontWeight = FontWeight.SemiBold)
+                }
             }
         }
         Box(Modifier.fillMaxSize()) {

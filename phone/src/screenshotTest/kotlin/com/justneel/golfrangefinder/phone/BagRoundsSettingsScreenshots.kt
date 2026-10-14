@@ -124,6 +124,7 @@ fun RoundsEmpty() {
 @Composable
 fun RoundDetailScreen() {
     val detail = RoundDetail(
+        roundId = "r2",
         courseName = "Buchanan Fields Golf Course",
         totalStrokes = 9,
         holes = listOf(

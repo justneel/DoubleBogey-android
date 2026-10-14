@@ -40,6 +40,8 @@ import com.justneel.golfrangefinder.phone.scorecard.ScorecardUI
 import com.justneel.golfrangefinder.phone.scorecard.ScorecardViewModel
 import com.justneel.golfrangefinder.phone.summary.RoundSummaryUI
 import com.justneel.golfrangefinder.phone.summary.RoundSummaryViewModel
+import com.justneel.golfrangefinder.phone.replay.RoundReplayUI
+import com.justneel.golfrangefinder.phone.replay.RoundReplayViewModel
 import com.justneel.golfrangefinder.phone.rounddetail.RoundDetailUI
 import com.justneel.golfrangefinder.phone.rounddetail.RoundDetailViewModel
 import com.justneel.golfrangefinder.phone.rounds.RoundsUI
@@ -79,9 +81,9 @@ private fun PhoneApp() {
         val selectedTab = BottomTab.entries.firstOrNull { destination?.hasRoute(it.route()::class) == true }
         val showBottomBar = selectedTab != null
 
-        // The round screen draws the map edge to edge, and the summary starts with a dark header behind the status bar.
+        // The round screen and the replay draw the map edge to edge, and the summary starts with a dark header behind the status bar.
         // Both handle the system bars' insets themselves.
-        val showingRound = destination?.hasRoute(RoundRoute::class) == true
+        val showingRound = destination?.hasRoute(RoundRoute::class) == true || destination?.hasRoute(ReplayRoute::class) == true
         val handlesOwnInsets = showingRound || destination?.hasRoute(RoundSummaryRoute::class) == true
         // Those two screens have a dark background behind the status bar, so its icons are light there and dark everywhere else.
         StatusBarIcons(dark = !handlesOwnInsets)
@@ -133,7 +135,15 @@ private fun PhoneApp() {
                 }
                 composable<RoundDetailRoute> {
                     val viewModel: RoundDetailViewModel = hiltViewModel()
-                    RoundDetailUI(viewModel, onBack = { navController.popBackStack() }).Content()
+                    RoundDetailUI(
+                        viewModel,
+                        onBack = { navController.popBackStack() },
+                        onReplay = { navController.navigate(ReplayRoute(it)) },
+                    ).Content()
+                }
+                composable<ReplayRoute> {
+                    val viewModel: RoundReplayViewModel = hiltViewModel()
+                    RoundReplayUI(viewModel, onBack = { navController.popBackStack() }).Content()
                 }
                 composable<SettingsRoute> {
                     val viewModel: SettingsViewModel = hiltViewModel()
@@ -180,7 +190,11 @@ private fun PhoneApp() {
                 }
                 composable<RoundSummaryRoute> {
                     val viewModel: RoundSummaryViewModel = hiltViewModel()
-                    RoundSummaryUI(viewModel, onDone = { navController.popBackStack(HomeRoute, inclusive = false) }).Content()
+                    RoundSummaryUI(
+                        viewModel,
+                        onDone = { navController.popBackStack(HomeRoute, inclusive = false) },
+                        onReplay = { navController.navigate(ReplayRoute(it)) },
+                    ).Content()
                 }
             }
         }

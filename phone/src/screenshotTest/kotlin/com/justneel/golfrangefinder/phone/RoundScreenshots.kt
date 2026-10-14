@@ -16,6 +16,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.android.tools.screenshot.PreviewTest
+import com.justneel.golfrangefinder.phone.replay.ReplayClub
+import com.justneel.golfrangefinder.phone.replay.ReplayHole
+import com.justneel.golfrangefinder.phone.replay.RoundReplayUI
+import com.justneel.golfrangefinder.phone.replay.RoundReplayViewState
 import com.justneel.golfrangefinder.phone.round.ClubOption
 import com.justneel.golfrangefinder.phone.round.ConfirmState
 import com.justneel.golfrangefinder.phone.round.ConfirmStep
@@ -27,6 +31,11 @@ import com.justneel.golfrangefinder.phone.round.SheetColor
 import com.justneel.golfrangefinder.phone.round.SimulationPad
 import com.justneel.golfrangefinder.shared.club.ClubBag
 import com.justneel.golfrangefinder.shared.geo.Geo
+import com.justneel.golfrangefinder.shared.geo.LatLng
+import com.justneel.golfrangefinder.shared.round.HoleReplay
+import com.justneel.golfrangefinder.shared.round.HoleScore
+import com.justneel.golfrangefinder.shared.round.Shot
+import com.justneel.golfrangefinder.shared.round.ShotRating
 import kotlin.math.roundToInt
 
 private val clubs = ClubBag.Default.clubs.map { ClubOption(it.id, it.name, it.shortName) }
@@ -237,3 +246,45 @@ fun RoundBallIsHere() {
 @Preview(name = "Round, close to the green", device = PHONE)
 @Composable
 fun RoundCloseToTheGreen() = Round(playing(1, fraction = 0.985, shots = 2).copy(closeToGreen = true, canMarkBall = true))
+
+/** The replay of hole 3, with a drive, an approach, and a chip, [progress] of the way through. */
+private fun replaying(progress: Double): RoundReplayViewState {
+    val hole = Fixtures.course.holes.first { it.ref == 3 }
+    val length = Geo.polylineLengthMeters(hole.line)
+    val drive = hole.pointAlong(length * 0.5)
+    val approach = hole.pointAlong(length * 0.9)
+    val pin = hole.pin ?: hole.pointAlong(length)
+    fun shot(n: Int, club: String, from: LatLng, to: LatLng, rating: ShotRating = ShotRating.Good) =
+        Shot(3, n, club, rating, from, 1_759_500_000_000L + n * 240_000L, Geo.distanceYards(from, to).roundToInt(), to)
+    val score = HoleScore(
+        3, listOf(shot(1, "driver", hole.tee, drive), shot(2, "6i", drive, approach, ShotRating.Bad), shot(3, "pw", approach, pin)),
+        putts = 2, par = 4,
+    )
+    return RoundReplayViewState(
+        loading = false,
+        holes = Fixtures.course.holes.map { h ->
+            val s = if (h.ref == 3) score else HoleScore(h.ref, emptyList(), putts = 2, par = 4)
+            ReplayHole(h, s, HoleReplay.of(h, s))
+        },
+        holeIndex = Fixtures.course.holes.indexOfFirst { it.ref == 3 },
+        progress = progress,
+        playing = true,
+        clubs = ClubBag.Default.clubs.associate { it.id to ReplayClub(it.name, it.shortName) },
+        imagery = sampleImagery(3),
+    )
+}
+
+@PreviewTest
+@Preview(name = "Replay, the drive in the air", device = PHONE)
+@Composable
+fun ReplayDriveInTheAir() = PhonePreview { RoundReplayUI(unused(), onBack = {}).Content(replaying(0.35)) }
+
+@PreviewTest
+@Preview(name = "Replay, second shot", device = PHONE)
+@Composable
+fun ReplaySecondShot() = PhonePreview { RoundReplayUI(unused(), onBack = {}).Content(replaying(1.5)) }
+
+@PreviewTest
+@Preview(name = "Replay, hole finished", device = PHONE)
+@Composable
+fun ReplayHoleFinished() = PhonePreview { RoundReplayUI(unused(), onBack = {}).Content(replaying(3.4).copy(playing = false)) }

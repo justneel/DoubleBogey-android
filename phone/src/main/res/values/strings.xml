@@ -292,4 +292,14 @@
     <string name="avg_yards">%1$d yd</string>
     <string name="done">Done</string>
     <string name="round_not_found">That round isn\'t saved.</string>
+    <string name="replay_round">Replay round</string>
+    <string name="replay_play">Play</string>
+    <string name="replay_pause">Pause</string>
+    <string name="replay_unavailable">This round can\'t be replayed. Its course isn\'t on this phone, and it couldn\'t be downloaded.</string>
+    <string name="replay_shot_title">Shot %1$d of %2$d · %3$s</string>
+    <string name="replay_shot_detail">%1$s · %2$s</string>
+    <string name="replay_hole_result">Hole %1$d · %2$s</string>
+    <string name="replay_hole_strokes">%1$s · %2$s</string>
+    <string name="replay_no_shots">No shots were recorded on this hole.</string>
+    <string name="replay_position">Position in the hole</string>
 </resources>

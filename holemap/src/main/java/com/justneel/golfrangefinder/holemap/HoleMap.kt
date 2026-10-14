@@ -108,6 +108,8 @@ fun HoleMap(
     plainStyle: PlainMapStyle = PlainMapStyle.Bright,
     /** Draws the player as a green navigation arrow pointing up, which is the way they face while the map turns with them, in place of the position dot. */
     playerArrow: Boolean = false,
+    /** False to leave the player off the map, such as when it replays a round and only the ball moves. */
+    showPlayer: Boolean = true,
 ) {
     val textMeasurer = rememberTextMeasurer()
     val currentView by rememberUpdatedState(view)
@@ -370,6 +372,7 @@ fun HoleMap(
 
         // The player: a halo for GPS uncertainty, then the position dot.
         val player = scene.player.px()
+        if (!showPlayer) return@Canvas
         drawCircle(GolfColors.Player.copy(alpha = 0.28f), radius = scene.accuracyRadius.toFloat() * zScale, center = player)
         if (playerArrow) {
             // Like a navigation app: a filled arrow with a notch at the back, pointing up, with a white edge and a shadow.

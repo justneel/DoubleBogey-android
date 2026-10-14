@@ -27,6 +27,7 @@ data class ClubUse(val clubName: String, val shots: Int, val averageYards: Int?)
 data class RoundSummaryViewState(
     val loading: Boolean = true,
     val notFound: Boolean = false,
+    val roundId: String = "",
     val courseName: String? = null,
     val startedAtMs: Long = 0L,
     val durationMinutes: Int? = null,
@@ -70,6 +71,7 @@ class RoundSummaryViewModel @Inject constructor(
         val longest = shots.filter { it.measuredDistanceYards != null }.maxByOrNull { it.measuredDistanceYards!! }
         return RoundSummaryViewState(
             loading = false,
+            roundId = round.id,
             courseName = round.courseName,
             startedAtMs = round.startedAtMs,
             // A round under a minute long has no duration worth showing.

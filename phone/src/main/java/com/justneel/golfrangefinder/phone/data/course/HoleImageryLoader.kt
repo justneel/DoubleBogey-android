@@ -19,6 +19,12 @@ interface HoleImageryLoader {
     /** The image of the whole course, or null if the phone doesn't have its tiles (yet). */
     suspend fun overview(courseId: Long): HoleImagery?
 
+    /** Like [forHole], but downloads the tiles if the phone doesn't have them, as a replay of a finished round needs. */
+    suspend fun downloadHole(courseId: Long, holeRef: Int): HoleImagery? = forHole(courseId, holeRef)
+
+    /** Deletes what [downloadHole] saved, once the replay is closed. */
+    suspend fun discardDownloads(courseId: Long) = Unit
+
     /** Emits each time more imagery becomes available, which is when a map that had none can ask again. */
     val updates: Flow<Unit> get() = emptyFlow()
 }
@@ -48,6 +54,19 @@ class DecodingHoleImageryLoader @Inject constructor(
         val built = courseImagery.image(courseId, holeRef) ?: return null
         synchronized(cache) { cache[key] = built }
         return built
+    }
+
+    override suspend fun downloadHole(courseId: Long, holeRef: Int): HoleImagery? {
+        forHole(courseId, holeRef)?.let { return it }
+        if (!appSettings.settings.first().aerialImagery) return null
+        val built = courseImagery.downloadHole(courseId, holeRef) ?: return null
+        synchronized(cache) { cache["$courseId/$holeRef"] = built }
+        return built
+    }
+
+    override suspend fun discardDownloads(courseId: Long) {
+        synchronized(cache) { cache.keys.removeAll { it.startsWith("$courseId/") } }
+        courseImagery.discardDownloads(courseId)
     }
 
     /** The course-wide image is big, and one course is in play at a time, so only one stays decoded. */

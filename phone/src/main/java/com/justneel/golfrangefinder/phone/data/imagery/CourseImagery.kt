@@ -57,6 +57,15 @@ interface CourseImagery {
     /** The same image as JPEG bytes, for the watch. */
     suspend fun encoded(courseId: Long, ref: Int): StoredImagery?
 
+    /**
+     * Downloads the tiles of one hole's image, for a replay of a round that is over, and returns the image. Null when
+     * aerial images are off in Settings, or a tile couldn't be fetched. It doesn't touch the round in progress.
+     */
+    suspend fun downloadHole(courseId: Long, ref: Int): HoleImagery? = null
+
+    /** Deletes the tiles [downloadHole] saved. A round in progress on the same course keeps its own. */
+    suspend fun discardDownloads(courseId: Long) = Unit
+
     /** Stops downloading and deletes the course's tiles. In a debug build with "Keep the last course's map tiles" on, they stay. */
     suspend fun end(courseId: Long)
 }
@@ -148,6 +157,23 @@ class TileCourseImagery @Inject constructor(
         val layout = ImageryPlan.layout(course, ref) ?: return@withContext null
         if (!layout.tiles.all { isSaved(courseId, it) }) return@withContext null
         runCatching { TileMosaics.build(layout) { store.read(courseId, it) } }.getOrNull()
+    }
+
+    override suspend fun downloadHole(courseId: Long, ref: Int): HoleImagery? = withContext(ioDispatcher) {
+        if (!appSettings.settings.first().aerialImagery) return@withContext null
+        val course = courseRepository.get(courseId) ?: return@withContext null
+        val layout = ImageryPlan.layout(course, ref) ?: return@withContext null
+        val gate = Semaphore(PARALLEL_FETCHES)
+        coroutineScope {
+            layout.tiles.filterNot { isSaved(courseId, it) }.map { tile -> async { gate.withPermit { fetch(courseId, tile) } } }.awaitAll()
+        }
+        image(courseId, ref)
+    }
+
+    override suspend fun discardDownloads(courseId: Long) {
+        if (readyFlow.value.courseId == courseId) return
+        val keep = BuildConfig.DEBUG && appSettings.settings.first().keepCourseTiles
+        if (!keep) withContext(ioDispatcher) { store.delete(courseId) }
     }
 
     override suspend fun encoded(courseId: Long, ref: Int): StoredImagery? = withContext(ioDispatcher) {

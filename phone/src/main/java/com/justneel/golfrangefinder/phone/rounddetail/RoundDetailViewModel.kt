@@ -38,6 +38,7 @@ data class HoleResultRow(
 )
 
 data class RoundDetail(
+    val roundId: String,
     val courseName: String?,
     val totalStrokes: Int,
     val holes: List<HoleResultRow>,
@@ -77,6 +78,7 @@ class RoundDetailViewModel @Inject constructor(
 
     /** Names clubs from the bag, then from the standard clubs (a shot may use a club since removed from the bag). */
     private fun toDetail(round: Round, bag: ClubBag) = RoundDetail(
+        roundId = round.id,
         courseName = round.courseName,
         totalStrokes = round.totalStrokes,
         holes = round.holes.map { hole ->
