@@ -6,6 +6,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.justneel.golfrangefinder.shared.club.ClubBag
 import com.justneel.golfrangefinder.holemap.ShotMarker
+import com.justneel.golfrangefinder.shared.geo.CourseOverGround
+import com.justneel.golfrangefinder.shared.geo.FacingTracker
 import com.justneel.golfrangefinder.shared.geo.Geo
 import com.justneel.golfrangefinder.shared.model.Hole
 import com.justneel.golfrangefinder.shared.scene.HoleScene
@@ -236,11 +238,30 @@ class RoundViewModel @Inject constructor(
         if (uiStateFlow.value.nextTee != null) publish()
     }
 
-    /** The compass points to magnetic north. Maps use true north, so add the local declination. */
+    /** The last few seconds of GPS fixes, for the way the player is walking. */
+    private val recentFixes = ArrayDeque<CourseOverGround.Fix>()
+
+    private fun trackPosition(position: LatLng?) {
+        if (position == null || recentFixes.lastOrNull()?.position == position) return
+        val now = System.currentTimeMillis()
+        recentFixes.addLast(CourseOverGround.Fix(position, now))
+        while (recentFixes.isNotEmpty() && now - recentFixes.first().timestampMs > CourseOverGround.WINDOW_MS) recentFixes.removeFirst()
+    }
+
+    private val facingTracker = FacingTracker()
+
+    /**
+     * The way the player faces, for a map that turns with them (see [FacingTracker]). While they walk, it's the way they are going,
+     * from the GPS track, because the compass points where the top of the watch points, which on a wrist isn't the way they walk.
+     * Once they stop, that direction stays in front of them and the compass only says how far they have turned since. The compass
+     * points to magnetic north, and maps use true north, so it adds the local declination.
+     */
     private fun trueHeading(position: LatLng): Double? {
-        val magnetic = magneticHeading ?: return null
-        val declination = GeomagneticField(position.lat.toFloat(), position.lon.toFloat(), 0f, System.currentTimeMillis()).declination
-        return ((magnetic + declination + 360f) % 360f).toDouble()
+        val compass = magneticHeading?.let { magnetic ->
+            val declination = GeomagneticField(position.lat.toFloat(), position.lon.toFloat(), 0f, System.currentTimeMillis()).declination
+            ((magnetic + declination + 360f) % 360f).toDouble()
+        }
+        return facingTracker.facing(CourseOverGround.bearingDegrees(recentFixes.toList()), compass)
     }
 
     // --- State plumbing ---
@@ -279,6 +300,7 @@ class RoundViewModel @Inject constructor(
         val hole = state.currentHole
         val tracking = sessionState.tracking
         val position = tracking.position
+        trackPosition(position)
         val confirm = buildConfirmState(state, tracking)
         // While a swing is being confirmed the map isn't on screen, so a new GPS fix doesn't rebuild it.
         val confirming = confirm != null && uiStateFlow.value.confirm != null && uiStateFlow.value.holeRef == hole.ref
@@ -424,7 +446,11 @@ class RoundViewModel @Inject constructor(
         if (!state.complete && !tracking.onGreen && Geo.distanceMeters(position, WalkLayout.teePoint(hole, position)) <= HoleTracker.ARRIVE_AT_TEE_METERS) {
             arrivedAtTeeOf = hole.ref
         }
-        if (arrivedAtTeeOf == hole.ref || !HoleTracker.isWalkingToTee(LiveRound(state, tracking))) return null
+        if (arrivedAtTeeOf == hole.ref || !HoleTracker.isWalkingToTee(LiveRound(state, tracking))) {
+            // Not walking to a tee: the next walk starts from what its own track says, not from the last one's direction.
+            facingTracker.reset()
+            return null
+        }
         return NextTeeState(
             holeRef = hole.ref,
             par = hole.par,
