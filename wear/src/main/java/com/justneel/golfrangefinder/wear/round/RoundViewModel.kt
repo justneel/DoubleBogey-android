@@ -304,6 +304,7 @@ class RoundViewModel @Inject constructor(
             shots = state.shots.size,
             scene = scene,
             measure = if (confirming) uiStateFlow.value.measure else scene?.let { s -> measureOf(s, hole, tracking.position) },
+            cardYards = state.course.cardYards(state.teeId, hole.ref),
             yardsToPin = position?.let { Geo.distanceYards(it, hole.pin ?: hole.green?.let(Geo::centroid) ?: hole.line.last()).roundToInt() },
             ball = scene?.let { s -> tracking.ballAt?.let { s.placement.toScreen(it) } },
             shotMarkers = scene?.let { s -> state.shots.map { shot -> ShotMarker(s.placement.toScreen(shot.from), bag.find(shot.clubId)?.shortName ?: shot.clubId) } }.orEmpty(),

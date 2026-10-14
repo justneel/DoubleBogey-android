@@ -96,9 +96,14 @@ data class RoundViewState(
     val ball: ScreenPoint? = null,
     /** How far the player is from the pin, or from the middle of the green when the pin isn't mapped. Null until there's a position. */
     val yardsToPin: Int? = null,
+    /** The yardage the course's scorecard prints for this hole from the tee being played. Null when there's no scorecard. */
+    val cardYards: Int? = null,
     /** A spot the player tapped on the map, with the distances to it. Null when nothing is being measured. */
     val measure: MapMeasure? = null,
 ) {
     /** The stroke the player is about to hit. */
     val strokeNumber: Int get() = shots + 1
+
+    /** The scorecard's yardage, until the first shot is taken: at the tee, that is what the player wants to know. */
+    val cardYardsAtTee: Int? get() = cardYards.takeIf { shots == 0 }
 }

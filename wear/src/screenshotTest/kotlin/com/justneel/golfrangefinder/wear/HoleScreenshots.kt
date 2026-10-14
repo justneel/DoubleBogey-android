@@ -23,6 +23,23 @@ fun HoleOnTheTee() {
 }
 
 @PreviewTest
+@Preview(name = "Hole 1 on the tee, with the scorecard's yardage", device = ROUND_WATCH)
+@Composable
+fun HoleOnTheTeeWithScorecardYards() {
+    val hole = Fixtures.hole(1)
+    val scene = HoleLayout.build(hole, hole.tee)
+    WatchPreview {
+        HoleUI(
+            state = RoundViewState(
+                loading = false, holeRef = 1, holePar = (hole.par ?: 4), scene = scene, imagery = Fixtures.imagery(hole.ref), hasGpsFix = true,
+                yardsToPin = 351, cardYards = 355,
+            ),
+            scene = scene,
+        )
+    }
+}
+
+@PreviewTest
 @Preview(name = "Hole 1, par unknown", device = ROUND_WATCH)
 @Composable
 fun HoleWithoutPar() {

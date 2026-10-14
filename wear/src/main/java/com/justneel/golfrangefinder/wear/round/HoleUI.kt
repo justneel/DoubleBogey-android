@@ -154,6 +154,7 @@ fun HoleUI(
         HoleInfoList(
             state.holeRef, state.holePar,
             yardsToPin = state.yardsToPin,
+            cardYards = state.cardYardsAtTee,
             strokeNumber = state.strokeNumber.takeIf { state.shots > 0 },
             lastShotYards = state.lastShotYards.takeIf { state.shots > 0 },
             modifier = Modifier.align(Alignment.CenterStart).padding(start = 8.dp),

@@ -454,7 +454,8 @@ class RoundViewModel @Inject constructor(
             hole = viewed,
             holeRef = viewed.ref,
             par = viewed.par,
-            lengthYards = viewed.lengthYards.roundToInt(),
+            // The yardage the course prints, when the round has its scorecard, and otherwise the length of the mapped hole.
+            lengthYards = round.course.cardYards(round.teeId, viewed.ref) ?: viewed.lengthYards.roundToInt(),
             isCurrentHole = viewed.ref == playing.ref,
             editingPastHole = editing,
             currentHoleRef = playing.ref,
