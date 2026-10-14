@@ -14,8 +14,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Courses on the watch. Courses the phone sent are files in the app's storage. The courses in
- * `assets/courses` ship with the app, and a course from the phone replaces a bundled one with the same ID.
+ * Courses on the watch: the ones the phone sent, as files in the app's storage.
  */
 @Singleton
 class LocalCourseRepository @Inject constructor(
@@ -43,22 +42,13 @@ class LocalCourseRepository @Inject constructor(
         }
     }
 
-    /** Courses from the phone first, newest first, then the bundled ones. */
+    /** Courses from the phone, newest first. */
     private suspend fun load(): List<Course> = withContext(ioDispatcher) {
         lock.withLock {
-            val synced = directory.listFiles { f -> f.extension == "json" }.orEmpty()
+            directory.listFiles { f -> f.extension == "json" }.orEmpty()
                 .sortedByDescending { it.lastModified() }
                 .mapNotNull { file -> runCatching { CourseJson.decode(file.readText()) }.getOrNull() }
-            val bundled = context.assets.list(ASSET_DIR).orEmpty().filter { it.endsWith(".json") }.mapNotNull { name ->
-                runCatching {
-                    CourseJson.decode(context.assets.open("$ASSET_DIR/$name").bufferedReader().use { it.readText() })
-                }.getOrNull()
-            }
-            (synced + bundled).distinctBy { it.osmId }
+                .distinctBy { it.osmId }
         }
-    }
-
-    private companion object {
-        const val ASSET_DIR = "courses"
     }
 }

@@ -15,12 +15,21 @@ import com.justneel.golfrangefinder.phone.home.RecentRound
 import com.justneel.golfrangefinder.phone.ui.BottomTab
 import com.justneel.golfrangefinder.phone.ui.GolfBottomBar
 
+private val round = Fixtures.round
+
 private val recent = listOf(
-    RecentRound("r1", "Buchanan Fields", 1_759_400_000_000L, holes = 9, strokes = 42, putts = 17, scoreToPar = 6),
-    RecentRound("r2", "Buchanan Fields", 1_758_800_000_000L, holes = 9, strokes = 39, putts = 15, scoreToPar = 3),
+    RecentRound(round.id, "Franklin Canyon", round.startedAtMs, holes = round.holes.size, strokes = round.totalStrokes, putts = round.totalPutts, scoreToPar = round.scoreToPar),
 )
 
-private val stats = HomeStats(averageStrokes = 41.7, bestStrokes = 38, bestToPar = 2, roundsThisYear = 12)
+private val stats = HomeStats(averageStrokes = round.totalStrokes.toDouble(), bestStrokes = round.totalStrokes, bestToPar = round.scoreToPar, roundsThisYear = 1)
+
+/** The round in progress after three holes of the real round, with the fourth next. */
+private val live = round.holes.take(3).let { played ->
+    LiveRound(
+        "Franklin Canyon", holeRef = 4, par = Fixtures.par(4), holesDone = 3, strokes = played.sumOf { it.strokes },
+        putts = played.sumOf { it.putts }, scoreToPar = played.sumOf { it.strokes - it.par!! },
+    )
+}
 
 /** The screen above the bottom bar, as the app lays it out. */
 @Composable
@@ -47,7 +56,7 @@ fun HomeRoundInProgress() = WithBottomBar(BottomTab.Home, roundInProgress = true
     home().Content(
         HomeViewState(
             loading = false, watchConnected = true, stats = stats, recentRounds = recent,
-            liveRound = LiveRound("Buchanan Fields", holeRef = 4, par = 4, holesDone = 3, strokes = 13, putts = 5, scoreToPar = 2),
+            liveRound = live,
         ),
     )
 }

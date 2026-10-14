@@ -4,13 +4,15 @@ import androidx.compose.runtime.Composable
 import androidx.wear.compose.material3.AppScaffold
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.graphics.Paint
-import android.graphics.RadialGradient
-import android.graphics.Shader
+import android.graphics.BitmapFactory
 import androidx.compose.ui.graphics.asImageBitmap
 import com.justneel.golfrangefinder.holemap.HoleImagery
 import com.justneel.golfrangefinder.shared.imagery.ImageryPlan
-import kotlin.random.Random
+import com.justneel.golfrangefinder.shared.imagery.OVERVIEW_IMAGERY_REF
+import com.justneel.golfrangefinder.shared.round.HoleScore
+import com.justneel.golfrangefinder.shared.round.Round
+import com.justneel.golfrangefinder.shared.round.RoundJson
+import kotlinx.serialization.json.Json
 import com.justneel.golfrangefinder.shared.club.ClubBag
 import com.justneel.golfrangefinder.shared.geo.Geo
 import com.justneel.golfrangefinder.shared.geo.LatLng
@@ -24,50 +26,62 @@ import java.io.File
 /** The watch the previews draw on: a large round screen, like the Wear_Round emulator. */
 const val ROUND_WATCH = "id:wearos_large_round"
 
-/** Sample data for the previews: the course that ships with the watch app, and a made-up aerial image. */
+/**
+ * Sample data for the previews: Franklin Canyon Golf Course and the round played there on 13 October 2026, as the phone
+ * saved them, with the aerial tiles it downloaded. They live in `fixtures/franklin-canyon` at the top of the repository.
+ */
 object Fixtures {
     /** Gradle runs the screenshot tests from the module's folder. */
-    private val assets = File("src/main/assets")
+    private val dir = File("../fixtures/franklin-canyon")
 
-    val course: Course by lazy { CourseJson.decode(File(assets, "courses/buchanan-fields.json").readText()) }
+    val course: Course by lazy { CourseJson.decode(File(dir, "course.json").readText()) }
+
+    /** The round, with every shot's club, rating, and where it was hit. */
+    val round: Round by lazy { RoundJson.decode(File(dir, "round.json").readText()) }
+
+    /** The clubs in the bag on the day. */
+    val bag: ClubBag by lazy { Json { ignoreUnknownKeys = true }.decodeFromString(ClubBag.serializer(), File(dir, "bag.json").readText()) }
+
+    /** The saved score of hole [ref]. */
+    fun score(ref: Int): HoleScore = round.holes.first { it.holeRef == ref }
+
+    /** Where the player stood for shot [stroke] of hole [ref], one-based. */
+    fun shotFrom(ref: Int, stroke: Int): LatLng = score(ref).shots[stroke - 1].from
+
+    private val imageryCache = HashMap<Int, HoleImagery>()
 
     /**
-     * A made-up aerial image of one hole: soft mown grass, over the area a real image covers.
-     * It stands in for the real thing, which comes from the phone's tiles and isn't kept in the repository.
+     * The aerial image of hole [ref], or of the whole course for [OVERVIEW_IMAGERY_REF], cut from the tiles the phone saved.
      */
-    fun imagery(holeRef: Int): HoleImagery {
-        val bounds = ImageryPlan.holeLayout(hole(holeRef)).bounds
-        val width = 600
-        val height = (width.toDouble() * bounds.height / bounds.width).toInt().coerceAtLeast(1)
-        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    fun imagery(ref: Int): HoleImagery = imageryCache.getOrPut(ref) {
+        val layout = checkNotNull(ImageryPlan.layout(course, ref)) { "No image $ref" }
+        val bitmap = Bitmap.createBitmap(layout.bounds.width, layout.bounds.height, Bitmap.Config.RGB_565)
         val canvas = Canvas(bitmap)
-        canvas.drawColor(0xFF4A7A3A.toInt())
-        val random = Random(holeRef)
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        // Broad, soft patches of lighter and darker turf, with no edges, like mown grass seen from above.
-        repeat(70) {
-            val radius = 40f + random.nextFloat() * 90f
-            val x = random.nextFloat() * width
-            val y = random.nextFloat() * height
-            val tone = if (random.nextBoolean()) 0xFF6E9A4C.toInt() else 0xFF2F5A2A.toInt()
-            paint.shader = RadialGradient(x, y, radius, (tone and 0x00FFFFFF) or 0x40000000, tone and 0x00FFFFFF, Shader.TileMode.CLAMP)
-            canvas.drawCircle(x, y, radius, paint)
+        layout.tiles.forEach { tile ->
+            val file = File(dir, "tiles/${tile.z}/${tile.x}/${tile.y}.jpg")
+            if (!file.exists()) return@forEach
+            val (left, top) = layout.originOf(tile)
+            val bytes = file.readBytes()
+            canvas.drawBitmap(BitmapFactory.decodeByteArray(bytes, 0, bytes.size), left.toFloat(), top.toFloat(), null)
         }
-        paint.shader = null
-        // Fine, faint flecks for the grain of the grass.
-        repeat(5000) {
-            paint.color = listOf(0x206E9A4C, 0x20357030, 0x18A0BF78)[random.nextInt(3)]
-            canvas.drawCircle(random.nextFloat() * width, random.nextFloat() * height, 0.8f + random.nextFloat() * 1.8f, paint)
-        }
-        return HoleImagery(bitmap.asImageBitmap(), bounds.copy(width = width, height = height))
+        HoleImagery(bitmap.asImageBitmap(), layout.bounds)
     }
 
     fun hole(ref: Int): Hole = course.holes.first { it.ref == ref }
 
+    /** A spot [meters] from the pin of [hole], back toward the tee. */
+    fun nearPin(hole: Hole, meters: Double): LatLng {
+        val pin = hole.pin ?: hole.line.last()
+        return Geo.destination(pin, Geo.bearingDegrees(pin, hole.tee), meters)
+    }
+
+    /** Whole yards from [from] to the pin of [hole]. */
+    fun yardsToPin(hole: Hole, from: LatLng): Int = Geo.distanceYards(from, hole.pin ?: hole.line.last()).toInt()
+
     /** A spot [fraction] of the way along the hole from the tee to the green. */
     fun along(hole: Hole, fraction: Double): LatLng = hole.pointAlong(Geo.polylineLengthMeters(hole.line) * fraction)
 
-    val clubs: List<ClubOption> = ClubBag.Default.clubs.map { ClubOption(it.id, it.name, it.shortName) }
+    val clubs: List<ClubOption> = bag.clubs.map { ClubOption(it.id, it.name, it.shortName) }
 }
 
 /** Draws [content] the way the app does: with the theme and the scaffold the screens expect. */

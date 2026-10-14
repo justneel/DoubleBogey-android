@@ -8,6 +8,17 @@ import com.justneel.golfrangefinder.phone.ui.theme.GolfRangefinderTheme
 import com.justneel.golfrangefinder.shared.model.Course
 import com.justneel.golfrangefinder.shared.model.CourseCoverage
 import com.justneel.golfrangefinder.shared.model.CourseJson
+import com.justneel.golfrangefinder.shared.model.Hole
+import com.justneel.golfrangefinder.shared.club.Club
+import com.justneel.golfrangefinder.shared.club.ClubBag
+import kotlinx.serialization.json.Json
+import com.justneel.golfrangefinder.shared.geo.LatLng
+import com.justneel.golfrangefinder.shared.imagery.ImageryPlan
+import com.justneel.golfrangefinder.shared.round.HoleScore
+import com.justneel.golfrangefinder.shared.round.Round
+import com.justneel.golfrangefinder.shared.round.RoundJson
+import com.justneel.golfrangefinder.holemap.HoleImagery
+import com.justneel.golfrangefinder.phone.data.imagery.TileMosaics
 import androidx.compose.ui.graphics.asImageBitmap
 import java.io.File
 import kotlin.math.roundToInt
@@ -15,20 +26,48 @@ import kotlin.math.roundToInt
 /** The phone the previews draw on. */
 const val PHONE = "id:pixel_7"
 
-/** Sample data for the previews: the course that ships with the phone app. */
+/**
+ * Sample data for the previews: Franklin Canyon Golf Course and the round played there on 13 October 2026, as the phone
+ * saved them, with the aerial tiles it downloaded. They live in `fixtures/franklin-canyon` at the top of the repository.
+ */
 object Fixtures {
     /** Gradle runs the screenshot tests from the module's folder. */
-    val course: Course by lazy { CourseJson.decode(File("src/screenshotTest/fixtures/buchanan-fields.json").readText()) }
+    private val dir = File("../fixtures/franklin-canyon")
+
+    val course: Course by lazy { CourseJson.decode(File(dir, "course.json").readText()) }
+
+    /** The round, with every shot's club, rating, and where it was hit. */
+    val round: Round by lazy { RoundJson.decode(File(dir, "round.json").readText()) }
+
+    /** The clubs in the bag on the day. */
+    val bag: ClubBag by lazy { Json { ignoreUnknownKeys = true }.decodeFromString(ClubBag.serializer(), File(dir, "bag.json").readText()) }
+
+    /** The club with this id, from the bag first. */
+    fun club(id: String): Club? = bag.find(id) ?: ClubBag.Default.find(id)
+
+    fun hole(ref: Int): Hole = course.holes.first { it.ref == ref }
+
+    /** The saved score of hole [ref]. */
+    fun score(ref: Int): HoleScore = round.holes.first { it.holeRef == ref }
+
+    /** Where the player stood for shot [stroke] of hole [ref], one-based. */
+    fun shotFrom(ref: Int, stroke: Int): LatLng = score(ref).shots[stroke - 1].from
+
+    /** The scorecard's par of hole [ref]. */
+    fun par(ref: Int): Int = hole(ref).par ?: 4
+
+    private val imageryCache = HashMap<Int, HoleImagery?>()
+
+    /** The aerial image of hole [ref], or of the whole course for [OVERVIEW_IMAGERY_REF], cut from the saved tiles the way the phone does. */
+    fun imagery(ref: Int): HoleImagery = imageryCache.getOrPut(ref) {
+        val layout = ImageryPlan.layout(course, ref) ?: return@getOrPut null
+        TileMosaics.build(layout) { tile -> File(dir, "tiles/${tile.z}/${tile.x}/${tile.y}.jpg").takeIf { it.exists() }?.readBytes() }
+    }!!
 
     /** What the course detail screen shows for [course], built the way the view model builds it. */
     val courseDetailWithTees: CourseDetail by lazy {
         courseDetail.copy(
-            tees = listOf(
-                TeeChoice("black", "Black", null, 6914, 72),
-                TeeChoice("blue", "Blue", null, 6513, 72),
-                TeeChoice("white", "White", null, 6052, 72),
-                TeeChoice("maroon", "Maroon", "w", 4872, 71),
-            ),
+            tees = course.scorecard!!.tees.map { TeeChoice(it.id, it.name, it.gender, it.totalYards, it.par) },
         )
     }
 
@@ -66,33 +105,5 @@ fun <T> allocateWithoutConstructor(type: Class<T>): T {
     return unsafeClass.getMethod("allocateInstance", Class::class.java).invoke(unsafe, type) as T
 }
 
-/**
- * A made-up aerial image of one hole of the sample course: soft mown grass, over the area a real
- * image covers. The real ones come from the phone's tiles and aren't kept in the repository.
- */
-fun sampleImagery(holeRef: Int): com.justneel.golfrangefinder.holemap.HoleImagery {
-    val bounds = com.justneel.golfrangefinder.shared.imagery.ImageryPlan.holeLayout(Fixtures.course.holes.first { it.ref == holeRef }).bounds
-    val width = 600
-    val height = (width.toDouble() * bounds.height / bounds.width).toInt().coerceAtLeast(1)
-    val bitmap = android.graphics.Bitmap.createBitmap(width, height, android.graphics.Bitmap.Config.ARGB_8888)
-    val canvas = android.graphics.Canvas(bitmap)
-    canvas.drawColor(0xFF4A7A3A.toInt())
-    val random = kotlin.random.Random(holeRef)
-    val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
-    // Broad, soft patches of lighter and darker turf, with no edges, like mown grass seen from above.
-    repeat(70) {
-        val radius = 40f + random.nextFloat() * 90f
-        val x = random.nextFloat() * width
-        val y = random.nextFloat() * height
-        val tone = if (random.nextBoolean()) 0xFF6E9A4C.toInt() else 0xFF2F5A2A.toInt()
-        paint.shader = android.graphics.RadialGradient(x, y, radius, (tone and 0x00FFFFFF) or 0x40000000, tone and 0x00FFFFFF, android.graphics.Shader.TileMode.CLAMP)
-        canvas.drawCircle(x, y, radius, paint)
-    }
-    paint.shader = null
-    // Fine, faint flecks for the grain of the grass.
-    repeat(5000) {
-        paint.color = listOf(0x206E9A4C, 0x20357030, 0x18A0BF78)[random.nextInt(3)]
-        canvas.drawCircle(random.nextFloat() * width, random.nextFloat() * height, 0.8f + random.nextFloat() * 1.8f, paint)
-    }
-    return com.justneel.golfrangefinder.holemap.HoleImagery(bitmap.asImageBitmap(), bounds.copy(width = width, height = height))
-}
+/** The aerial image of hole [holeRef] of the sample course. */
+fun sampleImagery(holeRef: Int): HoleImagery = Fixtures.imagery(holeRef)

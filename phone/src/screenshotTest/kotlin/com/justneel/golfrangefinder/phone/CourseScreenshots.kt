@@ -53,7 +53,7 @@ fun CourseDetailDark() {
 }
 
 private val nearby = listOf(
-    CourseSummaryDto(1L, "Buchanan Fields Golf Course", LatLng(37.98, -122.06), holeCount = 9, hasScorecard = true, distanceMeters = 1_800.0),
+    CourseSummaryDto(Fixtures.course.osmId, "Franklin Canyon Golf Course", LatLng(38.0036, -122.2165), holeCount = 18, hasScorecard = true, distanceMeters = 1_800.0),
     CourseSummaryDto(2L, "Diablo Creek Golf Course", LatLng(37.97, -122.01), holeCount = 18, hasScorecard = false, distanceMeters = 6_400.0),
     CourseSummaryDto(3L, "Pine Meadow Executive Course", LatLng(37.95, -122.0), holeCount = 9, hasScorecard = false, distanceMeters = 9_100.0),
     CourseSummaryDto(4L, "Half Moon Bay Golf Links - The Ocean Course", LatLng(37.43, -122.43), holeCount = 0, hasScorecard = true, mapped = false, distanceMeters = 9_800.0),

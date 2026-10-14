@@ -40,23 +40,42 @@ import com.justneel.golfrangefinder.shared.round.Shot
 import com.justneel.golfrangefinder.shared.round.ShotRating
 import kotlin.math.roundToInt
 
-private val clubs = ClubBag.Default.clubs.map { ClubOption(it.id, it.name, it.shortName) }
+private val clubs = Fixtures.bag.clubs.map { ClubOption(it.id, it.name, it.shortName) }
 
-/** The round screen for hole [holeRef], with the player [fraction] of the way along it. */
-private fun playing(holeRef: Int, fraction: Double = 0.0, shots: Int = 0, lastShotYards: Int? = null): RoundViewState {
+/** A spot [meters] from the pin of hole [holeRef], back toward the tee. */
+private fun nearPin(holeRef: Int, meters: Double): LatLng {
+    val hole = Fixtures.hole(holeRef)
+    val pin = hole.pin ?: hole.line.last()
+    return Geo.destination(pin, Geo.bearingDegrees(pin, hole.tee), meters)
+}
+
+/** The shots of hole [holeRef] before [count], as the map marks them. */
+private fun shotsOnMap(holeRef: Int, count: Int) = Fixtures.score(holeRef).shots.take(count).map {
+    ShotOnMap(it.from, Fixtures.club(it.clubId)?.shortName ?: it.clubId, strokeNumber = it.strokeNumber, yards = it.distanceYards)
+}
+
+/**
+ * The round screen for hole [holeRef], with the player at [at], or [fraction] of the way along it. The real round has
+ * the player at the spot of [shots] + 1, so `playing(3, shots = 1)` is where the second shot of hole 3 was hit.
+ */
+private fun playing(holeRef: Int, fraction: Double = 0.0, shots: Int = 0, lastShotYards: Int? = null, at: LatLng? = null): RoundViewState {
     val hole = Fixtures.course.holes.first { it.ref == holeRef }
     return RoundViewState(
         loading = false, hasRound = true, hole = hole, holeRef = holeRef, par = hole.par ?: 4,
         lengthYards = hole.lengthYards.roundToInt(), currentHoleRef = holeRef,
         canGoToPreviousHole = holeRef > 1, canGoToNextHole = true,
         shotsOnHole = shots, lastShotYards = lastShotYards,
-        position = hole.pointAlong(Geo.polylineLengthMeters(hole.line) * fraction), accuracyMeters = 4f,
+        position = at ?: hole.pointAlong(Geo.polylineLengthMeters(hole.line) * fraction), accuracyMeters = 4f,
         imagery = sampleImagery(holeRef), watchConnected = true, nextHoleRef = holeRef + 1,
     )
 }
 
 @Composable
 private fun Round(state: RoundViewState) = PhonePreview { RoundUI(unused(), onLeave = {}, onFinished = {}).Content(state) }
+
+/** Hole 3 after the drive: 223 yards down the middle, and the player is at the ball. */
+private fun afterTheDrive() = playing(3, shots = 1, lastShotYards = Fixtures.score(3).shots[0].distanceYards, at = Fixtures.shotFrom(3, 2))
+    .copy(shots = shotsOnMap(3, 1))
 
 @PreviewTest
 @Preview(name = "Round, on the tee", device = PHONE)
@@ -66,27 +85,27 @@ fun RoundOnTheTee() = Round(playing(1))
 @PreviewTest
 @Preview(name = "Round, after a shot", device = PHONE)
 @Composable
-fun RoundAfterAShot() = Round(playing(3, fraction = 0.4, shots = 1, lastShotYards = 152))
+fun RoundAfterAShot() = Round(afterTheDrive())
 
 @PreviewTest
 @Preview(name = "Recommended club", device = PHONE)
 @Composable
-fun RecommendedClub() = Round(playing(3, fraction = 0.4, shots = 1, lastShotYards = 152).copy(recommendation = ClubRecommendationState("GW", 91)))
+fun RecommendedClub() = Round(afterTheDrive().copy(recommendation = ClubRecommendationState("9i", 109)))
 
 @PreviewTest
 @Preview(name = "Recommended club, plays like uphill", device = PHONE)
 @Composable
-fun RecommendedClubPlaysLikeUphill() = Round(playing(3, fraction = 0.4, shots = 1, lastShotYards = 152).copy(recommendation = ClubRecommendationState("PW", 91, playsLikeYards = 100)))
+fun RecommendedClubPlaysLikeUphill() = Round(afterTheDrive().copy(recommendation = ClubRecommendationState("8i", 109, playsLikeYards = 118)))
 
 @PreviewTest
 @Preview(name = "Recommended club, plays like downhill", device = PHONE)
 @Composable
-fun RecommendedClubPlaysLikeDownhill() = Round(playing(3, fraction = 0.4, shots = 1, lastShotYards = 152).copy(recommendation = ClubRecommendationState("SW", 91, playsLikeYards = 82)))
+fun RecommendedClubPlaysLikeDownhill() = Round(afterTheDrive().copy(recommendation = ClubRecommendationState("PW", 109, playsLikeYards = 100)))
 
 @PreviewTest
 @Preview(name = "Recommended swing", device = PHONE)
 @Composable
-fun RecommendedSwing() = Round(playing(3, fraction = 0.7, shots = 2, lastShotYards = 138).copy(recommendation = ClubRecommendationState("PW · Half swing", 91)))
+fun RecommendedSwing() = Round(playing(8, shots = 2, lastShotYards = 139, at = Fixtures.shotFrom(8, 3)).copy(shots = shotsOnMap(8, 2), recommendation = ClubRecommendationState("PW · Half swing", 56)))
 
 @PreviewTest
 @Preview(name = "Round, waiting for GPS", device = PHONE)
@@ -102,19 +121,19 @@ fun RoundLookingAtAnotherHole() = Round(playing(4).copy(currentHoleRef = 3, isCu
 @Preview(name = "Round, swing set aside", device = PHONE)
 @Composable
 fun RoundSwingSetAside() = Round(
-    playing(3, fraction = 0.4, shots = 1)
+    afterTheDrive()
         .copy(confirm = ConfirmState(ConfirmStep.Club, clubs, "7i", strokeNumber = 2, yardsToPin = 150)),
 )
 
 @PreviewTest
 @Preview(name = "Round, on the green", device = PHONE)
 @Composable
-fun RoundOnTheGreen() = Round(playing(3, fraction = 0.97, shots = 2).copy(onGreen = true, putts = 2, greenPanelHidden = false))
+fun RoundOnTheGreen() = Round(playing(3, shots = 2, at = nearPin(3, 4.0)).copy(shots = shotsOnMap(3, 2), onGreen = true, putts = 2, greenPanelHidden = false))
 
 @PreviewTest
 @Preview(name = "Round, save panel hidden", device = PHONE)
 @Composable
-fun RoundSavePanelHidden() = Round(playing(3, fraction = 0.97, shots = 2).copy(onGreen = true, greenPanelHidden = true, canMarkBall = true))
+fun RoundSavePanelHidden() = Round(playing(3, shots = 2, at = nearPin(3, 4.0)).copy(shots = shotsOnMap(3, 2), onGreen = true, greenPanelHidden = true, canMarkBall = true))
 
 @PreviewTest
 @Preview(name = "Round, no round", device = PHONE)
@@ -125,7 +144,7 @@ fun RoundNone() = Round(RoundViewState(loading = false, hasRound = false))
 @Composable
 private fun SheetOverMap(content: @Composable () -> Unit) = PhonePreview {
     Box(Modifier.fillMaxSize()) {
-        RoundUI(unused(), onLeave = {}, onFinished = {}).Content(playing(3, fraction = 0.4, shots = 1))
+        RoundUI(unused(), onLeave = {}, onFinished = {}).Content(afterTheDrive())
         Box(Modifier.fillMaxSize().background(Color(0x8C040805)))
         Column(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(SheetColor, RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp)).padding(top = 12.dp),
@@ -198,7 +217,7 @@ fun ShotSheetRateTheHit() = SheetOverMap {
 @Composable
 fun RoundSimulationArrows() = PhonePreview {
     Box(Modifier.fillMaxSize()) {
-        RoundUI(unused(), onLeave = {}, onFinished = {}).Content(playing(3, fraction = 0.4).copy(simulating = true))
+        RoundUI(unused(), onLeave = {}, onFinished = {}).Content(playing(3, at = Fixtures.shotFrom(3, 2)).copy(simulating = true))
         SimulationPad(
             onStep = { _, _ -> }, onInteract = {},
             Modifier.align(Alignment.CenterEnd).padding(end = 14.dp),
@@ -210,12 +229,13 @@ fun RoundSimulationArrows() = PhonePreview {
 @Preview(name = "Round, measuring and shots taken", device = PHONE)
 @Composable
 fun RoundMeasuringAndShots() {
-    val hole = Fixtures.course.holes.first { it.ref == 1 }
+    // Hole 1, a par 5: the drive, three hybrids, and the player at the fifth shot's spot, measuring toward the green.
+    val hole = Fixtures.hole(1)
     val length = Geo.polylineLengthMeters(hole.line)
     Round(
-        playing(1, fraction = 0.55, shots = 2).copy(
-            shots = listOf(ShotOnMap(hole.pointAlong(0.0), "Dr"), ShotOnMap(hole.pointAlong(length * 0.3), "5i")),
-            measureTarget = hole.pointAlong(length * 0.8),
+        playing(1, shots = 4, lastShotYards = 178, at = Fixtures.shotFrom(1, 5)).copy(
+            shots = shotsOnMap(1, 4),
+            measureTarget = hole.pointAlong(length * 0.9),
         ),
     )
 }
@@ -224,34 +244,27 @@ fun RoundMeasuringAndShots() {
 @Preview(name = "Round, dogleg", device = PHONE)
 @Composable
 fun RoundDogleg() {
-    // Buchanan Fields has no dogleg, so this hole's line is bent halfway to the green to show the route around it.
-    val hole = Fixtures.course.holes.first { it.ref == 8 }
-    val green = hole.line.last()
-    val halfway = hole.pointAlong(Geo.polylineLengthMeters(hole.line) / 2)
-    val bend = Geo.destination(halfway, Geo.bearingDegrees(hole.tee, green) + 90.0, 55.0)
-    val bent = hole.copy(line = listOf(hole.tee, bend, green))
-    Round(playing(8).copy(hole = bent, position = hole.tee, lengthYards = bent.lengthYards.roundToInt()))
+    // Hole 8 bends toward the green. The route through the bend shows with its legs.
+    val hole = Fixtures.hole(8)
+    Round(playing(8).copy(position = hole.tee))
 }
 
 @PreviewTest
 @Preview(name = "Round, off the fairway", device = PHONE)
 @Composable
 fun RoundOffTheFairway() {
-    // In the rough beside the fairway, where only the fairway and the green are lit up.
-    val hole = Fixtures.course.holes.first { it.ref == 7 }
-    val onLine = hole.pointAlong(Geo.polylineLengthMeters(hole.line) * 0.55)
-    val inRough = Geo.destination(onLine, Geo.bearingDegrees(hole.tee, hole.line.last()) + 90.0, 40.0)
-    Round(playing(7).copy(position = inRough))
+    // Hole 9, third shot: 50 m off the line of play, where only the fairway and the green are lit up.
+    Round(playing(9, shots = 2, lastShotYards = 162, at = Fixtures.shotFrom(9, 3)).copy(shots = shotsOnMap(9, 2)))
 }
 
 @PreviewTest
 @Preview(name = "Round, fixing an earlier hole's score", device = PHONE)
 @Composable
 fun RoundFixingAnEarlierHole() = Round(
-    // Hole 4 is being played. The player went back to hole 2, which was scored with 3 shots and 2 putts.
+    // Hole 4 is being played. The player went back to hole 2, which was scored with 2 recorded shots and 3 putts.
     playing(2).copy(
         currentHoleRef = 4, isCurrentHole = false, editingPastHole = true, canGoToNextHole = true,
-        shotsOnHole = 0, strokeAdjustment = 3, putts = 2, shots = emptyList(),
+        shotsOnHole = 0, strokeAdjustment = 2, putts = 3, shots = emptyList(),
     ),
 )
 
@@ -265,14 +278,15 @@ fun RoundDebugButton() = Round(playing(1).copy(simulating = true))
 @Composable
 fun RoundWalkingToTheNextTee() {
     val next = Fixtures.course.holes.first { it.ref == 4 }
-    // Hole 3 was just saved, so the round is on hole 4, and the player is still on the way to its tee.
+    // Hole 3 was just saved, so the round is on hole 4, and the player is still on the way to its tee, a little way from the green.
+    val player = Geo.destination(next.tee, Geo.bearingDegrees(next.tee, Fixtures.hole(3).pin ?: Fixtures.hole(3).line.last()), 70.0)
     Round(
         playing(4, fraction = 0.0).copy(
             walkingToTee = true,
             imagery = sampleImagery(4), backdrop = sampleImagery(3),
-            position = Geo.destination(next.tee, 200.0, 70.0),
+            position = player,
             // The player faces about 60 degrees to the right of the way to the tee, so the map shows the tee off to the left.
-            headingDegrees = Geo.bearingDegrees(Geo.destination(next.tee, 200.0, 70.0), next.tee) + 60.0,
+            headingDegrees = Geo.bearingDegrees(player, next.tee) + 60.0,
         ),
     )
 }
@@ -281,50 +295,38 @@ fun RoundWalkingToTheNextTee() {
 @Preview(name = "Round, shot selected", device = PHONE)
 @Composable
 fun RoundShotSelected() {
-    val hole = Fixtures.course.holes.first { it.ref == 1 }
-    val length = Geo.polylineLengthMeters(hole.line)
-    val driver = ShotOnMap(hole.pointAlong(0.0), "Dr", strokeNumber = 1, yards = 238)
-    val fiveIron = ShotOnMap(hole.pointAlong(length * 0.3), "5i", strokeNumber = 2)
-    Round(playing(1, fraction = 0.55, shots = 2).copy(shots = listOf(driver, fiveIron), selectedShot = fiveIron))
+    // Hole 1: the second shot, a hybrid, is selected.
+    val onMap = shotsOnMap(1, 2)
+    Round(playing(1, shots = 2, lastShotYards = 60, at = Fixtures.shotFrom(1, 3)).copy(shots = onMap, selectedShot = onMap[1]))
 }
 
 @PreviewTest
 @Preview(name = "Round, ball is here", device = PHONE)
 @Composable
 fun RoundBallIsHere() {
-    val hole = Fixtures.course.holes.first { it.ref == 1 }
-    Round(playing(1, fraction = 0.92, shots = 2).copy(canMarkBall = true, position = Geo.destination(hole.line.last(), Geo.bearingDegrees(hole.line.last(), hole.tee), 22.0)))
+    // Hole 1, 22 m short of the green after four shots.
+    Round(playing(1, shots = 4, lastShotYards = 178, at = nearPin(1, 22.0)).copy(shots = shotsOnMap(1, 4), canMarkBall = true))
 }
 
 @PreviewTest
 @Preview(name = "Round, close to the green", device = PHONE)
 @Composable
-fun RoundCloseToTheGreen() = Round(playing(1, fraction = 0.985, shots = 2).copy(closeToGreen = true, canMarkBall = true))
+fun RoundCloseToTheGreen() = Round(playing(1, shots = 4, lastShotYards = 178, at = nearPin(1, 8.0)).copy(shots = shotsOnMap(1, 4), closeToGreen = true, canMarkBall = true))
 
-/** The replay of hole 3, with a drive, an approach, and a chip, [progress] of the way through. */
+/** The replay of hole 9 of the real round: five shots, one of them 50 m off the line, [progress] of the way through. */
 private fun replaying(progress: Double): RoundReplayViewState {
-    val hole = Fixtures.course.holes.first { it.ref == 3 }
-    val length = Geo.polylineLengthMeters(hole.line)
-    val drive = hole.pointAlong(length * 0.5)
-    val approach = hole.pointAlong(length * 0.9)
-    val pin = hole.pin ?: hole.pointAlong(length)
-    fun shot(n: Int, club: String, from: LatLng, to: LatLng, rating: ShotRating = ShotRating.Good) =
-        Shot(3, n, club, rating, from, 1_759_500_000_000L + n * 240_000L, Geo.distanceYards(from, to).roundToInt(), to)
-    val score = HoleScore(
-        3, listOf(shot(1, "driver", hole.tee, drive), shot(2, "6i", drive, approach, ShotRating.Bad), shot(3, "pw", approach, pin)),
-        putts = 2, par = 4,
-    )
+    val holeRef = 9
     return RoundReplayViewState(
         loading = false,
-        holes = Fixtures.course.holes.map { h ->
-            val s = if (h.ref == 3) score else HoleScore(h.ref, emptyList(), putts = 2, par = 4)
-            ReplayHole(h, s, HoleReplay.of(h, s))
+        holes = Fixtures.round.holes.map { score ->
+            val h = Fixtures.hole(score.holeRef)
+            ReplayHole(h, score, HoleReplay.of(h, score))
         },
-        holeIndex = Fixtures.course.holes.indexOfFirst { it.ref == 3 },
+        holeIndex = Fixtures.round.holes.indexOfFirst { it.holeRef == holeRef },
         progress = progress,
         playing = true,
-        clubs = ClubBag.Default.clubs.associate { it.id to ReplayClub(it.name, it.shortName) },
-        imagery = sampleImagery(3),
+        clubs = Fixtures.bag.clubs.associate { it.id to ReplayClub(it.name, it.shortName) },
+        imagery = sampleImagery(holeRef),
     )
 }
 
@@ -341,4 +343,4 @@ fun ReplaySecondShot() = PhonePreview { RoundReplayUI(unused(), onBack = {}).Con
 @PreviewTest
 @Preview(name = "Replay, hole finished", device = PHONE)
 @Composable
-fun ReplayHoleFinished() = PhonePreview { RoundReplayUI(unused(), onBack = {}).Content(replaying(3.4).copy(playing = false)) }
+fun ReplayHoleFinished() = PhonePreview { RoundReplayUI(unused(), onBack = {}).Content(replaying(Fixtures.score(9).shots.size + 0.4).copy(playing = false)) }

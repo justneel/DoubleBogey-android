@@ -26,6 +26,7 @@ import com.justneel.golfrangefinder.shared.club.ClubBag
 import com.justneel.golfrangefinder.shared.club.ClubCatalog
 import com.justneel.golfrangefinder.shared.club.ClubCategory
 import com.justneel.golfrangefinder.shared.round.ClubReport
+import com.justneel.golfrangefinder.shared.round.ClubStats
 import com.justneel.golfrangefinder.shared.round.SwingFilter
 import com.justneel.golfrangefinder.shared.geo.LatLng
 import com.justneel.golfrangefinder.shared.round.HoleScore
@@ -33,7 +34,9 @@ import com.justneel.golfrangefinder.shared.round.Round
 import com.justneel.golfrangefinder.shared.round.Shot
 import com.justneel.golfrangefinder.shared.round.ShotRating
 
-private val sampleBag = ClubBag.Default.clubs.map { BagClub(it, averageYards = if (it.id in setOf("driver", "7i", "pw")) it.typicalCarryYards - 8 else null) }
+private val realRounds = listOf(Fixtures.round)
+
+private val sampleBag = Fixtures.bag.clubs.map { BagClub(it, ClubReport.of(it.id, realRounds).averageYards) }
 
 @PreviewTest
 @Preview(name = "Club bag", device = PHONE)
@@ -58,42 +61,24 @@ fun ClubBagAddingWoods() {
     PhonePreview { BagUI(unused(), onClubClick = {}).PickerContent(ClubPicker(category = ClubCategory.Woods, clubs = woods)) }
 }
 
-private val sevenIron = ClubBag.Default.find("7i")!!
-
-private val sevenIronRounds = listOf(
-    Round(
-        id = "r1", courseId = 1L, courseName = "Buchanan Fields Golf Course", startedAtMs = 1_759_000_000_000L,
-        holes = listOf(
-            HoleScore(3, listOf(Shot(3, 1, "7i", ShotRating.Good, LatLng(0.0, 0.0), 0L, 152), Shot(3, 2, "7i", ShotRating.Bad, LatLng(0.0, 0.0), 0L, 118)), putts = 2),
-            HoleScore(7, listOf(Shot(7, 1, "7i", ShotRating.Good, LatLng(0.0, 0.0), 0L, 158)), putts = 2),
-        ),
-    ),
-)
+private val sevenIron = Fixtures.club("7i")!!
 
 @PreviewTest
 @Preview(name = "Club detail", device = PHONE)
 @Composable
 fun ClubDetailScreen() {
-    PhonePreview { ClubDetailUI(unused(), onBack = {}).Content(ClubDetailViewState(sevenIron, ClubReport.of("7i", sevenIronRounds), rateHits = true, loaded = true)) }
+    PhonePreview { ClubDetailUI(unused(), onBack = {}).Content(ClubDetailViewState(sevenIron, ClubReport.of("7i", realRounds), rateHits = true, loaded = true)) }
 }
 
 private val wedgeWithSwings = com.justneel.golfrangefinder.shared.club.Club("pw", "Pitching Wedge", "PW", 120)
     .withSwing("Half swing", 80).withSwing("Shortened half swing", 60).withSwing("Mini swing", 40)
 
+/** The real round's pitching wedge shots, with the last two taken as half swings. */
 private val wedgeRounds = listOf(
-    Round(
-        id = "r1", courseId = 1L, courseName = "Buchanan Fields Golf Course", startedAtMs = 1_759_000_000_000L,
-        holes = listOf(
-            HoleScore(
-                3,
-                listOf(
-                    Shot(3, 1, "pw", ShotRating.Good, LatLng(0.0, 0.0), 0L, 118),
-                    Shot(3, 2, "pw", ShotRating.Good, LatLng(0.0, 0.0), 0L, 78, swingId = "half-swing"),
-                    Shot(3, 3, "pw", ShotRating.Bad, LatLng(0.0, 0.0), 0L, 70, swingId = "half-swing"),
-                ),
-                putts = 2,
-            ),
-        ),
+    Fixtures.round.copy(
+        holes = Fixtures.round.holes.map { hole ->
+            hole.copy(shots = hole.shots.map { if (it.clubId == "pw" && it.holeRef >= 15) it.copy(swingId = "half-swing") else it })
+        },
     ),
 )
 
@@ -117,32 +102,17 @@ fun ClubDetailNoShots() {
     PhonePreview { ClubDetailUI(unused(), onBack = {}).Content(ClubDetailViewState(sevenIron, ClubReport.of("7i", emptyList()), rateHits = true, loaded = true)) }
 }
 
-private fun shot(hole: Int, stroke: Int, club: String, rating: ShotRating, yards: Int?) =
-    Shot(hole, stroke, club, rating, LatLng(0.0, 0.0), 0L, yards)
-
-private val rounds = listOf(
-    Round(
-        id = "r2", courseId = 1L, courseName = "Buchanan Fields Golf Course", startedAtMs = 1_759_500_000_000L,
-        holes = listOf(
-            HoleScore(1, listOf(shot(1, 1, "driver", ShotRating.Good, 245), shot(1, 2, "8i", ShotRating.Good, 120)), putts = 2),
-            HoleScore(2, listOf(shot(2, 1, "driver", ShotRating.Bad, 180), shot(2, 2, "6i", ShotRating.Good, 150), shot(2, 3, "pw", ShotRating.Good, 90)), putts = 2),
-        ),
-    ),
-    Round(
-        id = "r1", courseId = 1L, courseName = "Buchanan Fields Golf Course", startedAtMs = 1_759_000_000_000L,
-        holes = listOf(HoleScore(1, listOf(shot(1, 1, "driver", ShotRating.Good, 238)), putts = 3)),
-    ),
-)
+private val rounds = listOf(Fixtures.round)
 
 @PreviewTest
 @Preview(name = "Rounds", device = PHONE)
 @Composable
 fun RoundsHistory() {
-    val stats = listOf(
-        ClubStatsRow("Driver", goodCount = 6, goodAverageYards = 241, badCount = 2, badAverageYards = 182),
-        ClubStatsRow("6 Iron", goodCount = 3, goodAverageYards = 151, badCount = 1, badAverageYards = 128),
-        ClubStatsRow("8 Iron", goodCount = 4, goodAverageYards = 133, badCount = 0, badAverageYards = null),
-    )
+    val stats = ClubStats.compute(rounds.flatMap { it.allShots }).let { byClub ->
+        Fixtures.bag.clubs.mapNotNull { club ->
+            byClub[ClubStats.key(club.id)]?.let { ClubStatsRow(club.name, it.goodCount, it.goodAverageYards, it.badCount, it.badAverageYards) }
+        }
+    }
     PhonePreview { RoundsUI(unused()).Content(RoundsViewState(data = Success(RoundsData(rounds, stats)))) }
 }
 
@@ -157,20 +127,17 @@ fun RoundsEmpty() {
 @Preview(name = "Round detail", device = PHONE)
 @Composable
 fun RoundDetailScreen() {
+    val round = Fixtures.round
     val detail = RoundDetail(
-        roundId = "r2",
-        courseName = "Buchanan Fields Golf Course",
-        totalStrokes = 9,
-        holes = listOf(
+        roundId = round.id,
+        courseName = round.courseName,
+        totalStrokes = round.totalStrokes,
+        holes = round.holes.map { hole ->
             HoleResultRow(
-                holeRef = 1, strokes = 4, putts = 2,
-                shots = listOf(ShotRow(1, "Driver", 245, ShotRating.Good), ShotRow(2, "8 Iron", 120, ShotRating.Good)),
-            ),
-            HoleResultRow(
-                holeRef = 2, strokes = 5, putts = 2,
-                shots = listOf(ShotRow(1, "Driver", 180, ShotRating.Bad), ShotRow(2, "6 Iron", 150, ShotRating.Good), ShotRow(3, "Pitching Wedge", null, ShotRating.Good)),
-            ),
-        ),
+                holeRef = hole.holeRef, strokes = hole.strokes, putts = hole.putts, penalties = hole.penalties,
+                shots = hole.shots.map { ShotRow(it.strokeNumber, Fixtures.club(it.clubId)?.name ?: it.clubId, it.distanceYards, it.rating) },
+            )
+        },
     )
     PhonePreview { RoundDetailUI(unused(), onBack = {}).Content(RoundDetailViewState(detail = Success(detail))) }
 }

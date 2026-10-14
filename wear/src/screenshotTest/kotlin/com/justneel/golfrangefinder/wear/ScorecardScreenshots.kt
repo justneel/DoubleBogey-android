@@ -8,14 +8,16 @@ import com.justneel.golfrangefinder.wear.round.ScoreCountersUI
 import com.justneel.golfrangefinder.wear.round.ScorecardRow
 import com.justneel.golfrangefinder.wear.round.HolesPageUI
 
+private fun played(ref: Int) = Fixtures.score(ref).let { ScorecardRow(ref, par = Fixtures.hole(ref).par, shots = it.strokes - it.putts, putts = it.putts, status = RowStatus.Played) }
+
 /** Hole 5 is being played. Hole 3 was skipped, and the others before it are scored. */
 private val rows = listOf(
-    ScorecardRow(1, par = 4, shots = 3, putts = 2, status = RowStatus.Played),
-    ScorecardRow(2, par = 3, shots = 2, putts = 2, status = RowStatus.Played),
-    ScorecardRow(3, par = 3, shots = null, putts = null, status = RowStatus.Skipped),
-    ScorecardRow(4, par = 4, shots = 4, putts = 3, status = RowStatus.Played),
-    ScorecardRow(5, par = 3, shots = null, putts = null, status = RowStatus.Current),
-    ScorecardRow(6, par = 4, shots = null, putts = null, status = RowStatus.Upcoming),
+    played(1),
+    played(2),
+    ScorecardRow(3, par = Fixtures.hole(3).par, shots = null, putts = null, status = RowStatus.Skipped),
+    played(4),
+    ScorecardRow(5, par = Fixtures.hole(5).par, shots = null, putts = null, status = RowStatus.Current),
+    ScorecardRow(6, par = Fixtures.hole(6).par, shots = null, putts = null, status = RowStatus.Upcoming),
 )
 
 @PreviewTest
@@ -30,7 +32,7 @@ fun HolesPage() {
 @Composable
 fun FixAnEarlierScore() {
     WatchPreview {
-        ScoreCountersUI(key = 4, title = "Hole 4 · Par 4", initialShots = 4, initialPutts = 3, onSave = { _, _, _ -> })
+        ScoreCountersUI(key = 4, title = "Hole 4 · Par 3", initialShots = 1, initialPutts = 2, onSave = { _, _, _ -> })
     }
 }
 
@@ -39,6 +41,6 @@ fun FixAnEarlierScore() {
 @Composable
 fun EnterASkippedScore() {
     WatchPreview {
-        ScoreCountersUI(key = 3, title = "Hole 3 · Par 3", initialShots = 0, initialPutts = 2, onSave = { _, _, _ -> })
+        ScoreCountersUI(key = 3, title = "Hole 3 · Par 4", initialShots = 0, initialPutts = 2, onSave = { _, _, _ -> })
     }
 }

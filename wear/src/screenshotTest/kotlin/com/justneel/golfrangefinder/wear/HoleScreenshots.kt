@@ -3,6 +3,7 @@ package com.justneel.golfrangefinder.wear
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
 import com.android.tools.screenshot.PreviewTest
+import com.justneel.golfrangefinder.shared.geo.LatLng
 import com.justneel.golfrangefinder.shared.scene.HoleLayout
 import com.justneel.golfrangefinder.shared.scene.SceneFrame
 import com.justneel.golfrangefinder.wear.round.HoleUI
@@ -32,7 +33,7 @@ fun HoleOnTheTeeWithScorecardYards() {
         HoleUI(
             state = RoundViewState(
                 loading = false, holeRef = 1, holePar = (hole.par ?: 4), scene = scene, imagery = Fixtures.imagery(hole.ref), hasGpsFix = true,
-                yardsToPin = 351, cardYards = 355,
+                yardsToPin = Fixtures.yardsToPin(hole, hole.tee), cardYards = 464,
             ),
             scene = scene,
         )
@@ -68,14 +69,14 @@ fun HoleWithoutImagery() {
 }
 
 @PreviewTest
-@Preview(name = "Hole 3 dogleg and water", device = ROUND_WATCH)
+@Preview(name = "Hole 9 dogleg and water", device = ROUND_WATCH)
 @Composable
 fun HoleWithDoglegAndWater() {
-    val hole = Fixtures.hole(3)
+    val hole = Fixtures.hole(9)
     val scene = HoleLayout.build(hole, hole.tee)
     WatchPreview {
         HoleUI(
-            state = RoundViewState(loading = false, holeRef = 3, holePar = (hole.par ?: 4), scene = scene, imagery = Fixtures.imagery(hole.ref), hasGpsFix = true),
+            state = RoundViewState(loading = false, holeRef = 9, holePar = (hole.par ?: 4), scene = scene, imagery = Fixtures.imagery(hole.ref), hasGpsFix = true),
             scene = scene,
         )
     }
@@ -87,11 +88,12 @@ fun HoleWithDoglegAndWater() {
 fun HoleAfterTheFirstShot() {
     val hole = Fixtures.hole(3)
     // After a shot, a line of text curves along the bottom edge, so the map ends higher.
-    val scene = HoleLayout.build(hole, Fixtures.along(hole, 0.55), frame = SceneFrame.Watch.copy(mapBottom = 160.0))
+    val player = Fixtures.shotFrom(3, 2)
+    val scene = HoleLayout.build(hole, player, frame = SceneFrame.Watch.copy(mapBottom = 160.0))
     WatchPreview {
         HoleUI(
             state = RoundViewState(
-                loading = false, holeRef = 3, holePar = (hole.par ?: 4), shots = 1, lastShotYards = 250, yardsToPin = 85,
+                loading = false, holeRef = 3, holePar = (hole.par ?: 4), shots = 1, lastShotYards = 223, yardsToPin = Fixtures.yardsToPin(hole, player),
                 scene = scene, imagery = Fixtures.imagery(hole.ref), hasGpsFix = true,
             ),
             scene = scene,
@@ -100,13 +102,14 @@ fun HoleAfterTheFirstShot() {
 }
 
 @Composable
-private fun Recommending(club: String, shots: Int = 1, playsLike: Int? = null, along: Double = 0.55, yardsToPin: Int = 68) {
-    val hole = Fixtures.hole(3)
-    val scene = HoleLayout.build(hole, Fixtures.along(hole, along), frame = SceneFrame.Watch.copy(mapBottom = 160.0))
+private fun Recommending(club: String, shots: Int = 1, playsLike: Int? = null, holeRef: Int = 3, player: LatLng? = null) {
+    val hole = Fixtures.hole(holeRef)
+    val at = player ?: if (shots > 0) Fixtures.shotFrom(holeRef, 2) else hole.tee
+    val scene = HoleLayout.build(hole, at, frame = SceneFrame.Watch.copy(mapBottom = 160.0))
     WatchPreview {
         HoleUI(
             state = RoundViewState(
-                loading = false, holeRef = 3, holePar = (hole.par ?: 4), shots = shots, lastShotYards = 250.takeIf { shots > 0 }, yardsToPin = yardsToPin, recommendedClub = club, recommendedPlaysLike = playsLike,
+                loading = false, holeRef = holeRef, holePar = (hole.par ?: 4), shots = shots, lastShotYards = 223.takeIf { shots > 0 }, yardsToPin = Fixtures.yardsToPin(hole, at), recommendedClub = club, recommendedPlaysLike = playsLike,
                 scene = scene, imagery = Fixtures.imagery(hole.ref), hasGpsFix = true,
             ),
             scene = scene,
@@ -117,48 +120,49 @@ private fun Recommending(club: String, shots: Int = 1, playsLike: Int? = null, a
 @PreviewTest
 @Preview(name = "Recommended club", device = ROUND_WATCH)
 @Composable
-fun RecommendedClub() = Recommending("SW")
+fun RecommendedClub() = Recommending("PW")
 
 @PreviewTest
 @Preview(name = "Recommended club, plays like uphill", device = ROUND_WATCH)
 @Composable
-fun RecommendedClubPlaysLikeUphill() = Recommending("GW", playsLike = 75)
+fun RecommendedClubPlaysLikeUphill() = Recommending("9i", playsLike = 118)
 
 @PreviewTest
 @Preview(name = "Recommended club, plays like downhill", device = ROUND_WATCH)
 @Composable
-fun RecommendedClubPlaysLikeDownhill() = Recommending("LW", playsLike = 59)
+fun RecommendedClubPlaysLikeDownhill() = Recommending("SW", playsLike = 100)
 
 @PreviewTest
 @Preview(name = "Recommended swing", device = ROUND_WATCH)
 @Composable
-fun RecommendedSwing() = Recommending("PW · Shortened…")
+fun RecommendedSwing() = Recommending("PW · Shortened…", holeRef = 8, player = Fixtures.shotFrom(8, 3))
 
 @PreviewTest
 @Preview(name = "Recommended swing, small watch", device = "id:wearos_small_round")
 @Composable
-fun RecommendedSwingSmallWatch() = Recommending("PW · Half swi…")
+fun RecommendedSwingSmallWatch() = Recommending("PW · Half swi…", holeRef = 8, player = Fixtures.shotFrom(8, 3))
 
 @PreviewTest
 @Preview(name = "Recommended club, small watch", device = "id:wearos_small_round")
 @Composable
-fun RecommendedClubSmallWatch() = Recommending("SW")
+fun RecommendedClubSmallWatch() = Recommending("PW")
 
 @PreviewTest
 @Preview(name = "Recommended club, first shot", device = ROUND_WATCH)
 @Composable
-fun RecommendedClubFirstShot() = Recommending("6i", shots = 0, along = 0.02, yardsToPin = 152)
+fun RecommendedClubFirstShot() = Recommending("7i", shots = 0, holeRef = 2)
 
 @PreviewTest
 @Preview(name = "Hole 3 finish tracking", device = ROUND_WATCH)
 @Composable
 fun HoleFinishTracking() {
     val hole = Fixtures.hole(3)
-    val scene = HoleLayout.build(hole, Fixtures.along(hole, 0.85), frame = SceneFrame.Watch)
+    val player = Fixtures.nearPin(hole, 27.0)
+    val scene = HoleLayout.build(hole, player, frame = SceneFrame.Watch)
     WatchPreview {
         HoleUI(
             state = RoundViewState(
-                loading = false, holeRef = 3, holePar = (hole.par ?: 4), shots = 2, lastShotYards = 143, yardsToPin = 38,
+                loading = false, holeRef = 3, holePar = (hole.par ?: 4), shots = 2, lastShotYards = 109, yardsToPin = Fixtures.yardsToPin(hole, player),
                 scene = scene, imagery = Fixtures.imagery(hole.ref), hasGpsFix = true, canMarkBall = true,
             ),
             scene = scene,
@@ -172,13 +176,13 @@ fun HoleFinishTracking() {
 fun HoleLastShotMarked() {
     val hole = Fixtures.hole(3)
     // The player said the last shot ended a little way back, before the putts, and the map keeps it in view.
-    val ballSpot = Fixtures.along(hole, 0.74)
-    val scene = HoleLayout.build(hole, Fixtures.along(hole, 0.8), alsoShow = listOf(ballSpot), frame = SceneFrame.Watch)
+    val ballSpot = Fixtures.nearPin(hole, 14.0)
+    val scene = HoleLayout.build(hole, Fixtures.nearPin(hole, 9.0), alsoShow = listOf(ballSpot), frame = SceneFrame.Watch)
     val ball = scene.placement.toScreen(ballSpot)
     WatchPreview {
         HoleUI(
             state = RoundViewState(
-                loading = false, holeRef = 3, holePar = (hole.par ?: 4), shots = 2, lastShotYards = 143, yardsToPin = 12,
+                loading = false, holeRef = 3, holePar = (hole.par ?: 4), shots = 2, lastShotYards = 109, yardsToPin = 10,
                 scene = scene, imagery = Fixtures.imagery(hole.ref), hasGpsFix = true, ball = ball,
             ),
             scene = scene,
@@ -187,15 +191,15 @@ fun HoleLastShotMarked() {
 }
 
 @PreviewTest
-@Preview(name = "Hole 8 approach over water", device = ROUND_WATCH)
+@Preview(name = "Hole 10 approach over water", device = ROUND_WATCH)
 @Composable
 fun HoleApproachOverWater() {
-    val hole = Fixtures.hole(8)
-    val scene = HoleLayout.build(hole, Fixtures.along(hole, 0.72), frame = SceneFrame.Watch.copy(mapBottom = 160.0))
+    val hole = Fixtures.hole(10)
+    val scene = HoleLayout.build(hole, Fixtures.shotFrom(10, 3), frame = SceneFrame.Watch.copy(mapBottom = 160.0))
     WatchPreview {
         HoleUI(
             state = RoundViewState(
-                loading = false, holeRef = 8, holePar = (hole.par ?: 4), shots = 1, lastShotYards = 180,
+                loading = false, holeRef = 10, holePar = (hole.par ?: 4), shots = 2, lastShotYards = Fixtures.score(10).shots[1].distanceYards,
                 scene = scene, imagery = Fixtures.imagery(hole.ref), hasGpsFix = true,
             ),
             scene = scene,
@@ -217,9 +221,9 @@ fun HoleWaitingForGps() {
 @Composable
 fun HoleMeasuringASpot() {
     val hole = Fixtures.hole(3)
-    val player = Fixtures.along(hole, 0.3)
+    val player = Fixtures.shotFrom(3, 2)
     val scene = HoleLayout.build(hole, player)
-    val spot = Fixtures.along(hole, 0.7)
+    val spot = Fixtures.along(hole, 0.85)
     val aim = hole.pin ?: com.justneel.golfrangefinder.shared.geo.Geo.centroid(hole.green!!)
     val measure = com.justneel.golfrangefinder.holemap.MapMeasure(
         target = scene.placement.toScreen(spot), aim = scene.placement.toScreen(aim),
@@ -239,11 +243,11 @@ fun HoleMeasuringASpot() {
 @Composable
 fun HoleOnTheGreen() {
     val hole = Fixtures.hole(3)
-    val scene = HoleLayout.build(hole, Fixtures.along(hole, 0.97), frame = SceneFrame.Watch.copy(mapBottom = 160.0))
+    val scene = HoleLayout.build(hole, Fixtures.nearPin(hole, 4.0), frame = SceneFrame.Watch.copy(mapBottom = 160.0))
     WatchPreview {
         HoleUI(
             state = RoundViewState(
-                loading = false, holeRef = 3, holePar = (hole.par ?: 4), shots = 2, lastShotYards = 143,
+                loading = false, holeRef = 3, holePar = (hole.par ?: 4), shots = 2, lastShotYards = 109,
                 scene = scene, imagery = Fixtures.imagery(hole.ref), hasGpsFix = true, onGreen = true, closeToGreen = true,
             ),
             scene = scene,
@@ -255,11 +259,11 @@ fun HoleOnTheGreen() {
 @Composable
 private fun OnTheGreenAfterSeveralShots(holeRef: Int) {
     val hole = Fixtures.hole(3)
-    val scene = HoleLayout.build(hole, Fixtures.along(hole, 0.97), frame = SceneFrame.Watch)
+    val scene = HoleLayout.build(hole, Fixtures.nearPin(hole, 5.0), frame = SceneFrame.Watch)
     WatchPreview {
         HoleUI(
             state = RoundViewState(
-                loading = false, holeRef = holeRef, holePar = (hole.par ?: 4), shots = 4, lastShotYards = 143, yardsToPin = 6,
+                loading = false, holeRef = holeRef, holePar = (hole.par ?: 4), shots = 4, lastShotYards = 109, yardsToPin = 6,
                 scene = scene, imagery = Fixtures.imagery(hole.ref), hasGpsFix = true, onGreen = true, closeToGreen = true,
             ),
             scene = scene,
@@ -282,11 +286,12 @@ fun HoleOnTheGreenAfterFourShotsSmallWatch() = OnTheGreenAfterSeveralShots(18)
 @Composable
 fun HoleAfterTheFirstShotWithAPenalty() {
     val hole = Fixtures.hole(3)
-    val scene = HoleLayout.build(hole, Fixtures.along(hole, 0.55), frame = SceneFrame.Watch.copy(mapBottom = 160.0))
+    val player = Fixtures.shotFrom(3, 2)
+    val scene = HoleLayout.build(hole, player, frame = SceneFrame.Watch.copy(mapBottom = 160.0))
     WatchPreview {
         HoleUI(
             state = RoundViewState(
-                loading = false, holeRef = 3, holePar = (hole.par ?: 4), shots = 1, lastShotYards = 250, yardsToPin = 85, penaltyStrokes = 1,
+                loading = false, holeRef = 3, holePar = (hole.par ?: 4), shots = 1, lastShotYards = 223, yardsToPin = Fixtures.yardsToPin(hole, player), penaltyStrokes = 1,
                 scene = scene, imagery = Fixtures.imagery(hole.ref), hasGpsFix = true,
             ),
             scene = scene,

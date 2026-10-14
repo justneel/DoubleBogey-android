@@ -116,21 +116,21 @@ fun HowWasTheHit() {
 @Preview(name = "On the green, with a penalty", device = ROUND_WATCH)
 @Composable
 fun OnTheGreenWithAPenalty() {
-    WatchPreview { GreenUI(holeRef = 4, par = 4, recordedShots = 3, suggestedPutts = 2, penaltyStrokes = 2, onSave = { _, _, _ -> }) }
+    WatchPreview { GreenUI(holeRef = 4, par = 3, recordedShots = 1, suggestedPutts = 2, penaltyStrokes = 2, onSave = { _, _, _ -> }) }
 }
 
 @PreviewTest
 @Preview(name = "On the green, penalty page", device = ROUND_WATCH)
 @Composable
 fun OnTheGreenPenaltyPage() {
-    WatchPreview { GreenUI(holeRef = 4, par = 4, recordedShots = 3, suggestedPutts = 2, penaltyStrokes = 2, initialPage = 1, onSave = { _, _, _ -> }) }
+    WatchPreview { GreenUI(holeRef = 4, par = 3, recordedShots = 1, suggestedPutts = 2, penaltyStrokes = 2, initialPage = 1, onSave = { _, _, _ -> }) }
 }
 
 @PreviewTest
 @Preview(name = "On the green, penalty page, small watch", device = "id:wearos_small_round")
 @Composable
 fun OnTheGreenPenaltyPageSmallWatch() {
-    WatchPreview { GreenUI(holeRef = 18, par = 4, recordedShots = 3, suggestedPutts = 2, penaltyStrokes = 2, initialPage = 1, onSave = { _, _, _ -> }) }
+    WatchPreview { GreenUI(holeRef = 18, par = 5, recordedShots = 4, suggestedPutts = 2, penaltyStrokes = 2, initialPage = 1, onSave = { _, _, _ -> }) }
 }
 
 @PreviewTest
@@ -144,5 +144,5 @@ fun AddPenaltyStrokes() {
 @Preview(name = "On the green", device = ROUND_WATCH)
 @Composable
 fun OnTheGreen() {
-    WatchPreview { GreenUI(holeRef = 4, par = 4, recordedShots = 3, suggestedPutts = 2, onSave = { _, _, _ -> }) }
+    WatchPreview { GreenUI(holeRef = 4, par = 3, recordedShots = 1, suggestedPutts = 2, onSave = { _, _, _ -> }) }
 }
