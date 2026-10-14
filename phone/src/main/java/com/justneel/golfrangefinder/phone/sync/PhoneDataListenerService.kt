@@ -4,7 +4,9 @@ import com.justneel.golfrangefinder.phone.debug.DebugLog
 import com.google.android.gms.wearable.DataEvent
 import com.google.android.gms.wearable.DataEventBuffer
 import com.google.android.gms.wearable.MessageEvent
+import com.justneel.golfrangefinder.phone.debug.SensorLogReceiver
 import com.justneel.golfrangefinder.phone.debug.SwingDataLog
+import com.google.android.gms.wearable.ChannelClient
 import com.justneel.golfrangefinder.shared.sync.SyncPaths
 import com.google.android.gms.wearable.WearableListenerService
 import dagger.hilt.android.AndroidEntryPoint
@@ -32,6 +34,10 @@ class PhoneDataListenerService : WearableListenerService() {
 
     override fun onMessageReceived(event: MessageEvent) {
         if (event.path == SyncPaths.DEBUG_SWING_DATA) SwingDataLog.save(this, event.data)
+    }
+
+    override fun onChannelOpened(channel: ChannelClient.Channel) {
+        SensorLogReceiver.onChannelOpened(this, channel)
     }
 
     override fun onDestroy() {

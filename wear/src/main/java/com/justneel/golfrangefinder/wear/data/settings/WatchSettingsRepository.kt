@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.justneel.golfrangefinder.shared.settings.WatchSettings
 import com.justneel.golfrangefinder.wear.BuildConfig
+import com.justneel.golfrangefinder.wear.debug.SensorLog
 import com.justneel.golfrangefinder.wear.debug.SwingRecorder
 import com.justneel.golfrangefinder.wear.haptics.Haptics
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -34,12 +35,14 @@ class DataStoreWatchSettingsRepository @Inject constructor(
     private val autoShotTrackingKey = booleanPreferencesKey("auto_shot_tracking")
     private val swingSensitivityKey = intPreferencesKey("swing_sensitivity")
     private val recordSwingDataKey = booleanPreferencesKey("record_swing_data")
+    private val recordAllSensorsKey = booleanPreferencesKey("record_all_sensors")
     private val simulateLocationKey = booleanPreferencesKey("simulate_location")
     private val aerialImageryKey = booleanPreferencesKey("aerial_imagery")
     private val recordExerciseKey = booleanPreferencesKey("record_exercise")
 
     override val settings: Flow<WatchSettings> = context.settingsDataStore.data.map { prefs ->
         WatchSettings(rateHits = prefs[rateHitsKey] ?: true, autoShotTracking = prefs[autoShotTrackingKey] ?: true, swingSensitivity = prefs[swingSensitivityKey] ?: 0, swingVibration = prefs[swingVibrationKey] ?: true, recordSwingData = prefs[recordSwingDataKey] ?: false,
+            recordAllSensors = prefs[recordAllSensorsKey] ?: false,
             // A debug build simulates until the phone says otherwise. A release build never does.
             simulateLocation = prefs[simulateLocationKey] ?: BuildConfig.SIMULATE_SENSORS,
             aerialImagery = prefs[aerialImageryKey] ?: true,
@@ -49,6 +52,7 @@ class DataStoreWatchSettingsRepository @Inject constructor(
 
     override suspend fun save(settings: WatchSettings) {
         SwingRecorder.enabled = settings.recordSwingData
+        SensorLog.enabled = settings.recordAllSensors
         haptics.swingVibration = settings.swingVibration
         context.settingsDataStore.edit {
             it[rateHitsKey] = settings.rateHits
@@ -56,6 +60,7 @@ class DataStoreWatchSettingsRepository @Inject constructor(
             it[swingSensitivityKey] = settings.swingSensitivity
             it[swingVibrationKey] = settings.swingVibration
             it[recordSwingDataKey] = settings.recordSwingData
+            it[recordAllSensorsKey] = settings.recordAllSensors
             it[simulateLocationKey] = settings.simulateLocation
             it[aerialImageryKey] = settings.aerialImagery
             it[recordExerciseKey] = settings.recordExercise

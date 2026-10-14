@@ -22,13 +22,15 @@ data class AppSettings(
     val keepCourseTiles: Boolean = true,
     /** Debug builds only: have the watch record its motion around each swing and send it here, for tuning swing detection. */
     val recordSwingData: Boolean = false,
+    /** Debug builds only: have the watch append every sensor reading to a log that is kept, for analysis later. */
+    val recordAllSensors: Boolean = false,
     /** Debug builds only: how easily the watch detects a swing. See [WatchSettings.swingSensitivity]. */
     val swingSensitivity: Int = 0,
     /** Record each round as a golf exercise: the watch measures it, and the phone writes it to Health Connect. */
     val recordExercise: Boolean = false,
 ) {
     /** What the watch follows. */
-    val forWatch: WatchSettings get() = WatchSettings(rateHits = rateHits, autoShotTracking = autoShotTracking, swingSensitivity = if (BuildConfig.DEBUG) swingSensitivity else 0, swingVibration = swingVibration, recordSwingData = BuildConfig.DEBUG && recordSwingData, simulateLocation = BuildConfig.DEBUG && simulateLocation, aerialImagery = aerialImagery, recordExercise = recordExercise)
+    val forWatch: WatchSettings get() = WatchSettings(rateHits = rateHits, autoShotTracking = autoShotTracking, swingSensitivity = if (BuildConfig.DEBUG) swingSensitivity else 0, swingVibration = swingVibration, recordSwingData = BuildConfig.DEBUG && recordSwingData, recordAllSensors = BuildConfig.DEBUG && recordAllSensors, simulateLocation = BuildConfig.DEBUG && simulateLocation, aerialImagery = aerialImagery, recordExercise = recordExercise)
 }
 
 interface AppSettingsRepository {

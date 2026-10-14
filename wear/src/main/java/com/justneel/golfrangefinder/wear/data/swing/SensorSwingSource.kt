@@ -9,6 +9,7 @@ import android.os.SystemClock
 import com.justneel.golfrangefinder.wear.BuildConfig
 import com.justneel.golfrangefinder.wear.data.settings.WatchSettingsRepository
 import com.justneel.golfrangefinder.wear.debug.DebugLog
+import com.justneel.golfrangefinder.wear.debug.SensorLog
 import com.justneel.golfrangefinder.wear.debug.SwingRecorder
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.channels.awaitClose
@@ -21,7 +22,8 @@ import kotlin.math.sqrt
 
 /**
  * Reads the watch's gyroscope and runs it through a [SwingDetector].
- * The sensor only runs while something collects the flow, which saves battery between rounds.
+ * The sensor only runs while something collects the flow, which saves battery between rounds, and delivers its readings in
+ * batches of up to a second.
  */
 class SensorSwingSource @Inject constructor(
     @ApplicationContext private val context: Context,
@@ -62,6 +64,7 @@ class SensorSwingSource @Inject constructor(
                     val a = sqrt(event.values[0] * event.values[0] + event.values[1] * event.values[1] + event.values[2] * event.values[2])
                     if (BuildConfig.DEBUG) {
                         val ageMs = (SystemClock.elapsedRealtimeNanos() - event.timestamp) / 1_000_000
+                        SensorLog.acceleration(System.currentTimeMillis() - ageMs, event.values[0], event.values[1], event.values[2])
                         SwingRecorder.onAcceleration(a.toDouble())
                         recentAccel.addLast(doubleArrayOf((System.currentTimeMillis() - ageMs).toDouble(), a.toDouble()))
                         while (recentAccel.size > 400) recentAccel.removeFirst()
@@ -80,16 +83,17 @@ class SensorSwingSource @Inject constructor(
                     rotationDegPerSec = Math.toDegrees(magnitudeRadPerSec.toDouble()),
                     axesDegPerSec = DoubleArray(3) { Math.toDegrees(event.values[it].toDouble()) },
                 )
+                if (BuildConfig.DEBUG) SensorLog.gyro(sample.timestampMs, sample.axesDegPerSec[0], sample.axesDegPerSec[1], sample.axesDegPerSec[2])
                 if (BuildConfig.DEBUG) SwingRecorder.onGyro(sample.timestampMs, sample.axesDegPerSec[0], sample.axesDegPerSec[1], sample.axesDegPerSec[2])
                 detector.onSample(sample)?.let { trySend(it) }
             }
 
             override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
         }
-        sensorManager.registerListener(listener, gyroscope, SAMPLING_PERIOD_US)
+        sensorManager.registerListener(listener, gyroscope, SAMPLING_PERIOD_US, MAX_REPORT_LATENCY_US)
         // Registered whenever this is a debug build: the Record swing data setting arrives after the sensors start.
         if (BuildConfig.DEBUG) {
-            sensorManager.getDefaultSensor(Sensor.TYPE_LINEAR_ACCELERATION)?.let { sensorManager.registerListener(listener, it, SAMPLING_PERIOD_US) }
+            sensorManager.getDefaultSensor(Sensor.TYPE_LINEAR_ACCELERATION)?.let { sensorManager.registerListener(listener, it, SAMPLING_PERIOD_US, MAX_REPORT_LATENCY_US) }
         }
         awaitClose { sensorManager.unregisterListener(listener) }
     }
@@ -97,5 +101,12 @@ class SensorSwingSource @Inject constructor(
     private companion object {
         /** 100 readings per second. A swing lasts about a second, so this resolves the peak well. */
         const val SAMPLING_PERIOD_US = 10_000
+
+        /**
+         * The sensor hardware holds readings for up to this long and hands them over together, so the processor sleeps
+         * between batches. A swing is found up to a second late. Readings keep the time they were taken, so where the player
+         * stood for it doesn't change.
+         */
+        const val MAX_REPORT_LATENCY_US = 1_000_000
     }
 }

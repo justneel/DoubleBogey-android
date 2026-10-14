@@ -45,6 +45,8 @@ data class SettingsViewState(
     val keepCourseTiles: Boolean = true,
     /** Have the watch record its motion around each swing, for tuning swing detection. */
     val recordSwingData: Boolean = false,
+    /** Have the watch append every sensor reading to a log it keeps. */
+    val recordAllSensors: Boolean = false,
     /** How easily the watch detects a swing, from -5 (hard) to 5 (easy). Debug builds only. */
     val swingSensitivity: Int = 0,
     /** Record rounds as a golf exercise in Health Connect. */
@@ -67,7 +69,7 @@ class SettingsViewModel @Inject constructor(
 
     init {
         appSettings.settings
-            .onEach { settings -> uiStateFlow.update { it.copy(watchEnabled = settings.watchEnabled, rateHits = settings.rateHits, autoShotTracking = settings.autoShotTracking, swingSensitivity = settings.swingSensitivity, swingVibration = settings.swingVibration, aerialImagery = settings.aerialImagery, simulateLocation = settings.simulateLocation, keepCourseTiles = settings.keepCourseTiles, recordSwingData = settings.recordSwingData, recordExercise = settings.recordExercise) } }
+            .onEach { settings -> uiStateFlow.update { it.copy(watchEnabled = settings.watchEnabled, rateHits = settings.rateHits, autoShotTracking = settings.autoShotTracking, swingSensitivity = settings.swingSensitivity, swingVibration = settings.swingVibration, aerialImagery = settings.aerialImagery, simulateLocation = settings.simulateLocation, keepCourseTiles = settings.keepCourseTiles, recordSwingData = settings.recordSwingData, recordAllSensors = settings.recordAllSensors, recordExercise = settings.recordExercise) } }
             .launchIn(viewModelScope)
     }
 
@@ -94,6 +96,8 @@ class SettingsViewModel @Inject constructor(
     fun onRecordExerciseChanged(enabled: Boolean) = changeAppSettings { it.copy(recordExercise = enabled) }
 
     fun onRecordSwingDataChanged(enabled: Boolean) = changeAppSettings { it.copy(recordSwingData = enabled) }
+
+    fun onRecordAllSensorsChanged(enabled: Boolean) = changeAppSettings { it.copy(recordAllSensors = enabled) }
 
     /** Saves the change, then tells the watch. The settings go even while the watch is off, so it has them when it's turned on. */
     private fun changeAppSettings(change: (AppSettings) -> AppSettings) {

@@ -2,6 +2,7 @@ package com.justneel.golfrangefinder.wear
 
 import android.app.Application
 import com.justneel.golfrangefinder.wear.debug.DebugLog
+import com.justneel.golfrangefinder.wear.debug.SensorLog
 import com.justneel.golfrangefinder.wear.debug.SwingRecorder
 import dagger.hilt.android.HiltAndroidApp
 
@@ -11,5 +12,6 @@ class GolfRangefinderApplication : Application() {
         super.onCreate()
         DebugLog.init(this)
         SwingRecorder.init(this)
+        SensorLog.init(this)
     }
 }

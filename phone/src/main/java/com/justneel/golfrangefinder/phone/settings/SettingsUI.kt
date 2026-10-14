@@ -141,6 +141,8 @@ class SettingsUI(
             }
             HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
             SwitchRow(stringResource(R.string.setting_record_swings_title), stringResource(R.string.setting_record_swings_hint), state.recordSwingData, viewModel::onRecordSwingDataChanged)
+            HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+            SwitchRow(stringResource(R.string.setting_record_sensors_title), stringResource(R.string.setting_record_sensors_hint), state.recordAllSensors, viewModel::onRecordAllSensorsChanged)
         }
     }
 }

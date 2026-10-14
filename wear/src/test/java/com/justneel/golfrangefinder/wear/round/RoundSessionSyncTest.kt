@@ -30,7 +30,9 @@ import kotlinx.coroutines.flow.flowOf
 import io.mockk.mockk
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
@@ -57,6 +59,7 @@ class RoundSessionSyncTest {
     private val dispatcher = UnconfinedTestDispatcher()
     private val locations = MutableSharedFlow<PlayerLocation>(extraBufferCapacity = 8)
     private val swings = MutableSharedFlow<SwingEvent>(extraBufferCapacity = 8)
+    private val watchSettings = MutableStateFlow(WatchSettings())
     private val savedRounds = mutableListOf<Round>()
     private val sentToPhone = mutableListOf<RoundSnapshot>()
     private var courseOnWatch: Course? = course
@@ -97,7 +100,7 @@ class RoundSessionSyncTest {
         haptics = mockk(relaxed = true),
         phoneSync = object : PhoneSync { override suspend fun sendRoundCopy(copy: RoundSnapshot) { sentToPhone += copy }; override suspend fun sendExercise(summary: ExerciseSummary) = Unit },
         exerciseRecorder = object : ExerciseRecorder { override suspend fun start(roundId: String) = Unit; override suspend fun finish() = Unit; override suspend fun abandon() = Unit },
-        watchSettings = object : WatchSettingsRepository { override val settings = flowOf(WatchSettings()); override suspend fun save(settings: WatchSettings) = Unit },
+        watchSettings = object : WatchSettingsRepository { override val settings: Flow<WatchSettings> = watchSettings; override suspend fun save(settings: WatchSettings) = Unit },
     )
 
     private fun fix(position: LatLng) = PlayerLocation(position, accuracyMeters = 4f, timestampMs = System.currentTimeMillis() - 10_000L) // standing there for a while
@@ -124,6 +127,40 @@ class RoundSessionSyncTest {
         assertThat(inProgress.snapshot?.roundId).isEqualTo("r1")
         // Following adds nothing the phone doesn't already have, so nothing goes back.
         assertThat(sentToPhone).isEmpty()
+    }
+
+    @Test
+    fun theSwingSensorRunsOnlyWhenASwingCouldStartAShot() = runTest(dispatcher) {
+        val session = createSession(backgroundScope)
+        session.onPhoneCopy(copyOf(phoneRound()))
+        // Nothing says where the player is yet, so a swing could count.
+        assertThat(swings.subscriptionCount.value).isEqualTo(1)
+
+        // Walking to the tee of a hole with no shot yet: no swing can start a shot.
+        locations.emit(fix(north(tee, 150.0)))
+        assertThat(swings.subscriptionCount.value).isEqualTo(0)
+
+        // At the tee, it comes back on.
+        locations.emit(fix(tee))
+        assertThat(swings.subscriptionCount.value).isEqualTo(1)
+    }
+
+    @Test
+    fun recordingAllSensorsKeepsTheSwingSensorRunningButDropsItsSwings() = runTest(dispatcher) {
+        val session = createSession(backgroundScope)
+        session.onPhoneCopy(copyOf(phoneRound()))
+        locations.emit(fix(north(tee, 150.0)))
+        assertThat(swings.subscriptionCount.value).isEqualTo(0)
+
+        watchSettings.value = WatchSettings(recordAllSensors = true)
+        assertThat(swings.subscriptionCount.value).isEqualTo(1)
+        // A swing while walking to the tee can't start a shot, whatever the sensor sees.
+        swings.emit(SwingEvent(System.currentTimeMillis(), 1_800.0, 500))
+        assertThat(session.state.value.tracking.pendingSwings).isEmpty()
+
+        // Turned off again, it goes back to saving battery.
+        watchSettings.value = WatchSettings(recordAllSensors = false)
+        assertThat(swings.subscriptionCount.value).isEqualTo(0)
     }
 
     @Test

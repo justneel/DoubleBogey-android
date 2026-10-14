@@ -45,6 +45,7 @@ object DebugLog {
             while (lines.size > MAX_LINES) lines.removeFirst()
         }
         runCatching { file?.appendText(line + "\n") }
+        SensorLog.event(source, message)
     }
 
     /** The lines kept in memory, newest first. */

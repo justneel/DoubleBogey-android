@@ -2,6 +2,7 @@ package com.justneel.golfrangefinder.wear.round.session
 
 import com.justneel.golfrangefinder.shared.round.summary
 import com.justneel.golfrangefinder.wear.debug.DebugLog
+import com.justneel.golfrangefinder.wear.debug.SensorLog
 import com.justneel.golfrangefinder.wear.debug.SwingRecorder
 import android.content.Context
 import com.justneel.golfrangefinder.shared.geo.Geo
@@ -39,6 +40,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.collectLatest
@@ -97,6 +99,9 @@ class RoundSession @Inject constructor(
 
     private val positionHistory = PositionHistory()
     private var sensorJobs = emptyList<Job>()
+
+    /** False while the swing sensor only runs to record, so the swings it finds don't count. */
+    @Volatile private var acceptingSwings = true
 
     /** The highest revision seen in a copy from the phone, so the next change here counts as newer than it. */
     @Volatile
@@ -379,6 +384,7 @@ class RoundSession @Inject constructor(
                     firstFix = false
                     DebugLog.log("Watch sensors") { "first GPS fix, accuracy ${fix.accuracyMeters} m" }
                 }
+                SensorLog.location(fix.timestampMs, fix.position.lat, fix.position.lon, fix.accuracyMeters)
                 positionHistory.add(fix.timestampMs, fix.position)
                 stateFlow.update { it.copy(hasGpsFix = true, accuracyMeters = fix.accuracyMeters) }
                 val waiting = stateFlow.value.tracking.pendingSwings.firstOrNull()
@@ -394,15 +400,36 @@ class RoundSession @Inject constructor(
             .catch { error -> stateFlow.update { it.copy(error = error.message) } }
             .launchIn(scope)
 
-        // The phone's Automatic shot tracking setting decides. Off, the sensor stops, which also saves battery.
-        val swings = watchSettings.settings.map { it.autoShotTracking }.distinctUntilChanged()
-            .flatMapLatest { auto -> if (auto) swingSource.swings() else emptyFlow() }
+        // The sensor runs only when a swing could start a shot, which saves battery: not while putting, on the green, walking
+        // to a tee, or after the round (HoleTracker.listensForSwings). The phone's Automatic shot tracking setting also
+        // decides. Off, the sensor stops.
+        val couldStartAShot = stateFlow.map { state -> state.round?.let { HoleTracker.listensForSwings(LiveRound(it, state.tracking)) } == true }
+            .distinctUntilChanged()
+        // With Record all sensor data on (debug builds), the sensor keeps running so the log has every reading, and the swings it
+        // finds are dropped while no swing could start a shot.
+        val recordAll = watchSettings.settings.map { it.recordAllSensors }.distinctUntilChanged()
+            .onEach { SensorLog.enabled = it }
+        val swings = combine(watchSettings.settings.map { it.autoShotTracking }.distinctUntilChanged(), couldStartAShot, recordAll) { auto, could, record ->
+            (auto && could) to (auto && could || record)
+        }
+            .distinctUntilChanged()
+            .onEach { (accepting, running) ->
+                acceptingSwings = accepting
+                DebugLog.log("Watch sensors") { "swing sensor ${if (running) "on" else "off"}, ${if (accepting) "taking" else "dropping"} swings" }
+            }
+            .map { (_, running) -> running }
+            .distinctUntilChanged()
+            .flatMapLatest { running -> if (running) swingSource.swings() else emptyFlow() }
             .onEach { swing ->
                 // Debug builds buzz for every swing the sensor detects, whether or not the round does anything with it, so a
                 // detector can be tested anywhere.
                 if (BuildConfig.DEBUG) haptics.swingDetected()
                 DebugLog.log("Watch sensors") { "swing detected (peak ${swing.peakDegPerSec.toInt()} deg/s for ${swing.durationMs} ms)" }
                 val current = stateFlow.value.round ?: return@onEach
+                if (!acceptingSwings) {
+                    DebugLog.log("Watch sensors") { "swing ignored: no swing could start a shot now" }
+                    return@onEach
+                }
                 if (addingShotByHand) {
                     DebugLog.log("Watch sensors") { "swing ignored: the player is adding a shot by hand" }
                     return@onEach

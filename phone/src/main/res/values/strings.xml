@@ -35,6 +35,8 @@
     <string name="imagery_attribution">Imagery: Esri, Vantor, Earthstar Geographics, and the GIS User Community</string>
     <string name="setting_keep_tiles_title">Keep the last course\'s map tiles</string>
     <string name="setting_keep_tiles_hint">The aerial images are downloaded for each round and deleted when it ends. With this on, the last course\'s tiles stay, so testing doesn\'t download them again. Release builds always delete them.</string>
+    <string name="setting_record_sensors_title">Record all sensor data</string>
+    <string name="setting_record_sensors_hint">The watch records every gyroscope, acceleration, GPS and compass reading, and what the app did, and sends it here, to files/sensor-log.jsonl. Turning this off and on again keeps adding to the same file, and nothing here deletes it. The watch deletes its own copy of a part only after this phone has saved it, and holds it until the watch is in reach. It keeps the swing sensor running when it would stop to save battery, and records about 30 MB an hour. Off by default.</string>
     <string name="setting_record_swings_title">Record swing data</string>
     <string name="setting_record_swings_hint">The watch records its motion around each swing, labeled by what you do: pick a club, tap Not a shot, or add a shot by hand. It sends the readings here, to files/swing-data.jsonl, for tuning swing detection. Off by default.</string>
     <string name="setting_simulate_hint">Use a virtual player instead of the GPS, on the phone and the watch. Each round starts on the first tee. Move with the arrows on the round screen.</string>

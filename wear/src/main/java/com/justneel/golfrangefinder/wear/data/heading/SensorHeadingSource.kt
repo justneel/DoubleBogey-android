@@ -5,6 +5,8 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import android.os.SystemClock
+import com.justneel.golfrangefinder.wear.debug.SensorLog
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -32,6 +34,7 @@ class SensorHeadingSource @Inject constructor(
                 SensorManager.getRotationMatrixFromVector(matrix, event.values)
                 SensorManager.getOrientation(matrix, orientation)
                 val degrees = (Math.toDegrees(orientation[0].toDouble()).toFloat() + 360f) % 360f
+                SensorLog.heading(System.currentTimeMillis() - (SystemClock.elapsedRealtimeNanos() - event.timestamp) / 1_000_000, degrees)
                 // Rounding to whole degrees keeps the arrow from redrawing on sensor noise.
                 trySend(degrees.roundToInt().toFloat())
             }
