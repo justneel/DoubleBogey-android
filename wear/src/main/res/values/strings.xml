@@ -67,14 +67,15 @@
     <string name="round_in_progress">Round in progress</string>
     <string name="starting_hole">Starting hole</string>
     <string name="location_permission_needed">Allow location to measure distances.</string>
-    <string name="round_summary">Round summary</string>
-    <plurals name="total_strokes">
-        <item quantity="one">%1$d stroke</item>
-        <item quantity="other">%1$d strokes</item>
+    <string name="round_complete">Round complete</string>
+    <plurals name="pars_or_better">
+        <item quantity="one">%1$d hole at par or better</item>
+        <item quantity="other">%1$d holes at par or better</item>
     </plurals>
-    <string name="hole_score">Hole %1$d: %2$d</string>
-    <string name="hole_score_detail">%1$d shots, %2$d putts</string>
-    <string name="hole_score_detail_penalty">%1$d shots, %2$d putts, %3$d penalty</string>
+    <string name="steps_measure">%1$s steps</string>
+    <string name="miles_measure">%1$s mi</string>
+    <string name="calories_measure">%1$d kcal</string>
+    <string name="heart_rate_measure">%1$d bpm average</string>
     <string name="done">Done</string>
     <string name="save_hole">Save hole</string>
     <string name="course_not_found">Course not found</string>

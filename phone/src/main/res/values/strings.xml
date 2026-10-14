@@ -308,6 +308,21 @@
         <item quantity="one">%1$d hole</item>
         <item quantity="other">%1$d holes</item>
     </plurals>
+    <plurals name="pars_or_better">
+        <item quantity="one">%1$d hole at par or better</item>
+        <item quantity="other">%1$d holes at par or better</item>
+    </plurals>
+    <string name="your_activity">Your activity</string>
+    <string name="steps_label">Steps</string>
+    <string name="steps_detail">on the course</string>
+    <string name="distance_label">Distance</string>
+    <string name="distance_miles">%1$s mi</string>
+    <string name="distance_detail">walked</string>
+    <string name="calories_label">Calories</string>
+    <string name="calories_detail">kcal burned</string>
+    <string name="heart_rate_label">Heart rate</string>
+    <string name="heart_rate_bpm">%1$d bpm</string>
+    <string name="heart_rate_max">average · max %1$d</string>
     <string name="over_under_and_holes">%1$s · %2$s</string>
     <string name="course_and_date">%1$s · %2$s</string>
     <string name="duration_hours_minutes">%1$d h %2$d min</string>

@@ -3,6 +3,9 @@ package com.justneel.golfrangefinder.phone.summary
 import androidx.lifecycle.SavedStateHandle
 import com.google.common.truth.Truth.assertThat
 import com.justneel.golfrangefinder.phone.data.bag.ClubBagRepository
+import com.justneel.golfrangefinder.phone.data.health.ExerciseResults
+import com.justneel.golfrangefinder.shared.exercise.ExerciseSummary
+import kotlinx.coroutines.flow.flowOf
 import com.justneel.golfrangefinder.phone.data.round.RoundRepository
 import com.justneel.golfrangefinder.shared.club.ClubBag
 import com.justneel.golfrangefinder.shared.geo.LatLng
@@ -45,7 +48,7 @@ class RoundSummaryViewModelTest {
         ),
     )
 
-    private fun viewModel(saved: Round? = round, bag: ClubBag = ClubBag.Default) = RoundSummaryViewModel(
+    private fun viewModel(saved: Round? = round, bag: ClubBag = ClubBag.Default, exercise: ExerciseSummary? = null) = RoundSummaryViewModel(
         savedStateHandle = SavedStateHandle(mapOf<String, Any>("roundId" to "r1")),
         roundRepository = object : RoundRepository {
             override suspend fun save(round: Round) = Unit
@@ -55,6 +58,10 @@ class RoundSummaryViewModelTest {
         clubBagRepository = object : ClubBagRepository {
             override val bag: Flow<ClubBag> = MutableStateFlow(bag)
             override suspend fun save(bag: ClubBag) = Unit
+        },
+        exerciseResults = object : ExerciseResults {
+            override suspend fun save(summary: ExerciseSummary) = Unit
+            override fun observe(roundId: String): Flow<ExerciseSummary?> = flowOf(exercise)
         },
     )
 
@@ -127,6 +134,27 @@ class RoundSummaryViewModelTest {
         val withoutPars = round.copy(holes = round.holes.map { it.copy(par = null) })
 
         assertThat(viewModel(saved = withoutPars).uiState.value.scoreToPar).isNull()
+    }
+
+    @Test
+    fun countsTheHolesPlayedInParOrBetter() = runTest(dispatcher) {
+        // Pars of 4, 3 and 4 against strokes of 4, 3 and 6: two holes at par.
+        assertThat(viewModel().uiState.value.parsOrBetter).isEqualTo(2)
+    }
+
+    @Test
+    fun showsWhatTheWatchMeasured() = runTest(dispatcher) {
+        val exercise = ExerciseSummary("r1", 0L, 1L, steps = 11_000L, distanceMeters = 8_046.72)
+
+        val state = viewModel(exercise = exercise).uiState.value
+
+        assertThat(state.exercise?.steps).isEqualTo(11_000L)
+        assertThat(state.exercise?.distanceMiles).isWithin(0.001).of(5.0)
+    }
+
+    @Test
+    fun anExerciseWithNothingMeasuredIsLeftOut() = runTest(dispatcher) {
+        assertThat(viewModel(exercise = ExerciseSummary("r1", 0L, 1L)).uiState.value.exercise).isNull()
     }
 
     @Test

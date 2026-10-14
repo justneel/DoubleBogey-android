@@ -59,7 +59,7 @@ These notes come from each app's public App Store screenshots and from published
 
 **Shape.** Cards have 20 dp corners and bottom sheets 30 dp. Buttons are full pills, 52 dp tall. Numbers are heavy and large: scores 30 sp and up, putts 84 sp.
 
-**Score marks.** Circles for under par (blue for a birdie, gold double ring for an eagle), plain for par, squares for over par (red for a bogey, filled dark red for a double bogey or worse). The scorecard and the summary use the same marks.
+**Score marks.** Circles for under par (blue for a birdie, gold double ring for an eagle), a green square for par, and plain grey numbers for anything over par, so a bad hole isn't pointed out. The scorecard and the summary use the same marks.
 
 **Map controls.** Frosted glass: a dark green tint at 62% with a blur and a one-pixel light border.
 

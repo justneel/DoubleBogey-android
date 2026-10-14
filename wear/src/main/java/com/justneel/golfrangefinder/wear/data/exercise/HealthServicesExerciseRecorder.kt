@@ -32,6 +32,7 @@ import javax.inject.Singleton
 class HealthServicesExerciseRecorder @Inject constructor(
     @ApplicationContext private val context: Context,
     private val phoneSync: PhoneSync,
+    private val results: ExerciseResults,
 ) : ExerciseRecorder {
     private val client = HealthServices.getClient(context).exerciseClient
     private var active: Recording? = null
@@ -104,7 +105,10 @@ class HealthServicesExerciseRecorder @Inject constructor(
         val result = runCatching {
             runCatching { client.endExerciseAsync().await() }
             client.clearUpdateCallbackAsync(recording.callback).await()
-            phoneSync.sendExercise(recording.accumulator.summary(System.currentTimeMillis()))
+            val summary = recording.accumulator.summary(System.currentTimeMillis())
+            // Kept for the round's summary on the watch, even if the phone is out of reach.
+            results.save(summary)
+            phoneSync.sendExercise(summary)
         }
         DebugLog.log("Watch exercise") { "finished ${recording.roundId.take(8)}: " + result.fold({ "sent to the phone" }, { "failed: $it" }) }
     }

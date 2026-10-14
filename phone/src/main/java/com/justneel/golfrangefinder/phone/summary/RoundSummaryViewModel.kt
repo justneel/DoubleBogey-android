@@ -5,7 +5,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.justneel.golfrangefinder.phone.RoundSummaryRoute
 import com.justneel.golfrangefinder.phone.data.bag.ClubBagRepository
+import com.justneel.golfrangefinder.phone.data.health.ExerciseResults
 import com.justneel.golfrangefinder.phone.data.round.RoundRepository
+import com.justneel.golfrangefinder.shared.exercise.ExerciseSummary
 import com.justneel.golfrangefinder.shared.club.ClubBag
 import com.justneel.golfrangefinder.shared.round.Round
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -39,7 +41,12 @@ data class RoundSummaryViewState(
     val longest: LongestShot? = null,
     /** The clubs used most, most shots first. */
     val clubs: List<ClubUse> = emptyList(),
+    /** What the watch measured, when the round was recorded as exercise and the watch has sent it. */
+    val exercise: ExerciseSummary? = null,
 ) {
+    /** Holes played in par or better, which the summary celebrates. */
+    val parsOrBetter: Int get() = holes.count { it.par != null && it.strokes <= it.par }
+
     val puttsPerHole: Double get() = if (holes.isEmpty()) 0.0 else putts.toDouble() / holes.size
 }
 
@@ -49,6 +56,7 @@ class RoundSummaryViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val roundRepository: RoundRepository,
     private val clubBagRepository: ClubBagRepository,
+    private val exerciseResults: ExerciseResults,
 ) : ViewModel() {
 
     // Type-safe navigation stores each route argument in the SavedStateHandle under its property name.
@@ -61,7 +69,11 @@ class RoundSummaryViewModel @Inject constructor(
         viewModelScope.launch {
             val round = runCatching { roundRepository.get(roundId) }.getOrNull()
             val bag = runCatching { clubBagRepository.bag.first() }.getOrDefault(ClubBag.Default)
-            uiStateFlow.update { if (round == null) it.copy(loading = false, notFound = true) else toState(round, bag) }
+            uiStateFlow.update { if (round == null) it.copy(loading = false, notFound = true) else toState(round, bag).copy(exercise = it.exercise) }
+        }
+        // The watch sends what it measured a little after the round ends, so this can arrive after the rest.
+        viewModelScope.launch {
+            exerciseResults.observe(roundId).collect { exercise -> uiStateFlow.update { it.copy(exercise = exercise?.takeIf { e -> e.hasStats }) } }
         }
     }
 

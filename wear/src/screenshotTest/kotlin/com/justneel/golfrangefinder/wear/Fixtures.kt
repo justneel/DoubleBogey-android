@@ -13,6 +13,8 @@ import com.justneel.golfrangefinder.shared.round.HoleScore
 import com.justneel.golfrangefinder.shared.round.Round
 import com.justneel.golfrangefinder.shared.round.RoundJson
 import kotlinx.serialization.json.Json
+import com.justneel.golfrangefinder.shared.exercise.ExerciseSummary
+import com.justneel.golfrangefinder.shared.exercise.HeartRateSample
 import com.justneel.golfrangefinder.shared.club.ClubBag
 import com.justneel.golfrangefinder.shared.geo.Geo
 import com.justneel.golfrangefinder.shared.geo.LatLng
@@ -41,6 +43,13 @@ object Fixtures {
 
     /** The clubs in the bag on the day. */
     val bag: ClubBag by lazy { Json { ignoreUnknownKeys = true }.decodeFromString(ClubBag.serializer(), File(dir, "bag.json").readText()) }
+
+    /** What the watch measured over the round. The round wasn't recorded as exercise, so these numbers are made up to look like a 4 hour round. */
+    val exercise = ExerciseSummary(
+        roundId = round.id, startedAtMs = round.startedAtMs, endedAtMs = round.finishedAtMs ?: round.startedAtMs,
+        heartRates = listOf(HeartRateSample(round.startedAtMs, 88), HeartRateSample(round.startedAtMs + 60_000L, 104), HeartRateSample(round.startedAtMs + 120_000L, 131)),
+        caloriesKcal = 742.0, steps = 14_906L, distanceMeters = 9_980.0,
+    )
 
     /** The saved score of hole [ref]. */
     fun score(ref: Int): HoleScore = round.holes.first { it.holeRef == ref }

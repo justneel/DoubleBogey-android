@@ -42,9 +42,12 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.justneel.golfrangefinder.phone.R
 import com.justneel.golfrangefinder.phone.ui.ScoreMark
+import com.justneel.golfrangefinder.shared.exercise.ExerciseSummary
+import java.text.NumberFormat
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.roundToInt
 
 private val HeroTop = Color(0xFF123222)
 private val HeroBottom = Color(0xFF0A1A10)
@@ -85,6 +88,7 @@ class RoundSummaryUI(
                         Stat(stringResource(R.string.longest_shot), stringResource(R.string.avg_yards, it.yards), stringResource(R.string.longest_detail, it.clubName, it.holeRef), Modifier.weight(1f))
                     }
                 }
+                state.exercise?.let { Activity(it) }
                 if (state.clubs.isNotEmpty()) Clubs(state.clubs)
                 OutlinedButton(onClick = { onReplay(state.roundId) }, Modifier.fillMaxWidth().height(50.dp)) {
                     Text(stringResource(R.string.replay_round), fontWeight = FontWeight.SemiBold)
@@ -117,12 +121,17 @@ class RoundSummaryUI(
             Text(
                 if (toPar == null) holes else stringResource(R.string.over_under_and_holes, parText(toPar), holes),
                 color = when {
-                    toPar == null || toPar == 0 -> Color.White
-                    toPar > 0 -> Color(0xFFFFB8A8)
-                    else -> Color(0xFFA9E6B0)
+                    toPar != null && toPar < 0 -> Color(0xFFA9E6B0)
+                    else -> Color.White
                 },
                 fontSize = 18.sp, fontWeight = FontWeight.Bold,
             )
+            if (state.parsOrBetter > 0) {
+                Text(
+                    pluralStringResource(R.plurals.pars_or_better, state.parsOrBetter, state.parsOrBetter),
+                    color = Color(0xFFA9E6B0), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp),
+                )
+            }
             Text(
                 listOfNotNull(
                     state.courseName,
@@ -161,6 +170,33 @@ class RoundSummaryUI(
                 Text(label.uppercase(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, letterSpacing = 1.sp)
                 Text(value, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
                 Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+
+    /** What the watch measured: steps, distance, calories and heart rate, two to a row. Each is left out when it wasn't measured. */
+    @Composable
+    private fun Activity(exercise: ExerciseSummary) {
+        val tiles = buildList<@Composable (Modifier) -> Unit> {
+            exercise.steps?.takeIf { it > 0 }?.let { steps ->
+                add { Stat(stringResource(R.string.steps_label), NumberFormat.getIntegerInstance().format(steps), stringResource(R.string.steps_detail), it) }
+            }
+            exercise.distanceMiles?.takeIf { it > 0.0 }?.let { miles ->
+                add { Stat(stringResource(R.string.distance_label), stringResource(R.string.distance_miles, "%.1f".format(Locale.US, miles)), stringResource(R.string.distance_detail), it) }
+            }
+            exercise.caloriesKcal?.takeIf { it > 0.0 }?.let { kcal ->
+                add { Stat(stringResource(R.string.calories_label), "${kcal.roundToInt()}", stringResource(R.string.calories_detail), it) }
+            }
+            exercise.averageBpm?.let { average ->
+                add { Stat(stringResource(R.string.heart_rate_label), stringResource(R.string.heart_rate_bpm, average), exercise.maxBpm?.let { max -> stringResource(R.string.heart_rate_max, max) } ?: "", it) }
+            }
+        }
+        if (tiles.isEmpty()) return
+        Text(stringResource(R.string.your_activity), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp, start = 2.dp))
+        tiles.chunked(2).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                row.forEach { tile -> tile(Modifier.weight(1f)) }
+                if (row.size == 1) Box(Modifier.weight(1f))
             }
         }
     }

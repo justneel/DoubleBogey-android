@@ -20,7 +20,9 @@ import com.justneel.golfrangefinder.phone.data.imagery.TileSource
 import com.justneel.golfrangefinder.phone.data.course.HoleImageryLoader
 import com.justneel.golfrangefinder.phone.sync.WatchDebugLink
 import com.justneel.golfrangefinder.phone.sync.WatchLauncher
+import com.justneel.golfrangefinder.phone.data.health.ExerciseResults
 import com.justneel.golfrangefinder.phone.data.health.ExerciseWriter
+import com.justneel.golfrangefinder.phone.data.health.FileExerciseResults
 import com.justneel.golfrangefinder.phone.data.health.HealthConnectExerciseWriter
 import com.justneel.golfrangefinder.phone.data.settings.AppSettingsRepository
 import com.justneel.golfrangefinder.phone.data.settings.DataStoreAppSettingsRepository
@@ -62,6 +64,9 @@ internal interface RepositoryModule {
 
     @Binds
     fun watchSync(impl: SettingsAwareWatchSync): WatchSync
+
+    @Binds
+    fun exerciseResults(impl: FileExerciseResults): ExerciseResults
 
     @Binds
     fun exerciseWriter(impl: HealthConnectExerciseWriter): ExerciseWriter

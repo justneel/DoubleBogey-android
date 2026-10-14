@@ -45,3 +45,10 @@ fun StartScreenWithResume() {
 fun RoundSummary() {
     WatchPreview { SummaryUI(unused(), onDone = {}).Content(SummaryViewState(loading = false, round = Fixtures.round)) }
 }
+
+@PreviewTest
+@Preview(name = "Round summary with activity", device = ROUND_WATCH)
+@Composable
+fun RoundSummaryWithActivity() {
+    WatchPreview { SummaryUI(unused(), onDone = {}).Content(SummaryViewState(loading = false, round = Fixtures.round, exercise = Fixtures.exercise)) }
+}

@@ -94,6 +94,13 @@ fun SummaryEighteenHoles() = PhonePreview {
 }
 
 @PreviewTest
+@Preview(name = "Summary, eighteen holes with activity", device = PHONE)
+@Composable
+fun SummaryEighteenHolesWithActivity() = PhonePreview {
+    RoundSummaryUI(unused(), onDone = {}).Content(summary(Fixtures.round).copy(exercise = Fixtures.exercise))
+}
+
+@PreviewTest
 @Preview(name = "Summary, pars not saved", device = PHONE)
 @Composable
 fun SummaryWithoutPars() = PhonePreview {
