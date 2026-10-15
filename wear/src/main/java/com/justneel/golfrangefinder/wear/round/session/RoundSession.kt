@@ -2,6 +2,7 @@ package com.justneel.golfrangefinder.wear.round.session
 
 import com.justneel.golfrangefinder.shared.round.summary
 import com.justneel.golfrangefinder.wear.debug.DebugLog
+import com.justneel.golfrangefinder.wear.debug.DebugUi
 import com.justneel.golfrangefinder.wear.debug.SensorLog
 import com.justneel.golfrangefinder.wear.debug.SwingRecorder
 import android.content.Context
@@ -52,6 +53,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
@@ -394,6 +397,9 @@ class RoundSession @Inject constructor(
                     DebugLog.log("Watch sensors") { "first GPS fix, accuracy ${fix.accuracyMeters} m" }
                 }
                 SensorLog.location(fix.timestampMs, fix.position.lat, fix.position.lon, fix.accuracyMeters)
+                DebugUi.record("gpsFixes") {
+                    buildJsonObject { put("timestampMs", fix.timestampMs); put("lat", fix.position.lat); put("lon", fix.position.lon); put("accuracyMeters", fix.accuracyMeters) }
+                }
                 positionHistory.add(fix.timestampMs, fix.position)
                 stateFlow.update { it.copy(hasGpsFix = true, accuracyMeters = fix.accuracyMeters) }
                 val waiting = stateFlow.value.tracking.pendingSwings.firstOrNull()

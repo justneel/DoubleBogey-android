@@ -2,6 +2,7 @@ package com.justneel.golfrangefinder.wear.sync
 
 import com.justneel.golfrangefinder.wear.debug.DebugLog
 import com.justneel.golfrangefinder.wear.debug.SensorLog
+import com.justneel.golfrangefinder.wear.debug.WatchReportCollector
 import com.google.android.gms.wearable.DataEvent
 import com.google.android.gms.wearable.DataEventBuffer
 import com.google.android.gms.wearable.MessageEvent
@@ -42,6 +43,11 @@ class WatchDataListenerService : WearableListenerService() {
         // The phone has the sensor log segment named in the message: debug builds can delete their copy.
         if (event.path == SyncPaths.DEBUG_SENSOR_LOG_SAVED) {
             SensorLog.onSavedByPhone(String(event.data))
+            return
+        }
+        // The phone asked for a screenshot and the state behind it (debug builds only: the release collector does nothing).
+        if (event.path == SyncPaths.DEBUG_REPORT_REQUEST) {
+            WatchReportCollector.onRequest(this, String(event.data), event.sourceNodeId)
             return
         }
         if (!simulationMode.enabled.value) return

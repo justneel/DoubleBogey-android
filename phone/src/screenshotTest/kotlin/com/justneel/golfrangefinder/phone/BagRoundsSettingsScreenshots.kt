@@ -1,6 +1,17 @@
 package com.justneel.golfrangefinder.phone
 
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Canvas
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.unit.dp
+import com.justneel.golfrangefinder.phone.debug.WatchReportForm
 import androidx.compose.ui.tooling.preview.Preview
 import com.android.tools.screenshot.PreviewTest
 import com.justneel.golfrangefinder.phone.bag.BagClub
@@ -159,4 +170,36 @@ fun SettingsRelease() {
 @Composable
 fun LicensesScreen() {
     PhonePreview { LicensesUI(onBack = {}).Content() }
+}
+
+/** What the watch's screen looked like, drawn in code: the dark map with a fairway and the player. */
+private fun sampleWatchScreenshot(): ImageBitmap {
+    val bitmap = ImageBitmap(454, 454)
+    val canvas = Canvas(bitmap)
+    canvas.drawRect(Rect(0f, 0f, 454f, 454f), Paint().apply { color = Color(0xFF0B2239) })
+    canvas.drawRect(Rect(215f, 40f, 300f, 420f), Paint().apply { color = Color(0xFF1B5E3A) })
+    canvas.drawCircle(Offset(292f, 400f), 18f, Paint().apply { color = Color.White })
+    return bitmap
+}
+
+@PreviewTest
+@Preview(name = "Screenshot the watch: what is wrong", device = PHONE)
+@Composable
+fun WatchReportReview() {
+    PhonePreview {
+        Surface(Modifier.padding(16.dp)) {
+            WatchReportForm(sampleWatchScreenshot(), problem = null, note = "The 3W recommendation sits on top of the player dot.", onNoteChanged = {})
+        }
+    }
+}
+
+@PreviewTest
+@Preview(name = "Screenshot the watch: no screenshot", device = PHONE)
+@Composable
+fun WatchReportNoScreenshot() {
+    PhonePreview {
+        Surface(Modifier.padding(16.dp)) {
+            WatchReportForm(null, problem = "the app was not on screen for 15 s after the request (the watch screen was off, or another app was showing)", note = "", onNoteChanged = {})
+        }
+    }
 }

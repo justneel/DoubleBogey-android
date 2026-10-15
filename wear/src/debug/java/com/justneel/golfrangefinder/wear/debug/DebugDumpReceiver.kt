@@ -29,6 +29,9 @@ import kotlinx.coroutines.tasks.await
  *     adb -s <watch> shell am broadcast -n com.justneel.golfrangefinder/.wear.debug.DebugDumpReceiver -a com.justneel.golfrangefinder.DEBUG_DUMP
  *
  * Then read it with `adb -s <watch> logcat -d -s GolfDebug`. Debug builds only.
+ *
+ * The action `com.justneel.golfrangefinder.DEBUG_REPORT` takes a screenshot report as **Screenshot the watch** does, but keeps it on the
+ * watch, in `files/watch-reports-unsent/`, for testing without a phone.
  */
 class DebugDumpReceiver : BroadcastReceiver() {
     /** What the dump reads. A receiver can't be injected here, so it asks Hilt for these when the broadcast arrives. */
@@ -42,6 +45,10 @@ class DebugDumpReceiver : BroadcastReceiver() {
     }
 
     override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action == ACTION_REPORT) {
+            WatchReportCollector.onRequest(context, "local-${System.currentTimeMillis()}", phoneNodeId = "")
+            return
+        }
         val parts = EntryPointAccessors.fromApplication(context.applicationContext, Parts::class.java)
         val pending = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
@@ -51,6 +58,10 @@ class DebugDumpReceiver : BroadcastReceiver() {
                 pending.finish()
             }
         }
+    }
+
+    private companion object {
+        const val ACTION_REPORT = "com.justneel.golfrangefinder.DEBUG_REPORT"
     }
 
     private suspend fun dump(context: Context, parts: Parts) {

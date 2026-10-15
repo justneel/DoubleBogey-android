@@ -5,6 +5,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import com.justneel.golfrangefinder.wear.debug.DebugLogUI
 import com.justneel.golfrangefinder.wear.debug.DebugLog
+import com.justneel.golfrangefinder.wear.debug.DebugUi
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -69,6 +72,7 @@ private fun WearApp(phoneOpens: Int) {
         AppScaffold(timeText = {}) {
             val navController = rememberSwipeDismissableNavController()
             val route by navController.currentBackStackEntryAsState()
+            DebugUi.Provide("route") { buildJsonObject { put("route", route?.destination?.route) } }
 
             // The phone starts rounds. When one arrives while the start screen is showing, open it.
             val appViewModel: AppViewModel = hiltViewModel()

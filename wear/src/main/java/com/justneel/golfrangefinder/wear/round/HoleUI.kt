@@ -41,6 +41,9 @@ import kotlinx.coroutines.delay
 import kotlin.math.hypot
 import com.justneel.golfrangefinder.shared.scene.HoleScene
 import com.justneel.golfrangefinder.wear.R
+import com.justneel.golfrangefinder.wear.debug.DebugUi
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import com.justneel.golfrangefinder.holemap.HoleMap
 import com.justneel.golfrangefinder.holemap.PlainMapStyle
 import com.justneel.golfrangefinder.holemap.GolfColors
@@ -110,6 +113,15 @@ fun HoleUI(
         progress.animateTo(1f, tween(VIEW_RESET_ANIMATION_MS)) { mapView = from.lerp(MapView(), value.toDouble()) }
     }
     LaunchedEffect(state.holeRef) { mapView = MapView() }
+    DebugUi.Provide("holeMap") {
+        buildJsonObject {
+            put("zoom", mapView.zoom)
+            put("panX", mapView.panX)
+            put("panY", mapView.panY)
+            put("touches", interactions)
+            put("measureAlpha", measureFade.value)
+        }
+    }
     Box(
         modifier
             .fillMaxSize()

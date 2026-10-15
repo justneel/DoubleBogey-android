@@ -5,6 +5,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import com.justneel.golfrangefinder.phone.BuildConfig
+import com.justneel.golfrangefinder.phone.debug.WatchReportButton
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -98,6 +100,8 @@ class HomeUI(
         ) {
             Header(state.hourOfDay)
             state.liveRound?.let { LiveCard(it, state.watchConnected.takeIf { state.watchEnabled }, onEnd = { confirmEnd = true }) }
+            // Debug builds: a bug report of the watch's screen, right under the round in progress.
+            if (BuildConfig.DEBUG) WatchReportButton()
             state.stats?.let { StatCards(it) }
             RecentRounds(state.recentRounds, state.loading)
             Spacer(Modifier.height(8.dp))

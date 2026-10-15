@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.justneel.golfrangefinder.phone.Fail
+import com.justneel.golfrangefinder.phone.debug.WatchReportRow
 import com.justneel.golfrangefinder.phone.Loading
 import com.justneel.golfrangefinder.phone.R
 import com.justneel.golfrangefinder.phone.Success
@@ -130,6 +131,7 @@ class SettingsUI(
                 }
                 OutlinedButton(onClick = onOpenDebugLog) { Text(stringResource(R.string.debug_log_open)) }
             }
+            WatchReportRow()
             HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
             SwitchRow(stringResource(R.string.setting_simulate_title), stringResource(R.string.setting_simulate_hint), state.simulateLocation, viewModel::onSimulateLocationChanged)
             HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)

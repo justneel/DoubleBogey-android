@@ -33,6 +33,7 @@ import com.justneel.golfrangefinder.shared.scene.SceneFrame
 import com.justneel.golfrangefinder.wear.BuildConfig
 import com.justneel.golfrangefinder.wear.Routes
 import com.justneel.golfrangefinder.wear.data.bag.ClubBagRepository
+import com.justneel.golfrangefinder.wear.debug.DebugUi
 import com.justneel.golfrangefinder.wear.debug.SwingRecorder
 import com.justneel.golfrangefinder.wear.data.heading.HeadingSource
 import com.justneel.golfrangefinder.wear.data.imagery.ImageryRepository
@@ -50,6 +51,11 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import javax.inject.Inject
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -105,6 +111,7 @@ class RoundViewModel @Inject constructor(
     private var imageryFor: Triple<Long, Int, Int?>? = null
 
     init {
+        DebugUi.provide("roundViewModel") { debugState() }
         viewModelScope.launch {
             bag = clubBagRepository.bag.first()
             pastShots = roundRepository.all().flatMap { it.allShots }
@@ -280,6 +287,7 @@ class RoundViewModel @Inject constructor(
         val previous = magneticHeading
         if (previous != null && abs(Geo.angleDeltaDegrees(previous.toDouble(), heading.toDouble())) < HEADING_NOISE_DEGREES) return
         magneticHeading = heading
+        DebugUi.record("compass") { buildJsonObject { put("atMs", System.currentTimeMillis()); put("magneticDegrees", heading) } }
         if (uiStateFlow.value.nextTee != null) publish()
     }
 
@@ -309,7 +317,78 @@ class RoundViewModel @Inject constructor(
         return facingTracker.facing(CourseOverGround.bearingDegrees(recentFixes.toList()), compass)
     }
 
+    override fun onCleared() {
+        DebugUi.remove("roundViewModel")
+    }
+
     // --- State plumbing ---
+
+    /** What this view model holds that isn't in the round, and a summary of what it last drew, for a debug report. */
+    private fun debugState(): JsonObject {
+        val view = uiStateFlow.value
+        return buildJsonObject {
+            put("confirmStep", confirmStep.name)
+            put("selectedClubId", selectedClubId)
+            put("selectedSwingId", selectedSwingId)
+            put("confirmingSwingAtMs", confirmingSwing)
+            put("manualSwingAtMs", manualSwing?.timestampMs)
+            manualSwing?.let { put("manualSwing", buildJsonObject { put("lat", it.position.lat); put("lon", it.position.lon) }) }
+            put("lastHoleRef", lastHoleRef)
+            put("measureTarget", target?.let { buildJsonObject { put("lat", it.lat); put("lon", it.lon) } } ?: JsonNull)
+            put("measureTargetHoleRef", targetHoleRef)
+            put("arrivedAtTeeOf", arrivedAtTeeOf)
+            put("magneticHeading", magneticHeading)
+            put("facingWalkedCourse", facingTracker.walkedCourse)
+            put("facingCompassWhileWalking", facingTracker.compassWhileWalking)
+            put("recentFixesForCourse", recentFixes.size)
+            put("rateHits", rateHits)
+            put("recommendClub", recommendClub)
+            put("playsLike", playsLike)
+            put("aerialImagery", aerialImagery)
+            put("startingHole", startingHole)
+            put("viewState", buildJsonObject {
+                put("loading", view.loading)
+                put("error", view.error)
+                put("roundComplete", view.roundComplete)
+                put("holeRef", view.holeRef)
+                put("holePar", view.holePar)
+                put("holeLengthYards", view.holeLengthYards)
+                put("cardYards", view.cardYards)
+                put("yardsToPin", view.yardsToPin)
+                put("shots", view.shots)
+                put("lastShotYards", view.lastShotYards)
+                put("onGreen", view.onGreen)
+                put("closeToGreen", view.closeToGreen)
+                put("canMarkBall", view.canMarkBall)
+                put("penaltyStrokes", view.penaltyStrokes)
+                put("puttSuggestion", view.puttSuggestion)
+                put("recommendedClub", view.recommendedClub)
+                put("recommendedPlaysLike", view.recommendedPlaysLike)
+                put("hasGpsFix", view.hasGpsFix)
+                put("hasScene", view.scene != null)
+                put("playerOffFairway", view.scene?.playerOffFairway)
+                put("walkingToTee", view.nextTee != null)
+                put("yardsToTee", view.nextTee?.yards)
+                put("hasImagery", view.imagery != null)
+                put("hasNextImagery", view.nextImagery != null)
+                put("hasBackdrop", view.backdrop != null)
+                put("shotMarkers", view.shotMarkers.size)
+                put("hasBall", view.ball != null)
+                put("hasMeasure", view.measure != null)
+                put("confirm", view.confirm?.let {
+                    buildJsonObject {
+                        put("step", it.step.name)
+                        put("suggestedClubId", it.suggestedClubId)
+                        put("suggestedSwingId", it.suggestedSwingId)
+                        put("selectedClub", it.selectedClub?.id)
+                        put("selectedSwing", it.selectedSwing?.id)
+                        put("rateHits", it.rateHits)
+                        put("pendingCount", it.pendingCount)
+                    }
+                } ?: JsonNull)
+            })
+        }
+    }
 
     private fun publish() {
         val sessionState = session.state.value

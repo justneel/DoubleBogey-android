@@ -2,6 +2,7 @@ package com.justneel.golfrangefinder.wear.round
 
 import com.justneel.golfrangefinder.wear.BuildConfig
 import com.justneel.golfrangefinder.wear.debug.DebugLogUI
+import com.justneel.golfrangefinder.wear.debug.DebugUi
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.Crossfade
@@ -26,6 +27,8 @@ import androidx.wear.compose.material3.AlertDialog
 import androidx.wear.compose.material3.AlertDialogDefaults
 import androidx.wear.compose.material3.Text
 import com.justneel.golfrangefinder.wear.R
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 /** What is on top of the pages. */
 private enum class Overlay { None, Save, Penalty, DebugLog }
@@ -73,6 +76,15 @@ class RoundUI(
         val scope = rememberCoroutineScope()
         fun showMap() {
             scope.launch { pagerState.animateScrollToPage(PAGE_MAP) }
+        }
+        DebugUi.Provide("roundScreen") {
+            buildJsonObject {
+                put("page", when (pagerState.currentPage) { PAGE_HOLES -> "holes"; PAGE_ACTIONS -> "actions"; else -> "map" })
+                put("pageOffsetFraction", pagerState.currentPageOffsetFraction)
+                put("overlay", overlay.name)
+                put("editingHole", editing)
+                put("confirmingFinish", confirmingFinish)
+            }
         }
         // Saving the hole moves to the next one, so the saving screen is done, and the map is what to look at.
         LaunchedEffect(state.holeRef) {
