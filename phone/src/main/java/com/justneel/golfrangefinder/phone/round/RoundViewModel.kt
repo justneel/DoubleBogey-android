@@ -23,6 +23,7 @@ import com.justneel.golfrangefinder.shared.round.ClubStats
 import com.justneel.golfrangefinder.shared.round.ClubSuggester
 import com.justneel.golfrangefinder.shared.round.PlaysLike
 import com.justneel.golfrangefinder.shared.round.HoleTracker
+import com.justneel.golfrangefinder.shared.settings.TrackingTuning
 import com.justneel.golfrangefinder.shared.round.HoleTracking
 import com.justneel.golfrangefinder.shared.round.LiveRound
 import com.justneel.golfrangefinder.shared.round.PendingSwing
@@ -103,6 +104,7 @@ class RoundViewModel @Inject constructor(
     private var rateHits = true
     private var recommendClub = true
     private var playsLike = true
+    private var tuning = TrackingTuning()
     private var pastShots: List<com.justneel.golfrangefinder.shared.round.Shot> = emptyList()
     private var simulating = false
     private var aerialImagery = true
@@ -131,6 +133,7 @@ class RoundViewModel @Inject constructor(
                 watchEnabled = it.watchEnabled
                 rateHits = it.rateHits
                 recommendClub = it.recommendClub
+                tuning = it.forWatch.tuning
                 if (playsLike != it.playsLike) {
                     playsLike = it.playsLike
                     stats = ClubStats.compute(pastShots, playsLike)
@@ -224,7 +227,7 @@ class RoundViewModel @Inject constructor(
      * GPS that wanders a little farther doesn't bring the way back.
      */
     private fun isWalkingToTee(round: RoundState, tracking: HoleTracking): Boolean =
-        arrivedAtTeeOf != round.currentHole.ref && HoleTracker.isWalkingToTee(LiveRound(round, tracking))
+        arrivedAtTeeOf != round.currentHole.ref && HoleTracker.isWalkingToTee(LiveRound(round, tracking, tuning))
 
     // --- Measuring on the map ---
 
@@ -477,7 +480,7 @@ class RoundViewModel @Inject constructor(
         val tracking = sessionState.tracking
         val position = tracking.position
         if (position != null && !round.complete && !tracking.onGreen &&
-            Geo.distanceMeters(position, WalkLayout.teePoint(playing, position)) <= HoleTracker.ARRIVE_AT_TEE_METERS
+            Geo.distanceMeters(position, WalkLayout.teePoint(playing, position)) <= tuning.arriveAtTeeMeters
         ) {
             arrivedAtTeeOf = playing.ref
         }

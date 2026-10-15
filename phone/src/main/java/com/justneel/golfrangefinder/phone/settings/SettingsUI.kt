@@ -42,6 +42,7 @@ import com.justneel.golfrangefinder.phone.Success
 import com.justneel.golfrangefinder.phone.ui.SectionTitle
 import com.justneel.golfrangefinder.phone.ui.WhiteCard
 import com.justneel.golfrangefinder.shared.api.ApiException
+import com.justneel.golfrangefinder.shared.settings.TrackingTuning
 import com.justneel.golfrangefinder.shared.settings.WatchSettings
 
 /** The app's settings: the watch, how shots are recorded, the credits and licenses, and, in debug builds, the debug switches. */
@@ -147,6 +148,46 @@ class SettingsUI(
             SwitchRow(stringResource(R.string.setting_record_swings_title), stringResource(R.string.setting_record_swings_hint), state.recordSwingData, viewModel::onRecordSwingDataChanged)
             HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
             SwitchRow(stringResource(R.string.setting_record_sensors_title), stringResource(R.string.setting_record_sensors_hint), state.recordAllSensors, viewModel::onRecordAllSensorsChanged)
+        }
+        SectionTitle(stringResource(R.string.tuning_section))
+        WhiteCard {
+            Text(stringResource(R.string.tuning_intro), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp))
+            TrackingTuning.Knob.entries.forEach { knob ->
+                HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                TuningRow(knob, state.tuning)
+            }
+            HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+            Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.End) {
+                OutlinedButton(onClick = viewModel::onTuningReset, enabled = state.tuning != TrackingTuning()) { Text(stringResource(R.string.tuning_reset)) }
+            }
+        }
+    }
+
+    @Composable
+    private fun TuningRow(knob: TrackingTuning.Knob, tuning: TrackingTuning) {
+        val value = tuning.value(knob)
+        val shown = if (value % 1.0 == 0.0) value.toInt().toString() else "%.1f".format(value)
+        val default = TrackingTuning().value(knob)
+        val shownDefault = if (default % 1.0 == 0.0) default.toInt().toString() else "%.1f".format(default)
+        val (title, hint) = when (knob) {
+            TrackingTuning.Knob.ConfirmSeconds -> R.string.tuning_confirm_title to R.string.tuning_confirm_hint
+            TrackingTuning.Knob.ArriveAtTee -> R.string.tuning_tee_title to R.string.tuning_tee_hint
+            TrackingTuning.Knob.AbandonMove -> R.string.tuning_abandon_title to R.string.tuning_abandon_hint
+            TrackingTuning.Knob.RejectMove -> R.string.tuning_reject_title to R.string.tuning_reject_hint
+            TrackingTuning.Knob.SettleSeconds -> R.string.tuning_settle_seconds_title to R.string.tuning_settle_seconds_hint
+            TrackingTuning.Knob.SettleMeters -> R.string.tuning_settle_meters_title to R.string.tuning_settle_meters_hint
+            TrackingTuning.Knob.GreenReach -> R.string.tuning_green_title to R.string.tuning_green_hint
+            TrackingTuning.Knob.SwingCooldown -> R.string.tuning_cooldown_title to R.string.tuning_cooldown_hint
+        }
+        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                Text(stringResource(title), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                Text(stringResource(R.string.tuning_value, shown, knob.unit, shownDefault, knob.unit), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface)
+                Text(stringResource(hint), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            OutlinedButton(onClick = { viewModel.onTuningStep(knob, -1) }, enabled = value > knob.min) { Text("\u2212") }
+            Spacer(Modifier.width(8.dp))
+            OutlinedButton(onClick = { viewModel.onTuningStep(knob, 1) }, enabled = value < knob.max) { Text("+") }
         }
     }
 }

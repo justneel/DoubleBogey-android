@@ -15,6 +15,7 @@ import com.justneel.golfrangefinder.shared.scene.HoleScene
 import com.justneel.golfrangefinder.holemap.MapMeasure
 import com.justneel.golfrangefinder.shared.imagery.OVERVIEW_IMAGERY_REF
 import com.justneel.golfrangefinder.shared.round.HoleTracker
+import com.justneel.golfrangefinder.shared.settings.TrackingTuning
 import com.justneel.golfrangefinder.shared.round.HoleTracking
 import com.justneel.golfrangefinder.shared.round.LiveRound
 import com.justneel.golfrangefinder.shared.round.PendingSwing
@@ -94,6 +95,7 @@ class RoundViewModel @Inject constructor(
     private var rateHits = true
     private var recommendClub = true
     private var playsLike = true
+    private var tuning = TrackingTuning()
     private var pastShots: List<com.justneel.golfrangefinder.shared.round.Shot> = emptyList()
     private var aerialImagery = true
 
@@ -111,6 +113,7 @@ class RoundViewModel @Inject constructor(
             session.state.onEach { publish() }.launchIn(this)
             settingsRepository.settings.onEach {
                 rateHits = it.rateHits
+                tuning = it.tuning
                 if (recommendClub != it.recommendClub || playsLike != it.playsLike) {
                     recommendClub = it.recommendClub
                     playsLike = it.playsLike
@@ -490,10 +493,10 @@ class RoundViewModel @Inject constructor(
     private fun buildNextTee(state: RoundState, tracking: HoleTracking, accuracyMeters: Float?): NextTeeState? {
         val position = tracking.position ?: return null
         val hole = state.currentHole
-        if (!state.complete && !tracking.onGreen && Geo.distanceMeters(position, WalkLayout.teePoint(hole, position)) <= HoleTracker.ARRIVE_AT_TEE_METERS) {
+        if (!state.complete && !tracking.onGreen && Geo.distanceMeters(position, WalkLayout.teePoint(hole, position)) <= tuning.arriveAtTeeMeters) {
             arrivedAtTeeOf = hole.ref
         }
-        if (arrivedAtTeeOf == hole.ref || !HoleTracker.isWalkingToTee(LiveRound(state, tracking))) {
+        if (arrivedAtTeeOf == hole.ref || !HoleTracker.isWalkingToTee(LiveRound(state, tracking, tuning))) {
             // Not walking to a tee: the next walk starts from what its own track says, not from the last one's direction.
             facingTracker.reset()
             return null
@@ -525,7 +528,7 @@ class RoundViewModel @Inject constructor(
     private fun recommendation(state: RoundState, tracking: HoleTracking): ClubRecommendation? {
         val position = tracking.position ?: return null
         if (!recommendClub || state.complete || tracking.onGreen || tracking.ballAt != null) return null
-        if (HoleTracker.isWalkingToTee(LiveRound(state, tracking))) return null
+        if (HoleTracker.isWalkingToTee(LiveRound(state, tracking, tuning))) return null
         val hole = state.currentHole
         if (hole.distanceToGreenMeters(position) <= CLOSE_TO_GREEN_METERS) return null
         return ClubSuggester.recommend(bag, stats, hole, position, firstShotOfHole = state.shots.isEmpty(), playsLike = playsLike)

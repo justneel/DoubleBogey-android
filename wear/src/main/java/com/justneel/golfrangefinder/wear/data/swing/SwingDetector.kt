@@ -33,12 +33,16 @@ class SwingDetector(
     private val endThresholdDegPerSec: Double = 300.0,
     private val minDurationMs: Long = 100,
     private val maxDurationMs: Long = 1500,
-    private val refractoryMs: Long = 2500,
+    refractoryMs: Long = 2500,
     private val endQuietMs: Long = 150,
     /** Called with every burst the detector finishes, accepted or not, so thresholds can be tuned from a log. */
     private val onBurst: (peakDegPerSec: Double, durationMs: Long, reversals: Int, accepted: Boolean) -> Unit = { _, _, _, _ -> },
 ) {
     /** The speed a burst has to reach to count as a swing. Debug builds change it while the round runs: see [peakThresholdFor]. */
+    /** How long input is ignored after a swing. Debug builds change it while the round runs. */
+    @Volatile
+    var refractoryMs: Long = refractoryMs
+
     @Volatile
     var peakThresholdDegPerSec: Double = DEFAULT_PEAK_DEG_PER_SEC
 

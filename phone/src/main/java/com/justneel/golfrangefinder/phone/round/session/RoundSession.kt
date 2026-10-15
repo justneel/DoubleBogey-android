@@ -17,6 +17,7 @@ import com.justneel.golfrangefinder.shared.round.HoleTracker
 import com.justneel.golfrangefinder.shared.round.HoleTracking
 import com.justneel.golfrangefinder.shared.round.LiveRound
 import com.justneel.golfrangefinder.shared.round.RoundEngine
+import com.justneel.golfrangefinder.shared.settings.TrackingTuning
 import com.justneel.golfrangefinder.shared.round.RoundMerge
 import com.justneel.golfrangefinder.shared.round.RoundSnapshot
 import com.justneel.golfrangefinder.shared.round.RoundState
@@ -95,7 +96,12 @@ class RoundSession @Inject constructor(
     /** The round the watch was last sent in full, so a resumed round is only sent again when the watch may not have it. */
     private var watchHasRoundId: String? = null
 
+    /** The limits for swings and tees, from Settings in debug builds. */
+    @Volatile
+    private var tuning = TrackingTuning()
+
     init {
+        scope.launch { appSettings.settings.collect { tuning = it.forWatch.tuning } }
         // Turning aerial images on or off applies to the round in progress, not only to the next one.
         scope.launch {
             appSettings.settings.map { it.aerialImagery }.distinctUntilChanged().drop(1).collect { onAerialImageryChanged() }
@@ -346,7 +352,7 @@ class RoundSession @Inject constructor(
     private fun change(transform: (LiveRound) -> LiveRound) {
         stateFlow.update { current ->
             val round = current.round ?: return@update current
-            val after = transform(LiveRound(round, current.tracking))
+            val after = transform(LiveRound(round, current.tracking, tuning))
             val next = RoundMerge.revisedIfChanged(round, after.round, Device.Phone, System.currentTimeMillis(), seenRevision)
             current.copy(round = next, tracking = after.tracking)
         }

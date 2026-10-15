@@ -1,6 +1,7 @@
 package com.justneel.golfrangefinder.phone.data.settings
 
 import com.justneel.golfrangefinder.phone.BuildConfig
+import com.justneel.golfrangefinder.shared.settings.TrackingTuning
 import com.justneel.golfrangefinder.shared.settings.WatchSettings
 import kotlinx.coroutines.flow.Flow
 
@@ -30,11 +31,13 @@ data class AppSettings(
     val recordAllSensors: Boolean = false,
     /** Debug builds only: how easily the watch detects a swing. See [WatchSettings.swingSensitivity]. */
     val swingSensitivity: Int = 0,
+    /** Debug builds only: the limits that decide when a detected swing counts or is dropped. See [TrackingTuning]. */
+    val tuning: TrackingTuning = TrackingTuning(),
     /** Record each round as a golf exercise: the watch measures it, and the phone writes it to Health Connect. */
     val recordExercise: Boolean = false,
 ) {
     /** What the watch follows. */
-    val forWatch: WatchSettings get() = WatchSettings(rateHits = rateHits, autoShotTracking = autoShotTracking, swingSensitivity = if (BuildConfig.DEBUG) swingSensitivity else 0, swingVibration = swingVibration, recordSwingData = BuildConfig.DEBUG && recordSwingData, recordAllSensors = BuildConfig.DEBUG && recordAllSensors, simulateLocation = BuildConfig.DEBUG && simulateLocation, aerialImagery = aerialImagery, recommendClub = recommendClub, playsLike = playsLike, recordExercise = recordExercise)
+    val forWatch: WatchSettings get() = WatchSettings(rateHits = rateHits, autoShotTracking = autoShotTracking, swingSensitivity = if (BuildConfig.DEBUG) swingSensitivity else 0, swingVibration = swingVibration, recordSwingData = BuildConfig.DEBUG && recordSwingData, recordAllSensors = BuildConfig.DEBUG && recordAllSensors, simulateLocation = BuildConfig.DEBUG && simulateLocation, aerialImagery = aerialImagery, recommendClub = recommendClub, playsLike = playsLike, recordExercise = recordExercise, tuning = if (BuildConfig.DEBUG) tuning else TrackingTuning())
 }
 
 interface AppSettingsRepository {

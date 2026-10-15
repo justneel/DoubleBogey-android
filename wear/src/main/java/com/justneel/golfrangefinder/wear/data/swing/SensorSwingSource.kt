@@ -15,6 +15,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -52,9 +53,10 @@ class SensorSwingSource @Inject constructor(
         // Debug builds tune the detector from the phone while the round runs, so changing the sensitivity doesn't restart the sensor.
         if (BuildConfig.DEBUG) {
             launch {
-                settingsRepository.settings.map { it.swingSensitivity }.collect {
-                    detector.peakThresholdDegPerSec = SwingDetector.peakThresholdFor(it)
-                    DebugLog.log("Swing") { "sensitivity $it: a swing needs ${detector.peakThresholdDegPerSec.toInt()} deg/s" }
+                settingsRepository.settings.map { it.swingSensitivity to it.tuning.swingCooldownMs }.distinctUntilChanged().collect { (sensitivity, cooldownMs) ->
+                    detector.peakThresholdDegPerSec = SwingDetector.peakThresholdFor(sensitivity)
+                    detector.refractoryMs = cooldownMs
+                    DebugLog.log("Swing") { "sensitivity $sensitivity: a swing needs ${detector.peakThresholdDegPerSec.toInt()} deg/s, then $cooldownMs ms of quiet" }
                 }
             }
         }

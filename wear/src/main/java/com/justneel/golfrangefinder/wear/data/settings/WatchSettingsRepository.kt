@@ -6,7 +6,9 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.justneel.golfrangefinder.shared.settings.TrackingTuning
 import com.justneel.golfrangefinder.shared.settings.WatchSettings
 import com.justneel.golfrangefinder.wear.BuildConfig
 import com.justneel.golfrangefinder.wear.debug.SensorLog
@@ -16,6 +18,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
+import kotlinx.serialization.json.Json
 import javax.inject.Inject
 
 /** The phone settings the watch follows. The defaults apply until the phone sends them. */
@@ -41,6 +44,7 @@ class DataStoreWatchSettingsRepository @Inject constructor(
     private val recommendClubKey = booleanPreferencesKey("recommend_club")
     private val playsLikeKey = booleanPreferencesKey("plays_like")
     private val recordExerciseKey = booleanPreferencesKey("record_exercise")
+    private val tuningKey = stringPreferencesKey("tracking_tuning")
 
     override val settings: Flow<WatchSettings> = context.settingsDataStore.data.map { prefs ->
         WatchSettings(rateHits = prefs[rateHitsKey] ?: true, autoShotTracking = prefs[autoShotTrackingKey] ?: true, swingSensitivity = prefs[swingSensitivityKey] ?: 0, swingVibration = prefs[swingVibrationKey] ?: true, recordSwingData = prefs[recordSwingDataKey] ?: false,
@@ -51,6 +55,7 @@ class DataStoreWatchSettingsRepository @Inject constructor(
             recommendClub = prefs[recommendClubKey] ?: true,
             playsLike = prefs[playsLikeKey] ?: true,
             recordExercise = prefs[recordExerciseKey] ?: false,
+            tuning = prefs[tuningKey]?.let { runCatching { Json.decodeFromString(TrackingTuning.serializer(), it) }.getOrNull() } ?: TrackingTuning(),
         )
     }.onEach { haptics.swingVibration = it.swingVibration }
 
@@ -70,6 +75,7 @@ class DataStoreWatchSettingsRepository @Inject constructor(
             it[recommendClubKey] = settings.recommendClub
             it[playsLikeKey] = settings.playsLike
             it[recordExerciseKey] = settings.recordExercise
+            it[tuningKey] = Json.encodeToString(TrackingTuning.serializer(), settings.tuning)
         }
     }
 }

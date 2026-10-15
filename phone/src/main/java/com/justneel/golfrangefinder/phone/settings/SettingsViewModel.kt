@@ -13,6 +13,7 @@ import com.justneel.golfrangefinder.phone.data.server.ServerSettingsRepository
 import com.justneel.golfrangefinder.phone.data.health.ExerciseWriter
 import com.justneel.golfrangefinder.phone.data.settings.AppSettings
 import com.justneel.golfrangefinder.phone.data.settings.AppSettingsRepository
+import com.justneel.golfrangefinder.shared.settings.TrackingTuning
 import com.justneel.golfrangefinder.shared.settings.WatchSettings
 import com.justneel.golfrangefinder.phone.sync.WatchSync
 import com.justneel.golfrangefinder.shared.api.GolfApiClient
@@ -53,6 +54,8 @@ data class SettingsViewState(
     val recordAllSensors: Boolean = false,
     /** How easily the watch detects a swing, from -5 (hard) to 5 (easy). Debug builds only. */
     val swingSensitivity: Int = 0,
+    /** The limits for swings and tees. Debug builds only. */
+    val tuning: TrackingTuning = TrackingTuning(),
     /** Record rounds as a golf exercise in Health Connect. */
     val recordExercise: Boolean = false,
     /** False when Health Connect isn't installed or needs an update, so the switch can't be turned on. */
@@ -73,7 +76,7 @@ class SettingsViewModel @Inject constructor(
 
     init {
         appSettings.settings
-            .onEach { settings -> uiStateFlow.update { it.copy(watchEnabled = settings.watchEnabled, rateHits = settings.rateHits, autoShotTracking = settings.autoShotTracking, swingSensitivity = settings.swingSensitivity, swingVibration = settings.swingVibration, aerialImagery = settings.aerialImagery, recommendClub = settings.recommendClub, playsLike = settings.playsLike, simulateLocation = settings.simulateLocation, keepCourseTiles = settings.keepCourseTiles, recordSwingData = settings.recordSwingData, recordAllSensors = settings.recordAllSensors, recordExercise = settings.recordExercise) } }
+            .onEach { settings -> uiStateFlow.update { it.copy(watchEnabled = settings.watchEnabled, rateHits = settings.rateHits, autoShotTracking = settings.autoShotTracking, swingSensitivity = settings.swingSensitivity, tuning = settings.tuning, swingVibration = settings.swingVibration, aerialImagery = settings.aerialImagery, recommendClub = settings.recommendClub, playsLike = settings.playsLike, simulateLocation = settings.simulateLocation, keepCourseTiles = settings.keepCourseTiles, recordSwingData = settings.recordSwingData, recordAllSensors = settings.recordAllSensors, recordExercise = settings.recordExercise) } }
             .launchIn(viewModelScope)
     }
 
@@ -87,6 +90,11 @@ class SettingsViewModel @Inject constructor(
     fun onSwingSensitivityStep(step: Int) = changeAppSettings {
         it.copy(swingSensitivity = (it.swingSensitivity + step).coerceIn(WatchSettings.MIN_SWING_SENSITIVITY, WatchSettings.MAX_SWING_SENSITIVITY))
     }
+
+    /** Moves one limit up (+1) or down (-1) by its step, within its range. */
+    fun onTuningStep(knob: TrackingTuning.Knob, step: Int) = changeAppSettings { it.copy(tuning = it.tuning.stepped(knob, step)) }
+
+    fun onTuningReset() = changeAppSettings { it.copy(tuning = TrackingTuning()) }
 
     fun onSwingVibrationChanged(enabled: Boolean) = changeAppSettings { it.copy(swingVibration = enabled) }
 

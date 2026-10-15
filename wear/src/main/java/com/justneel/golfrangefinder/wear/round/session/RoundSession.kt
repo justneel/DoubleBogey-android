@@ -10,6 +10,7 @@ import com.justneel.golfrangefinder.shared.geo.LatLng
 import com.justneel.golfrangefinder.shared.geo.PositionHistory
 import com.justneel.golfrangefinder.shared.round.Device
 import com.justneel.golfrangefinder.shared.round.HoleTracker
+import com.justneel.golfrangefinder.shared.settings.TrackingTuning
 import com.justneel.golfrangefinder.shared.round.HoleTracking
 import com.justneel.golfrangefinder.shared.round.LiveRound
 import com.justneel.golfrangefinder.shared.round.RoundEngine
@@ -116,7 +117,12 @@ class RoundSession @Inject constructor(
     private val outgoingCopy = MutableStateFlow<RoundSnapshot?>(null)
     private var trackingStarted = false
 
+    /** The limits for swings and tees, from the phone's Settings in debug builds. */
+    @Volatile
+    private var tuning = TrackingTuning()
+
     init {
+        scope.launch { watchSettings.settings.collect { tuning = it.tuning } }
         // One collector sends copies in order. A copy that is replaced before it is sent is skipped.
         scope.launch {
             outgoingCopy.filterNotNull().collectLatest { phoneSync.sendRoundCopy(it) }
@@ -302,13 +308,13 @@ class RoundSession @Inject constructor(
         if (!hold) stateFlow.value.tracking.pendingSwings.firstOrNull()?.let { armConfirmTimeout(it.timestampMs) }
     }
 
-    /** Drops the swing waiting for a club if the player hasn't chosen one in [HoleTracker.CONFIRM_TIMEOUT_MS]. */
+    /** Drops the swing waiting for a club if the player hasn't chosen one in [TrackingTuning.confirmSeconds]. */
     private fun armConfirmTimeout(swingTimestampMs: Long) {
         confirmTimeout?.cancel()
         confirmTimeout = scope.launch {
-            delay(HoleTracker.CONFIRM_TIMEOUT_MS)
+            delay(tuning.confirmTimeoutMs)
             if (stateFlow.value.tracking.pendingSwings.firstOrNull()?.timestampMs != swingTimestampMs) return@launch
-            DebugLog.log("Watch sensors") { "no club chosen in ${HoleTracker.CONFIRM_TIMEOUT_MS / 1000} s: not a shot" }
+            DebugLog.log("Watch sensors") { "no club chosen in ${tuning.confirmSeconds.toInt()} s: not a shot" }
             SwingRecorder.label("false_positive", swingTimestampMs)
             change { HoleTracker.discardPending(it) }
         }
@@ -395,7 +401,7 @@ class RoundSession @Inject constructor(
                 change { HoleTracker.onPosition(it, fix.position) }
                 // The player walked away without choosing a club.
                 if (waiting != null && stateFlow.value.tracking.pendingSwings.isEmpty() && stateFlow.value.round?.shots?.size == shotsBefore) {
-                    DebugLog.log("Watch sensors") { "the player moved more than ${HoleTracker.ABANDON_MOVE_METERS.toInt()} m without choosing a club: not a shot" }
+                    DebugLog.log("Watch sensors") { "the player moved more than ${tuning.abandonMoveMeters.toInt()} m without choosing a club: not a shot" }
                     SwingRecorder.label("false_positive", waiting.timestampMs)
                     confirmTimeout?.cancel()
                 }
@@ -406,7 +412,7 @@ class RoundSession @Inject constructor(
         // The sensor runs only when a swing could start a shot, which saves battery: not while putting, on the green, walking
         // to a tee, or after the round (HoleTracker.listensForSwings). The phone's Automatic shot tracking setting also
         // decides. Off, the sensor stops.
-        val couldStartAShot = stateFlow.map { state -> state.round?.let { HoleTracker.listensForSwings(LiveRound(it, state.tracking)) } == true }
+        val couldStartAShot = stateFlow.map { state -> state.round?.let { HoleTracker.listensForSwings(LiveRound(it, state.tracking, tuning)) } == true }
             .distinctUntilChanged()
         // With Record all sensor data on (debug builds), the sensor keeps running so the log has every reading, and the swings it
         // finds are dropped while no swing could start a shot.
@@ -443,7 +449,7 @@ class RoundSession @Inject constructor(
                     return@onEach
                 }
                 val replaced = stateFlow.value.tracking.pendingSwings.firstOrNull()
-                val why = HoleTracker.whyIgnored(LiveRound(current, stateFlow.value.tracking), position, swing.timestampMs)
+                val why = HoleTracker.whyIgnored(LiveRound(current, stateFlow.value.tracking, tuning), position, swing.timestampMs)
                 if (why != null) {
                     DebugLog.log("Watch sensors") { "swing ignored: $why" }
                     return@onEach
@@ -495,7 +501,7 @@ class RoundSession @Inject constructor(
     private fun change(transform: (LiveRound) -> LiveRound) {
         stateFlow.update { current ->
             val round = current.round ?: return@update current
-            val after = transform(LiveRound(round, current.tracking))
+            val after = transform(LiveRound(round, current.tracking, tuning))
             val next = RoundMerge.revisedIfChanged(round, after.round, Device.Watch, System.currentTimeMillis(), seenRevision)
             current.copy(round = next, tracking = after.tracking)
         }
