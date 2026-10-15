@@ -9,6 +9,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.wear.compose.material3.TimeText
+import com.justneel.golfrangefinder.shared.geo.DistanceUnit
 import com.justneel.golfrangefinder.holemap.PlainMapStyle
 import com.justneel.golfrangefinder.holemap.WalkMap
 import com.justneel.golfrangefinder.holemap.rememberRouteProgress
@@ -17,14 +18,14 @@ import com.justneel.golfrangefinder.holemap.GolfColors
 
 /** After a hole: a map that leads the player to the next tee. */
 @Composable
-fun NextTeeUI(nextTee: NextTeeState, imagery: HoleImagery?, backdrop: HoleImagery?) {
+fun NextTeeUI(nextTee: NextTeeState, imagery: HoleImagery?, backdrop: HoleImagery?, unit: DistanceUnit = DistanceUnit.Yards) {
     Box(
         Modifier
             .fillMaxSize()
             .background(GolfColors.Rough),
     ) {
         // The dot travels from the player to the tee, waits, and goes again.
-        WalkMap(nextTee.scene, imagery, backdrop = backdrop, routeProgress = rememberRouteProgress(active = true), plainStyle = PlainMapStyle.Dark)
+        WalkMap(nextTee.scene, imagery, backdrop = backdrop, routeProgress = rememberRouteProgress(active = true), plainStyle = PlainMapStyle.Dark, unit = unit)
         // The round is already on this hole, so the title names it, and the way to its tee fills the screen.
         TimeText()
         HoleInfoList(nextTee.holeRef, nextTee.par, modifier = Modifier.align(Alignment.CenterStart).padding(start = 8.dp))

@@ -15,6 +15,7 @@ import com.justneel.golfrangefinder.phone.round.session.RoundSession
 import com.justneel.golfrangefinder.phone.sync.WatchConnection
 import com.justneel.golfrangefinder.phone.sync.WatchDebugLink
 import com.justneel.golfrangefinder.shared.club.ClubBag
+import com.justneel.golfrangefinder.shared.geo.DistanceUnit
 import com.justneel.golfrangefinder.shared.geo.Geo
 import com.justneel.golfrangefinder.shared.geo.LatLng
 import com.justneel.golfrangefinder.shared.scene.HoleLayout
@@ -108,6 +109,9 @@ class RoundViewModel @Inject constructor(
     private var pastShots: List<com.justneel.golfrangefinder.shared.round.Shot> = emptyList()
     private var simulating = false
     private var aerialImagery = true
+    private var unit = DistanceUnit.Yards
+    private var showShotMarkers = true
+    private var showWalkToTee = true
     private var target: LatLng? = null
     private var targetHoleRef: Int? = null
 
@@ -138,6 +142,9 @@ class RoundViewModel @Inject constructor(
                     playsLike = it.playsLike
                     stats = ClubStats.compute(pastShots, playsLike)
                 }
+                unit = DistanceUnit.of(it.useMeters)
+                showShotMarkers = it.showShotMarkers
+                showWalkToTee = it.showWalkToTee
                 simulating = BuildConfig.DEBUG && it.simulateLocation
                 // Aerial images on or off: the maps ask for their images again, and draw the shapes alone when they are off.
                 if (aerialImagery != it.aerialImagery) {
@@ -216,7 +223,7 @@ class RoundViewModel @Inject constructor(
 
     /** The compass bearing that is straight up on the map: toward the tee while walking to it, otherwise toward the target on the hole, or the hole's own direction near the green. */
     private fun upBearing(round: RoundState, tracking: HoleTracking, from: LatLng): Double =
-        if (isWalkingToTee(round, tracking)) {
+        if (showWalkToTee && isWalkingToTee(round, tracking)) {
             Geo.bearingDegrees(from, WalkLayout.teePoint(round.currentHole, from))
         } else {
             HoleLayout.upBearing(round.currentHole, from, holdDirectionNearGreen = true)
@@ -511,12 +518,13 @@ class RoundViewModel @Inject constructor(
             canGoToPreviousHole = viewedIndex > 0,
             canGoToNextHole = viewedIndex < round.holes.lastIndex,
             onGreen = tracking.onGreen,
-            walkingToTee = walking && viewed.ref == playing.ref,
+            walkingToTee = walking && showWalkToTee && viewed.ref == playing.ref,
+            unit = unit,
             headingDegrees = trueHeading,
             shotsOnHole = if (editing) 0 else round.shots.size,
             lastShotYards = lastShotYards(round, tracking),
             recommendation = recommendation(round, tracking, isCurrent = viewed.ref == playing.ref, walking = walking),
-            selectedShot = shotsOnMap(round, viewed.ref).firstOrNull { it.canDelete && it.strokeNumber == selectedShot },
+            selectedShot = if (!showShotMarkers) null else shotsOnMap(round, viewed.ref).firstOrNull { it.canDelete && it.strokeNumber == selectedShot },
             closeToGreen = position != null && playing.distanceToGreenMeters(position) <= CLOSE_TO_GREEN_METERS,
             canMarkBall = canMarkBall(round, tracking),
             position = tracking.position,
@@ -532,7 +540,7 @@ class RoundViewModel @Inject constructor(
             greenPanelHidden = greenPanelHidden,
             confirm = buildConfirmState(round),
             nextHoleRef = round.holes.getOrNull(viewedIndex + 1)?.ref,
-            shots = shotsOnMap(round, viewed.ref),
+            shots = if (showShotMarkers) shotsOnMap(round, viewed.ref) else emptyList(),
             rateHits = rateHits,
             ballAt = tracking.ballAt.takeIf { viewed.ref == round.currentHole.ref },
             measureTarget = target.takeIf { targetHoleRef == viewed.ref },
@@ -658,6 +666,7 @@ class RoundViewModel @Inject constructor(
             swingPicked = swingPicked,
             strokeNumber = round.nextStrokeNumber,
             yardsToPin = yardsToPin,
+            unit = unit,
             rateHits = rateHits,
         )
     }

@@ -59,11 +59,11 @@ fun SwingPickerUI(
                 ),
             ) {
                 item {
-                    SwingButton(stringResource(R.string.full_swing), club.carryYards, highlighted = suggestsFull) { onSwingSelected(null) }
+                    SwingButton(stringResource(R.string.full_swing), confirm.unit.format(club.carryYards), highlighted = suggestsFull) { onSwingSelected(null) }
                 }
                 items(club.swings.size) { i ->
                     val swing = club.swings[i]
-                    SwingButton(swing.name, swing.carryYards, highlighted = swing.id == suggestedId) { onSwingSelected(swing.id) }
+                    SwingButton(swing.name, confirm.unit.format(swing.carryYards), highlighted = swing.id == suggestedId) { onSwingSelected(swing.id) }
                 }
             }
         }
@@ -77,13 +77,13 @@ fun SwingPickerUI(
 }
 
 @Composable
-private fun SwingButton(name: String, yards: Int, highlighted: Boolean, onClick: () -> Unit) {
+private fun SwingButton(name: String, distance: String, highlighted: Boolean, onClick: () -> Unit) {
     Button(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
         colors = if (highlighted) ButtonDefaults.buttonColors() else ButtonDefaults.filledTonalButtonColors(),
         label = { Text(name, Modifier.fillMaxWidth(), textAlign = TextAlign.Center) },
-        secondaryLabel = { Text(stringResource(R.string.yards_value, yards), Modifier.fillMaxWidth(), textAlign = TextAlign.Center) },
+        secondaryLabel = { Text(distance, Modifier.fillMaxWidth(), textAlign = TextAlign.Center) },
     )
 }
 

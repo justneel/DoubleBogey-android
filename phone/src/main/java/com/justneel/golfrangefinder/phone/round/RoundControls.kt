@@ -59,6 +59,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.justneel.golfrangefinder.shared.geo.DistanceUnit
 import com.justneel.golfrangefinder.holemap.GolfColors
 import com.justneel.golfrangefinder.phone.R
 import kotlin.math.max
@@ -83,7 +84,7 @@ internal fun Modifier.glass(shape: Shape = RoundedCornerShape(22.dp), solid: Boo
 
 /** The hole number, par, and length at the top of the map, with a line under them when there is [detail] to add, such as the strokes of a played hole. */
 @Composable
-internal fun HoleChip(holeRef: Int, par: Int?, lengthYards: Int, modifier: Modifier = Modifier, detail: String? = null) {
+internal fun HoleChip(holeRef: Int, par: Int?, lengthYards: Int, modifier: Modifier = Modifier, detail: String? = null, unit: DistanceUnit = DistanceUnit.Yards) {
     Row(modifier.glass().padding(start = 14.dp, end = 18.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Column {
             Text(stringResource(R.string.hole_label).uppercase(), color = OnDarkMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
@@ -93,7 +94,7 @@ internal fun HoleChip(holeRef: Int, par: Int?, lengthYards: Int, modifier: Modif
         Box(Modifier.width(1.dp).height(38.dp).background(GlassBorder))
         Spacer(Modifier.width(14.dp))
         Column {
-            Text(if (par != null) stringResource(R.string.par_and_yards, par, lengthYards) else stringResource(R.string.yards_value, lengthYards), color = OnDark, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Text(if (par != null) stringResource(R.string.par_and_yards, par, unit.format(lengthYards)) else unit.format(lengthYards), color = OnDark, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
             if (detail != null) Text(detail, color = OnDarkMuted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
         }
     }
@@ -124,7 +125,7 @@ internal fun InfoChip(text: String, modifier: Modifier = Modifier, onClick: (() 
  * yellow, with the distance the club was picked for: "Plays like 158 yd · ▲ 8 uphill".
  */
 @Composable
-internal fun RecommendationChip(recommendation: ClubRecommendationState, modifier: Modifier = Modifier) {
+internal fun RecommendationChip(recommendation: ClubRecommendationState, modifier: Modifier = Modifier, unit: DistanceUnit = DistanceUnit.Yards) {
     val adjustment = recommendation.adjustmentYards
     val playsLike = recommendation.playsLikeYards
     if (adjustment == null || playsLike == null) {
@@ -137,7 +138,7 @@ internal fun RecommendationChip(recommendation: ClubRecommendationState, modifie
     ) {
         Text(stringResource(R.string.recommended_club, recommendation.club), color = OnDark, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
         Text(
-            stringResource(if (adjustment > 0) R.string.plays_like_uphill else R.string.plays_like_downhill, playsLike, kotlin.math.abs(adjustment)),
+            stringResource(if (adjustment > 0) R.string.plays_like_uphill else R.string.plays_like_downhill, unit.format(playsLike), unit.fromYards(kotlin.math.abs(adjustment))),
             color = PlaysLikeYellow, fontSize = 12.sp, fontWeight = FontWeight.Medium,
         )
     }
@@ -187,9 +188,9 @@ internal fun FinishTrackingButton(onClick: () -> Unit, modifier: Modifier = Modi
 
 /** A shot the player tapped on the map, with the way to delete it. */
 @Composable
-internal fun SelectedShotCard(shot: ShotOnMap, onDelete: () -> Unit, onClose: () -> Unit, modifier: Modifier = Modifier) {
+internal fun SelectedShotCard(shot: ShotOnMap, onDelete: () -> Unit, onClose: () -> Unit, modifier: Modifier = Modifier, unit: DistanceUnit = DistanceUnit.Yards) {
     val title = when {
-        shot.yards != null -> stringResource(R.string.shot_summary_yards, shot.strokeNumber, shot.club, shot.yards)
+        shot.yards != null -> stringResource(R.string.shot_summary_yards, shot.strokeNumber, shot.club, unit.format(shot.yards))
         else -> stringResource(R.string.shot_summary, shot.strokeNumber, shot.club)
     }
     Row(
@@ -350,8 +351,8 @@ internal fun ConfirmSheetContent(
         Text(stringResource(R.string.which_club), color = OnDark, fontSize = 15.sp, fontWeight = FontWeight.Bold)
         val suggested = confirm.clubs.firstOrNull { it.id == confirm.suggestedClubId }
         val hint = when {
-            confirm.yardsToPin != null && suggested != null -> stringResource(R.string.yards_to_pin_suggested, confirm.yardsToPin, suggested.name)
-            confirm.yardsToPin != null -> stringResource(R.string.yards_to_pin, confirm.yardsToPin)
+            confirm.yardsToPin != null && suggested != null -> stringResource(R.string.yards_to_pin_suggested, confirm.unit.format(confirm.yardsToPin), suggested.name)
+            confirm.yardsToPin != null -> stringResource(R.string.yards_to_pin, confirm.unit.format(confirm.yardsToPin))
             else -> null
         }
         hint?.let { Text(it, color = OnDarkMuted, fontSize = 13.sp) }
@@ -396,7 +397,7 @@ internal fun ConfirmSheetContent(
                         ) {
                             Text(swing?.name ?: stringResource(R.string.full_swing), color = if (highlighted) OnBrightGreen else OnDark, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                             Text(
-                                stringResource(R.string.yards, swing?.carryYards ?: activeClub.carryYards),
+                                confirm.unit.format(swing?.carryYards ?: activeClub.carryYards),
                                 color = if (highlighted) OnBrightGreen else OnDarkMuted, fontSize = 12.sp,
                             )
                         }

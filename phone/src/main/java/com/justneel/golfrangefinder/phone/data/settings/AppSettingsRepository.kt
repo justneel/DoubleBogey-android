@@ -21,6 +21,24 @@ data class AppSettings(
     val recommendClub: Boolean = true,
     /** Count the climb or drop to the pin when recommending a club, and how far past shots went on a slope. */
     val playsLike: Boolean = true,
+    /** Pinch the watch's hole map to zoom. */
+    val watchPinchZoom: Boolean = true,
+    /** Press and hold the watch's hole map, then drag, to move it. */
+    val watchPanMap: Boolean = true,
+    /** Tap the watch's hole map to measure to a spot. */
+    val watchTapToMeasure: Boolean = false,
+    /** Keep the watch screen on for the whole round. */
+    val keepWatchScreenOn: Boolean = false,
+    /** Show distances in meters on the phone and the watch. */
+    val useMeters: Boolean = false,
+    /** Mark the shots already taken on the phone's hole map. */
+    val showShotMarkers: Boolean = true,
+    /** Mark them on the watch's hole map too. Only counts while [showShotMarkers] is on. */
+    val showShotMarkersOnWatch: Boolean = true,
+    /** The watch's hole map goes back to its usual view after a few seconds without a touch. */
+    val watchMapAutoReturn: Boolean = true,
+    /** Show the map that leads to the next tee, on the phone and the watch. */
+    val showWalkToTee: Boolean = true,
     /** Debug builds only: use a virtual player instead of the GPS, moved with the arrows on the round screen. */
     val simulateLocation: Boolean = false,
     /** Debug builds only: keep the last course's map tiles after its round, so testing doesn't download them again. */
@@ -37,7 +55,7 @@ data class AppSettings(
     val recordExercise: Boolean = false,
 ) {
     /** What the watch follows. */
-    val forWatch: WatchSettings get() = WatchSettings(rateHits = rateHits, autoShotTracking = autoShotTracking, swingSensitivity = if (BuildConfig.DEBUG) swingSensitivity else 0, swingVibration = swingVibration, recordSwingData = BuildConfig.DEBUG && recordSwingData, recordAllSensors = BuildConfig.DEBUG && recordAllSensors, simulateLocation = BuildConfig.DEBUG && simulateLocation, aerialImagery = aerialImagery, recommendClub = recommendClub, playsLike = playsLike, recordExercise = recordExercise, tuning = if (BuildConfig.DEBUG) tuning else TrackingTuning())
+    val forWatch: WatchSettings get() = WatchSettings(rateHits = rateHits, autoShotTracking = autoShotTracking, swingSensitivity = if (BuildConfig.DEBUG) swingSensitivity else 0, swingVibration = swingVibration, recordSwingData = BuildConfig.DEBUG && recordSwingData, recordAllSensors = BuildConfig.DEBUG && recordAllSensors, simulateLocation = BuildConfig.DEBUG && simulateLocation, aerialImagery = aerialImagery, recommendClub = recommendClub, playsLike = playsLike, keepScreenOn = keepWatchScreenOn, useMeters = useMeters, showShotMarkers = showShotMarkers && showShotMarkersOnWatch, mapAutoReturn = watchMapAutoReturn, showWalkToTee = showWalkToTee, pinchZoom = watchPinchZoom, panMap = watchPanMap, tapToMeasure = watchTapToMeasure, recordExercise = recordExercise, tuning = if (BuildConfig.DEBUG) tuning else TrackingTuning())
 }
 
 interface AppSettingsRepository {

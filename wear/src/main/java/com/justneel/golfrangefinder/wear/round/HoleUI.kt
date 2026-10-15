@@ -16,6 +16,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.justneel.golfrangefinder.shared.geo.DistanceUnit
 import com.justneel.golfrangefinder.shared.scene.MapView
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -105,14 +106,14 @@ fun HoleUI(
     var mapView by remember { mutableStateOf(MapView()) }
     // Counts the pinches and drags, so the wait starts over with each one, and the animation back doesn't restart it.
     var interactions by remember { mutableIntStateOf(0) }
-    LaunchedEffect(interactions) {
-        if (interactions == 0) return@LaunchedEffect
+    LaunchedEffect(interactions, state.mapAutoReturn) {
+        if (interactions == 0 || !state.mapAutoReturn) return@LaunchedEffect
         delay(VIEW_RESET_MS)
         val from = mapView
         val progress = Animatable(0f)
         progress.animateTo(1f, tween(VIEW_RESET_ANIMATION_MS)) { mapView = from.lerp(MapView(), value.toDouble()) }
     }
-    LaunchedEffect(state.holeRef) { mapView = MapView() }
+    LaunchedEffect(state.holeRef, state.pinchZoom, state.panMap) { mapView = MapView() }
     DebugUi.Provide("holeMap") {
         buildJsonObject {
             put("zoom", mapView.zoom)
@@ -134,19 +135,20 @@ fun HoleUI(
                 scene, state.imagery,
                 // Pinch to zoom, and press and hold, then drag, to move the map. A quick drag still swipes between the pages.
                 view = mapView, onViewChange = { mapView = it; interactions++ }, panWithHoldOnly = true,
+                allowZoom = state.pinchZoom, allowPan = state.panMap, unit = state.unit,
                 backdrop = state.backdrop,
-                shots = state.shotMarkers,
+                shots = if (state.showShotMarkers) state.shotMarkers else emptyList(),
                 ball = state.ball,
                 // Tap a spot to see how far it is and how far from there to the green. Tap the spot again to take it away.
-                // Turned off with WatchFeatures.TAP_TO_MEASURE.
-                onTap = if (WatchFeatures.TAP_TO_MEASURE) { point ->
+                // Turned on and off by the phone's Settings (WatchSettings.tapToMeasure).
+                onTap = if (state.tapToMeasure) { point ->
                     val current = state.measure?.target
                     val onTarget = current != null && hypot(point.x - current.x, point.y - current.y) <= TARGET_TAP_UNITS
                     onTargetChanged(if (onTarget) null else scene.placement.toLatLng(point))
                 } else {
                     null
                 },
-                onTargetDrag = if (WatchFeatures.TAP_TO_MEASURE) { point -> onTargetChanged(scene.placement.toLatLng(point)) } else null,
+                onTargetDrag = if (state.tapToMeasure) { point -> onTargetChanged(scene.placement.toLatLng(point)) } else null,
                 measure = state.measure,
                 measureAlpha = measureFade.value,
                 // A straight line to the green, and a route around a dogleg. The rough beside the fairways and the green is lit too.
@@ -184,7 +186,7 @@ fun HoleUI(
             val shown = if (small && club.length > SMALL_SCREEN_MAX_CHARS) club.take(SMALL_SCREEN_MAX_CHARS - 1).trimEnd() + "…" else club
             // With the climb or drop counted, the club is in white and then how far the shot plays, in the yellow of the route: "6i · plays 159".
             val playsLike = state.recommendedPlaysLike
-            val playsLikeText = playsLike?.let { stringResource(if (short) R.string.plays_like_short else R.string.plays_like, it) }
+            val playsLikeText = playsLike?.let { stringResource(if (short) R.string.plays_like_short else R.string.plays_like, state.unit.fromYards(it)) }
             val basicText = stringResource(R.string.recommended_club_short, shown)
             CurvedLayout(Modifier.fillMaxSize(), anchor = 90f, angularDirection = CurvedDirection.Angular.CounterClockwise) {
                 if (playsLikeText != null) {
@@ -218,6 +220,7 @@ fun HoleUI(
             cardYards = state.cardYardsAtTee,
             penaltyStrokes = state.penaltyStrokes,
             compact = bottomButtonShowing,
+            unit = state.unit,
             strokeNumber = state.strokeNumber.takeIf { state.shots > 0 },
             lastShotYards = state.lastShotYards.takeIf { state.shots > 0 },
             // With a button at the bottom, the list sits higher so the button has room under it.

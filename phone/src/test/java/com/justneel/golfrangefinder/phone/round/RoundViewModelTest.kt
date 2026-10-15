@@ -17,6 +17,7 @@ import com.justneel.golfrangefinder.phone.round.session.SessionState
 import com.justneel.golfrangefinder.phone.sync.WatchConnection
 import com.justneel.golfrangefinder.phone.sync.WatchDebugLink
 import com.justneel.golfrangefinder.shared.club.ClubBag
+import com.justneel.golfrangefinder.shared.geo.DistanceUnit
 import com.justneel.golfrangefinder.shared.geo.Geo
 import com.justneel.golfrangefinder.shared.geo.LatLng
 import com.justneel.golfrangefinder.shared.imagery.ImageBounds
@@ -885,6 +886,19 @@ class RoundViewModelTest {
         // Hole 2 starts east of hole 1, so the way to its tee is east.
         assertThat(simulator.position.value!!.lon).isGreaterThan(before.lon)
         assertThat(simulator.position.value!!.lat).isWithin(0.000001).of(before.lat)
+    }
+
+    @Test
+    fun theWalkToTheNextTeeCanBeTurnedOffAndDistancesCanBeInMeters() = runTest {
+        appSettings.value = AppSettings(showWalkToTee = false, useMeters = true)
+        startRound()
+        updateLive { HoleTracker.finishHole(HoleTracker.markOnGreen(it.at(course.holes[0].line.last())), putts = 2) }
+
+        val state = createViewModel().uiState.value
+
+        assertThat(state.holeRef).isEqualTo(2)
+        assertThat(state.walkingToTee).isFalse()
+        assertThat(state.unit).isEqualTo(DistanceUnit.Meters)
     }
 
     @Test

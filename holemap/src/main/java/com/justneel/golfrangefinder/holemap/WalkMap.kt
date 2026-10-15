@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.rememberTextMeasurer
+import com.justneel.golfrangefinder.shared.geo.DistanceUnit
 import com.justneel.golfrangefinder.shared.scene.ScreenPoint
 import com.justneel.golfrangefinder.shared.scene.WalkScene
 
@@ -30,6 +31,8 @@ fun WalkMap(
     routeProgress: () -> Float = { 0f },
     dimming: Float = WALK_DIMMING,
     plainStyle: PlainMapStyle = PlainMapStyle.Bright,
+    /** The unit of the distance label. The scene's distance is in yards. */
+    unit: DistanceUnit = DistanceUnit.Yards,
 ) {
     val textMeasurer = rememberTextMeasurer()
     Canvas(modifier) {
@@ -87,7 +90,7 @@ fun WalkMap(
         drawCircle(GolfColors.Accent, radius = 3.2f * scale, center = tee)
 
         // The distance, beside the tee.
-        val label = "${scene.yardsToTee}"
+        val label = unit.number(scene.yardsToTee)
         val pill = measurePill(textMeasurer, label, scale, density, textUnits = 13f)
         val right = tee.x < size.width / 2
         val center = Offset(tee.x + (if (right) 1 else -1) * (pill.width / 2 + 11f * scale), tee.y)

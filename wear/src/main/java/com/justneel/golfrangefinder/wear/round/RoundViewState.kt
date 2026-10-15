@@ -1,6 +1,7 @@
 package com.justneel.golfrangefinder.wear.round
 
 import androidx.compose.runtime.Immutable
+import com.justneel.golfrangefinder.shared.geo.DistanceUnit
 import com.justneel.golfrangefinder.shared.scene.WalkScene
 import com.justneel.golfrangefinder.shared.scene.HoleScene
 import com.justneel.golfrangefinder.shared.scene.ScreenPoint
@@ -28,6 +29,8 @@ data class ConfirmState(
     val suggestedSwingId: String? = null,
     /** The swing the player picked, for a club that has swings. Null is a full swing. */
     val selectedSwing: SwingOption? = null,
+    /** The unit distances are shown in. */
+    val unit: DistanceUnit = DistanceUnit.Yards,
     /** False when the phone's Settings turn rating off: the last step is then a screen that confirms the club, not the thumbs. */
     val rateHits: Boolean = true,
     /** How many swings are waiting, including this one. */
@@ -68,6 +71,18 @@ data class ScorecardRow(val holeRef: Int, val par: Int?, val shots: Int?, val pu
 
 data class RoundViewState(
     val loading: Boolean = true,
+    /** The unit distances are shown in. */
+    val unit: DistanceUnit = DistanceUnit.Yards,
+    /** Keep the screen on while the round is open. */
+    val keepScreenOn: Boolean = false,
+    /** Mark the shots already taken on the map. */
+    val showShotMarkers: Boolean = true,
+    /** The map goes back to its usual view after 10 seconds without a touch. */
+    val mapAutoReturn: Boolean = true,
+    /** The phone's Settings: what the player can do to the hole map by touch. */
+    val pinchZoom: Boolean = true,
+    val panMap: Boolean = true,
+    val tapToMeasure: Boolean = false,
     val error: String? = null,
     /** The player has reached the green, or marked it, so the hole can be saved. */
     val onGreen: Boolean = false,

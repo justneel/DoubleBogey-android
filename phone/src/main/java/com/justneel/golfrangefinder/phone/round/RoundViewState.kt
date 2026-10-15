@@ -1,5 +1,6 @@
 package com.justneel.golfrangefinder.phone.round
 
+import com.justneel.golfrangefinder.shared.geo.DistanceUnit
 import com.justneel.golfrangefinder.holemap.HoleImagery
 import com.justneel.golfrangefinder.shared.geo.LatLng
 import com.justneel.golfrangefinder.shared.round.ShotRating
@@ -29,6 +30,7 @@ data class ConfirmState(
     val yardsToPin: Int? = null,
     /** False when Settings turn rating off: the sheet then has no thumbs, and choosing a club confirms the shot. */
     val rateHits: Boolean = true,
+    val unit: DistanceUnit = DistanceUnit.Yards,
 )
 
 /** A shot already taken, to show on the map where it was hit. */
@@ -49,6 +51,8 @@ enum class SimulationDirection { Up, Down, Left, Right }
 
 data class RoundViewState(
     val loading: Boolean = true,
+    /** The unit distances are shown in. */
+    val unit: DistanceUnit = DistanceUnit.Yards,
     /** True when the player rates their hits, so the dot at each shot on the map is green or red. Otherwise it's yellow. */
     val rateHits: Boolean = true,
     /** False once the round is over, or when there never was one. */

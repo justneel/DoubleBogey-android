@@ -48,6 +48,7 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.sp
+import com.justneel.golfrangefinder.shared.geo.DistanceUnit
 import com.justneel.golfrangefinder.shared.scene.MapView
 import com.justneel.golfrangefinder.shared.scene.ScreenPoint
 import com.justneel.golfrangefinder.shared.scene.HoleScene
@@ -70,7 +71,7 @@ class MapRoute(val to: ScreenPoint, val yards: Int)
 
 /**
  * A shot already taken, drawn where it was hit. [at] is a point of the scene. [dot] is the color of the dot at the spot,
- * or null for the standard one. [distance] is how far the shot went, such as "134yd", shown beside the club in smaller type.
+ * or null for the standard one. [distance] is how far the shot went, such as "134yd" (the caller formats it), shown beside the club in smaller type.
  */
 class ShotMarker(val at: ScreenPoint, val label: String, val selected: Boolean = false, val dot: Color? = null, val distance: String? = null)
 
@@ -128,6 +129,12 @@ fun HoleMap(
      * has been pressed for a moment before it moves drags the map, and so does any drag once the map is zoomed in. A pinch always works.
      */
     panWithHoldOnly: Boolean = false,
+    /** The unit of the distance labels. The scene's distances are in yards. */
+    unit: DistanceUnit = DistanceUnit.Yards,
+    /** False to ignore a pinch. */
+    allowZoom: Boolean = true,
+    /** False to ignore a drag, so the map keeps its place and any drag is left to whatever the map sits in. */
+    allowPan: Boolean = true,
 ) {
     val textMeasurer = rememberTextMeasurer()
     val currentView by rememberUpdatedState(view)
@@ -139,7 +146,7 @@ fun HoleMap(
     val currentOnTargetDrag by rememberUpdatedState(onTargetDrag)
     val gestures = modifier
         .then(
-            if (onViewChange == null) Modifier else Modifier.pointerInput(scene) {
+            if (onViewChange == null) Modifier else Modifier.pointerInput(scene, allowZoom, allowPan) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
                     var holdPans = false
@@ -150,8 +157,8 @@ fun HoleMap(
                         val event = awaitPointerEvent()
                         val canceled = event.changes.any { it.isConsumed }
                         if (!canceled) {
-                            val zoomChange = event.calculateZoom()
-                            val pan = event.calculatePan()
+                            val zoomChange = if (allowZoom) event.calculateZoom() else 1f
+                            val pan = if (allowPan) event.calculatePan() else Offset.Zero
                             val twoFingers = event.changes.count { it.pressed } > 1
                             // Once the fingers have moved past the touch slop, the gesture is a pinch or a drag, and not a tap.
                             if (!engaged) {
@@ -290,8 +297,8 @@ fun HoleMap(
             val bottom = outline.maxBy { it.y }.px()
             val x = outline.map { it.px().x }.average().toFloat()
             // Standing on or past the front edge, the near distance is zero or negative. It says nothing, so it's skipped.
-            if (near > 0) place("$near", color, Offset(x, bottom.y), below = true)
-            if (showFar && far != near && far > 0) place("$far", color, Offset(x, top.y), below = false)
+            if (near > 0) place(unit.number(near), color, Offset(x, bottom.y), below = true)
+            if (showFar && far != near && far > 0) place(unit.number(far), color, Offset(x, top.y), below = false)
         }
 
         if (showDistances) scene.green?.let { green ->
@@ -309,16 +316,16 @@ fun HoleMap(
                 r.points.zipWithNext().forEachIndexed { i, (a, b) ->
                     val from = a.px()
                     val to = b.px()
-                    place("${r.legYards[i]}", GolfColors.Accent, Offset((from.x + to.x) / 2, (from.y + to.y) / 2), below = false)
+                    place(unit.number(r.legYards[i]), GolfColors.Accent, Offset((from.x + to.x) / 2, (from.y + to.y) / 2), below = false)
                 }
             }
         } else if (showDistances) scene.doglegs.forEach { dogleg ->
             val p = dogleg.point.px()
             drawDiamond(p, 4.5f * scale)
             val right = dogleg.point.x >= scene.player.x
-            val size = measurePill(textMeasurer, "${dogleg.yardsFromPlayer}", scale, density)
+            val size = measurePill(textMeasurer, unit.number(dogleg.yardsFromPlayer), scale, density)
             val center = Offset(p.x + (if (right) 1 else -1) * (size.width / 2 + 7f * scale), p.y)
-            labels += PlacedLabel("${dogleg.yardsFromPlayer}", GolfColors.Accent, Rect(Offset(center.x - size.width / 2, center.y - size.height / 2), size))
+            labels += PlacedLabel(unit.number(dogleg.yardsFromPlayer), GolfColors.Accent, Rect(Offset(center.x - size.width / 2, center.y - size.height / 2), size))
         }
         labels.forEach { drawPill(textMeasurer, it, scale, density) }
 
@@ -330,7 +337,7 @@ fun HoleMap(
             drawCircle(Color.Black.copy(alpha = 0.55f), radius = 8f * scale, center = to)
             drawCircle(GolfColors.Accent, radius = 8f * scale, center = to, style = Stroke(2f * scale))
             drawCircle(GolfColors.Accent, radius = 3.2f * scale, center = to)
-            val label = "${r.yards}"
+            val label = unit.number(r.yards)
             val pill = measurePill(textMeasurer, label, scale, density, textUnits = 13f)
             val right = to.x < size.width / 2
             val center = Offset(to.x + (if (right) 1 else -1) * (pill.width / 2 + 11f * scale), to.y)
@@ -452,8 +459,8 @@ fun HoleMap(
                 } ?: candidates.first()
                 drawPill(textMeasurer, PlacedLabel(text, Color.White, rect(center)), scale, density, textUnits = 12f)
             }
-            pill("${m.yardsFromPlayer}", from, target)
-            if (aim != null && m.yardsToAim != null) pill("${m.yardsToAim}", target, aim)
+            pill(unit.number(m.yardsFromPlayer), from, target)
+            if (aim != null && m.yardsToAim != null) pill(unit.number(m.yardsToAim), target, aim)
             drawCircle(Color.Black.copy(alpha = 0.4f), radius = 8f * scale, center = target)
             drawCircle(Color.White, radius = 8f * scale, center = target, style = Stroke(1.8f * scale))
             drawCircle(Color.White, radius = 1.8f * scale, center = target)

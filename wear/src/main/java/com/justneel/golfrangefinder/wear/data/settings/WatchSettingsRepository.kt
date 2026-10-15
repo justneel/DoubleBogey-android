@@ -43,6 +43,14 @@ class DataStoreWatchSettingsRepository @Inject constructor(
     private val aerialImageryKey = booleanPreferencesKey("aerial_imagery")
     private val recommendClubKey = booleanPreferencesKey("recommend_club")
     private val playsLikeKey = booleanPreferencesKey("plays_like")
+    private val keepScreenOnKey = booleanPreferencesKey("keep_screen_on")
+    private val useMetersKey = booleanPreferencesKey("use_meters")
+    private val showShotMarkersKey = booleanPreferencesKey("show_shot_markers")
+    private val mapAutoReturnKey = booleanPreferencesKey("map_auto_return")
+    private val showWalkToTeeKey = booleanPreferencesKey("show_walk_to_tee")
+    private val pinchZoomKey = booleanPreferencesKey("pinch_zoom")
+    private val panMapKey = booleanPreferencesKey("pan_map")
+    private val tapToMeasureKey = booleanPreferencesKey("tap_to_measure")
     private val recordExerciseKey = booleanPreferencesKey("record_exercise")
     private val tuningKey = stringPreferencesKey("tracking_tuning")
 
@@ -54,6 +62,14 @@ class DataStoreWatchSettingsRepository @Inject constructor(
             aerialImagery = prefs[aerialImageryKey] ?: true,
             recommendClub = prefs[recommendClubKey] ?: true,
             playsLike = prefs[playsLikeKey] ?: true,
+            keepScreenOn = prefs[keepScreenOnKey] ?: false,
+            useMeters = prefs[useMetersKey] ?: false,
+            showShotMarkers = prefs[showShotMarkersKey] ?: true,
+            mapAutoReturn = prefs[mapAutoReturnKey] ?: true,
+            showWalkToTee = prefs[showWalkToTeeKey] ?: true,
+            pinchZoom = prefs[pinchZoomKey] ?: true,
+            panMap = prefs[panMapKey] ?: true,
+            tapToMeasure = prefs[tapToMeasureKey] ?: false,
             recordExercise = prefs[recordExerciseKey] ?: false,
             tuning = prefs[tuningKey]?.let { runCatching { Json.decodeFromString(TrackingTuning.serializer(), it) }.getOrNull() } ?: TrackingTuning(),
         )
@@ -74,6 +90,14 @@ class DataStoreWatchSettingsRepository @Inject constructor(
             it[aerialImageryKey] = settings.aerialImagery
             it[recommendClubKey] = settings.recommendClub
             it[playsLikeKey] = settings.playsLike
+            it[keepScreenOnKey] = settings.keepScreenOn
+            it[useMetersKey] = settings.useMeters
+            it[showShotMarkersKey] = settings.showShotMarkers
+            it[mapAutoReturnKey] = settings.mapAutoReturn
+            it[showWalkToTeeKey] = settings.showWalkToTee
+            it[pinchZoomKey] = settings.pinchZoom
+            it[panMapKey] = settings.panMap
+            it[tapToMeasureKey] = settings.tapToMeasure
             it[recordExerciseKey] = settings.recordExercise
             it[tuningKey] = Json.encodeToString(TrackingTuning.serializer(), settings.tuning)
         }

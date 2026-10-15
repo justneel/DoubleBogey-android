@@ -90,6 +90,26 @@ class SettingsUI(
                 HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
                 SwitchRow(stringResource(R.string.setting_imagery_title), stringResource(R.string.setting_imagery_hint), state.aerialImagery, viewModel::onAerialImageryChanged)
                 HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                SwitchRow(stringResource(R.string.setting_watch_zoom_title), stringResource(R.string.setting_watch_zoom_hint), state.watchPinchZoom, viewModel::onWatchPinchZoomChanged)
+                HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                SwitchRow(stringResource(R.string.setting_watch_pan_title), stringResource(R.string.setting_watch_pan_hint), state.watchPanMap, viewModel::onWatchPanMapChanged)
+                HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                SwitchRow(stringResource(R.string.setting_watch_measure_title), stringResource(R.string.setting_watch_measure_hint), state.watchTapToMeasure, viewModel::onWatchTapToMeasureChanged)
+                HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                SwitchRow(stringResource(R.string.setting_use_meters_title), stringResource(R.string.setting_use_meters_hint), state.useMeters, viewModel::onUseMetersChanged)
+                HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                SwitchRow(stringResource(R.string.setting_walk_to_tee_title), stringResource(R.string.setting_walk_to_tee_hint), state.showWalkToTee, viewModel::onShowWalkToTeeChanged)
+                HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                SwitchRow(stringResource(R.string.setting_shot_markers_title), stringResource(R.string.setting_shot_markers_hint), state.showShotMarkers, viewModel::onShowShotMarkersChanged)
+                if (state.showShotMarkers) {
+                    HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                    SwitchRow(stringResource(R.string.setting_shot_markers_watch_title), stringResource(R.string.setting_shot_markers_watch_hint), state.showShotMarkersOnWatch, viewModel::onShowShotMarkersOnWatchChanged)
+                }
+                HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                SwitchRow(stringResource(R.string.setting_watch_keep_on_title), stringResource(R.string.setting_watch_keep_on_hint), state.keepWatchScreenOn, viewModel::onKeepWatchScreenOnChanged)
+                HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                SwitchRow(stringResource(R.string.setting_watch_auto_return_title), stringResource(R.string.setting_watch_auto_return_hint), state.watchMapAutoReturn, viewModel::onWatchMapAutoReturnChanged)
+                HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
                 SwitchRow(
                     stringResource(R.string.setting_exercise_title),
                     stringResource(if (state.healthAvailable) R.string.setting_exercise_hint else R.string.setting_exercise_unavailable),

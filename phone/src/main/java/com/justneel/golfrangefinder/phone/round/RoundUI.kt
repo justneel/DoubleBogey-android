@@ -239,7 +239,7 @@ class RoundUI(
                     },
                     // Dragging the target moves it, and the distances follow the finger. A spot the view model won't measure to leaves the target where it was.
                     onTargetDrag = { point -> viewModel.onTargetChanged(placement.toLatLng(point)) },
-                    measure = measure, measureAlpha = measureFade.value, shots = shotMarkers,
+                    measure = measure, measureAlpha = measureFade.value, shots = shotMarkers, unit = state.unit,
                     ball = state.ballAt?.let { placement.toScreen(it) },
                     // On another hole the map starts at the tee, so the trail stops at the last shot.
                     trailToPlayer = state.isCurrentHole,
@@ -282,7 +282,7 @@ class RoundUI(
             // Top: the hole, the watch and GPS, and the last shot.
             Column(Modifier.padding(top = statusBar + 8.dp, start = 14.dp, end = 14.dp)) {
                 androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    HoleChip(state.holeRef, state.par, state.lengthYards)
+                    HoleChip(state.holeRef, state.par, state.lengthYards, unit = state.unit)
                     Column(horizontalAlignment = Alignment.End) {
                         if (state.watchEnabled) StatusChip(state.watchConnected)
                         ScorecardButton(onOpenScorecard, Modifier.padding(top = 10.dp))
@@ -294,8 +294,8 @@ class RoundUI(
                         }
                     }
                 }
-                state.lastShotYards?.takeIf { state.isCurrentHole }?.let { InfoChip(stringResource(R.string.last_shot_yards, it), Modifier.padding(top = 8.dp)) }
-                state.recommendation?.takeIf { state.isCurrentHole }?.let { RecommendationChip(it, Modifier.padding(top = 8.dp)) }
+                state.lastShotYards?.takeIf { state.isCurrentHole }?.let { InfoChip(stringResource(R.string.last_shot_yards, state.unit.format(it)), Modifier.padding(top = 8.dp)) }
+                state.recommendation?.takeIf { state.isCurrentHole }?.let { RecommendationChip(it, Modifier.padding(top = 8.dp), state.unit) }
                 // Penalty strokes added on the hole, so the player sees they're counted.
                 if (state.isCurrentHole && state.penaltyStrokes > 0) InfoChip(stringResource(R.string.penalty_on_map, state.penaltyStrokes), Modifier.padding(top = 8.dp))
             }
@@ -315,7 +315,7 @@ class RoundUI(
             ) {
                 if (state.isCurrentHole) {
                     state.selectedShot?.let { shot ->
-                        SelectedShotCard(shot, onDelete = viewModel::onDeleteSelectedShot, onClose = viewModel::onShotSelectionCleared)
+                        SelectedShotCard(shot, onDelete = viewModel::onDeleteSelectedShot, onClose = viewModel::onShotSelectionCleared, unit = state.unit)
                     }
                     // On the green it's beside Save hole. Short of it, it sits above the buttons for the hole.
                     if (state.canMarkBall && !state.onGreen) FinishTrackingButton(viewModel::onBallHere)

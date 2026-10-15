@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
@@ -64,6 +66,13 @@ class RoundUI(
                 onRoundFinished(it)
                 viewModel.onSummaryShown()
             }
+        }
+        // With the phone's Keep the watch screen on, the screen stays on as long as a round is open.
+        val view = LocalView.current
+        val keepScreenOn = state.keepScreenOn && !state.loading && !state.roundComplete
+        DisposableEffect(view, keepScreenOn) {
+            view.keepScreenOn = keepScreenOn
+            onDispose { view.keepScreenOn = false }
         }
         // The screen on top of the pages. A hole whose score is being fixed is [editing].
         var overlay by remember { mutableStateOf(Overlay.None) }
@@ -199,7 +208,7 @@ class RoundUI(
         Crossfade(targetState = state.nextTee != null, animationSpec = tween(WALK_TO_HOLE_FADE_MS), label = "walk") { walking ->
             val tee = lastTee
             if (walking && tee != null) {
-                NextTeeUI(tee, state.imagery, state.backdrop)
+                NextTeeUI(tee, state.imagery, state.backdrop, state.unit)
             } else {
                 HoleUI(
                     state, state.scene,

@@ -5,6 +5,7 @@ import com.google.common.truth.Truth.assertThat
 import com.justneel.golfrangefinder.holemap.HoleImagery
 import com.justneel.golfrangefinder.shared.club.ClubBag
 import com.justneel.golfrangefinder.shared.imagery.ImageBounds
+import com.justneel.golfrangefinder.shared.geo.DistanceUnit
 import com.justneel.golfrangefinder.shared.geo.LatLng
 import com.justneel.golfrangefinder.shared.model.Course
 import com.justneel.golfrangefinder.shared.model.Hole
@@ -806,6 +807,7 @@ class RoundViewModelTest {
 
     @Test
     fun tappingASpotMeasuresToItAndTappingNowhereNearTheHoleIsIgnored() = runTest(dispatcher) {
+        watchSettings.value = WatchSettings(tapToMeasure = true)
         val viewModel = createViewModel(backgroundScope)
         locations.emit(fix(tee))
 
@@ -820,6 +822,43 @@ class RoundViewModelTest {
         assertThat(viewModel.uiState.value.measure?.yardsFromPlayer).isEqualTo(109)
 
         viewModel.onTargetChanged(null)
+        assertThat(viewModel.uiState.value.measure).isNull()
+    }
+
+    @Test
+    fun theWalkToTheNextTeeAndTheDisplayChoicesFollowThePhonesSettings() = runTest(dispatcher) {
+        watchSettings.value = WatchSettings(showWalkToTee = false, useMeters = true, showShotMarkers = false, mapAutoReturn = false, keepScreenOn = true)
+        val viewModel = createViewModel(backgroundScope)
+        locations.emit(fix(tee))
+        swings.emit(SwingEvent(System.currentTimeMillis(), 900.0, 700))
+        viewModel.onClubSelected("driver")
+        viewModel.onShotRated(ShotRating.Good)
+        locations.emit(fix(north(tee, 310.0)))
+        viewModel.onPuttsConfirmed(2)
+
+        // On the next hole, with the walk turned off: the map shows at once.
+        val state = viewModel.uiState.value
+        assertThat(state.holeRef).isEqualTo(2)
+        assertThat(state.nextTee).isNull()
+        assertThat(state.unit).isEqualTo(DistanceUnit.Meters)
+        assertThat(state.showShotMarkers).isFalse()
+        assertThat(state.mapAutoReturn).isFalse()
+        assertThat(state.keepScreenOn).isTrue()
+    }
+
+    @Test
+    fun tapToMeasureIsOffUntilThePhoneTurnsItOnAndTurningItOffClearsTheSpot() = runTest(dispatcher) {
+        val viewModel = createViewModel(backgroundScope)
+        locations.emit(fix(tee))
+        assertThat(viewModel.uiState.value.tapToMeasure).isFalse()
+        viewModel.onTargetChanged(north(tee, 100.0))
+        assertThat(viewModel.uiState.value.measure).isNull()
+
+        watchSettings.value = WatchSettings(tapToMeasure = true)
+        viewModel.onTargetChanged(north(tee, 100.0))
+        assertThat(viewModel.uiState.value.measure).isNotNull()
+
+        watchSettings.value = WatchSettings(tapToMeasure = false)
         assertThat(viewModel.uiState.value.measure).isNull()
     }
 

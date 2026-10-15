@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.justneel.golfrangefinder.shared.club.ClubBag
 import com.justneel.golfrangefinder.holemap.ShotMarker
 import com.justneel.golfrangefinder.holemap.shotDot
+import com.justneel.golfrangefinder.shared.geo.DistanceUnit
 import com.justneel.golfrangefinder.shared.geo.CourseOverGround
 import com.justneel.golfrangefinder.shared.geo.FacingTracker
 import com.justneel.golfrangefinder.shared.geo.Geo
@@ -104,6 +105,14 @@ class RoundViewModel @Inject constructor(
     private var tuning = TrackingTuning()
     private var pastShots: List<com.justneel.golfrangefinder.shared.round.Shot> = emptyList()
     private var aerialImagery = true
+    private var pinchZoom = true
+    private var unit = DistanceUnit.Yards
+    private var keepScreenOn = false
+    private var showShotMarkers = true
+    private var mapAutoReturn = true
+    private var showWalkToTee = true
+    private var panMap = true
+    private var tapToMeasure = false
 
     /** The compass heading, in degrees clockwise from magnetic north. Null until the compass reports one. */
     private var magneticHeading: Float? = null
@@ -128,6 +137,22 @@ class RoundViewModel @Inject constructor(
                     publish()
                 }
                 SwingRecorder.enabled = it.recordSwingData
+                if (pinchZoom != it.pinchZoom || panMap != it.panMap || tapToMeasure != it.tapToMeasure ||
+                    unit != DistanceUnit.of(it.useMeters) || keepScreenOn != it.keepScreenOn || showShotMarkers != it.showShotMarkers ||
+                    mapAutoReturn != it.mapAutoReturn || showWalkToTee != it.showWalkToTee
+                ) {
+                    unit = DistanceUnit.of(it.useMeters)
+                    keepScreenOn = it.keepScreenOn
+                    showShotMarkers = it.showShotMarkers
+                    mapAutoReturn = it.mapAutoReturn
+                    showWalkToTee = it.showWalkToTee
+                    pinchZoom = it.pinchZoom
+                    panMap = it.panMap
+                    tapToMeasure = it.tapToMeasure
+                    // A measurement taken before the switch went off doesn't stay on the map.
+                    if (!tapToMeasure) target = null
+                    publish()
+                }
                 // Turning images on or off redraws the maps at once, from the images the watch already has or from the shapes.
                 if (aerialImagery != it.aerialImagery) {
                     aerialImagery = it.aerialImagery
@@ -444,6 +469,13 @@ class RoundViewModel @Inject constructor(
             loading = false,
             error = sessionState.error,
             roundComplete = state.complete,
+            unit = unit,
+            keepScreenOn = keepScreenOn,
+            showShotMarkers = showShotMarkers,
+            mapAutoReturn = mapAutoReturn,
+            pinchZoom = pinchZoom,
+            panMap = panMap,
+            tapToMeasure = tapToMeasure,
             onGreen = tracking.onGreen,
             holeRef = hole.ref,
             holeLengthYards = hole.lengthYards.roundToInt(),
@@ -461,7 +493,7 @@ class RoundViewModel @Inject constructor(
             penaltyStrokes = state.penaltyStrokes,
             recommendedClub = recommendation?.choice?.label(maxSwingChars = MAX_SWING_NAME_CHARS),
             recommendedPlaysLike = recommendation?.playsLikeYards?.takeIf { recommendation.adjustmentYards != null },
-            nextTee = buildNextTee(state, tracking, sessionState.accuracyMeters),
+            nextTee = if (showWalkToTee) buildNextTee(state, tracking, sessionState.accuracyMeters) else null,
             scorecard = scorecardOf(state),
             closeToGreen = tracking.position?.let { hole.distanceToGreenMeters(it) <= CLOSE_TO_GREEN_METERS } == true,
             canMarkBall = canMarkBall(state, tracking),
@@ -490,6 +522,7 @@ class RoundViewModel @Inject constructor(
     fun onTargetChanged(position: LatLng?) {
         val sessionState = session.state.value
         val round = sessionState.round ?: return
+        if (!tapToMeasure) return
         if (position != null) {
             val player = sessionState.tracking.position ?: return
             if (!round.currentHole.isWorthMeasuringTo(player, position)) return
@@ -633,6 +666,7 @@ class RoundViewModel @Inject constructor(
             selectedClub = bag.find(selectedClubId ?: "")?.let(::clubOption),
             selectedSwing = bag.find(selectedClubId ?: "")?.swing(selectedSwingId)?.let { SwingOption(it.id, it.name, it.carryYards) },
             rateHits = rateHits,
+            unit = unit,
             pendingCount = tracking.pendingSwings.size + if (manualSwing != null) 1 else 0,
         )
     }
