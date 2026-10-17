@@ -72,6 +72,18 @@ fun NearbyCourses() {
 }
 
 @PreviewTest
+@Preview(name = "Nearby courses, app too old", device = PHONE)
+@Composable
+fun NearbyCoursesUpdateRequired() {
+    PhonePreview {
+        NearbyUI(unused(), onBack = {}).Content(
+            NearbyViewState(updateRequired = true),
+            onCourseSelected = {}, onRetry = {},
+        )
+    }
+}
+
+@PreviewTest
 @Preview(name = "Nearby courses, standing at the first course", device = PHONE)
 @Composable
 fun NearbyCoursesAtFirst() {

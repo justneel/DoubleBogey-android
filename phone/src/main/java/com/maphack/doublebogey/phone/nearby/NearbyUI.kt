@@ -17,6 +17,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.ui.platform.LocalContext
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -45,6 +49,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -104,6 +109,10 @@ class NearbyUI(
                 }
                 Text(stringResource(R.string.find_a_course), fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onBackground)
             }
+            if (state.updateRequired) {
+                UpdateRequired(Modifier.fillMaxWidth().weight(1f))
+                return@Column
+            }
             SearchField(state.query, onQueryChanged, onSearch, Modifier.padding(horizontal = 16.dp, vertical = 12.dp))
             Box(Modifier.fillMaxWidth().weight(1f)) {
                 when (val search = state.search) {
@@ -117,6 +126,24 @@ class NearbyUI(
                         PillButton(stringResource(R.string.try_again), onRetry)
                     }
                     else -> CircularProgressIndicator(Modifier.align(Alignment.Center), color = MaterialTheme.colorScheme.primary)
+                }
+            }
+        }
+    }
+
+    /** Tells the player the server won't answer this version of the app, and opens its page in the store. */
+    @Composable
+    private fun UpdateRequired(modifier: Modifier = Modifier) {
+        val context = LocalContext.current
+        Column(modifier.padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            Text(stringResource(R.string.update_required_title), fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onBackground)
+            Message(stringResource(R.string.update_required_message), Modifier.padding(vertical = 16.dp), textAlign = TextAlign.Center)
+            PillButton(stringResource(R.string.update_app)) {
+                val link = Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=${context.packageName}"))
+                try {
+                    context.startActivity(link)
+                } catch (_: ActivityNotFoundException) {
+                    // No store or browser to open the page.
                 }
             }
         }
@@ -225,9 +252,9 @@ class NearbyUI(
     }
 
     @Composable
-    private fun Message(text: String, modifier: Modifier = Modifier, error: Boolean = false) {
+    private fun Message(text: String, modifier: Modifier = Modifier, error: Boolean = false, textAlign: TextAlign? = null) {
         Text(
-            text, modifier, fontSize = 14.sp,
+            text, modifier, fontSize = 14.sp, textAlign = textAlign,
             color = if (error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }

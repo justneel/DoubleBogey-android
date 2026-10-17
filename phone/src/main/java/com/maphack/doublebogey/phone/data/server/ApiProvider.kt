@@ -18,6 +18,6 @@ class SettingsApiProvider @Inject constructor(
     private val http: HttpClient,
 ) : ApiProvider {
     override suspend fun client(): GolfApiClient {
-        return GolfApiClient(http, BuildConfig.SERVER_URL, settings.settings.first().token)
+        return GolfApiClient(http, BuildConfig.SERVER_URL, settings.settings.first().token, BuildConfig.VERSION_CODE)
     }
 }

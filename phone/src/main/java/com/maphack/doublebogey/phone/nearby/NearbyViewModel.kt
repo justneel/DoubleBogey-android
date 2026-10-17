@@ -44,6 +44,8 @@ data class NearbyViewState(
     val online: Boolean = true,
     /** The player tried to download a course the server has no map data for yet. */
     val courseNotMapped: Boolean = false,
+    /** The server turned this version of the app away, so nothing will download until the player updates it. */
+    val updateRequired: Boolean = false,
     /** What the player typed in the search box. */
     val query: String = "",
     /** The course whose tee the player is choosing before the round starts, or null. */
@@ -126,7 +128,10 @@ class NearbyViewModel @Inject constructor(
                     }
                 }
                 uiStateFlow.update {
-                    it.copy(search = result.fold({ list -> Success(list) }, { error -> Fail(error, it.search()) }))
+                    it.copy(
+                        search = result.fold({ list -> Success(list) }, { error -> Fail(error, it.search()) }),
+                        updateRequired = (result.exceptionOrNull() as? ApiException)?.isUpdateRequired == true,
+                    )
                 }
                 val error = result.exceptionOrNull() ?: return@launch
                 if (!isRetryable(error) || attempt >= MAX_RETRIES) return@launch
@@ -190,6 +195,7 @@ class NearbyViewModel @Inject constructor(
         val result = if (earlier != null) Result.failure(earlier) else runCatching { start() }
         val error = result.exceptionOrNull()
         val notMapped = (error as? ApiException)?.isCourseNotMapped == true
+        val updateRequired = (error as? ApiException)?.isUpdateRequired == true
         val network = error != null && !notMapped && error !is RoundInProgressException && (error is IOException || !uiStateFlow.value.online || (error is ApiException && error.status >= 500))
         uiStateFlow.update {
             it.copy(
@@ -198,8 +204,9 @@ class NearbyViewModel @Inject constructor(
                 roundInProgress = error is RoundInProgressException,
                 // The server can still say a course has no data, if the list was out of date.
                 courseNotMapped = notMapped,
+                updateRequired = updateRequired,
                 downloadNetworkError = network,
-                downloadError = error?.takeUnless { e -> notMapped || network || e is RoundInProgressException }?.let { e -> e.message ?: "Couldn't start the round" },
+                downloadError = error?.takeUnless { e -> notMapped || updateRequired || network || e is RoundInProgressException }?.let { e -> e.message ?: "Couldn't start the round" },
             )
         }
     }

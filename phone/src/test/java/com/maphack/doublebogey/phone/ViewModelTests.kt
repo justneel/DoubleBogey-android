@@ -254,6 +254,26 @@ class ViewModelTests {
     }
 
     @Test
+    fun anAppTheServerTurnsAwayAsksForAnUpdate() = runTest(dispatcher) {
+        val tooOld = com.maphack.doublebogey.shared.api.ApiException(
+            426, "Update Double Bogey.", com.maphack.doublebogey.shared.api.ERROR_UPDATE_REQUIRED,
+        )
+        val repo = mockk<CourseRepository>()
+        coEvery { repo.search(any()) } throws tooOld
+        coEvery { starter.start(7L) } throws tooOld
+        val viewModel = NearbyViewModel(repo, mockk<CurrentLocationProvider>(), starter, onlineNetwork)
+
+        viewModel.onQueryChanged("buc")
+        advanceTimeBy(60_000)
+        assertThat(viewModel.uiState.value.updateRequired).isTrue()
+        io.mockk.coVerify(exactly = 1) { repo.search(any()) }
+
+        viewModel.onCourseSelected(CourseSummaryDto(7L, "Out of date", here, holeCount = 9, hasScorecard = false))
+        assertThat(viewModel.uiState.value.updateRequired).isTrue()
+        assertThat(viewModel.uiState.value.downloadError).isNull()
+    }
+
+    @Test
     fun aFailureStartingTheRoundIsShown() = runTest(dispatcher) {
         coEvery { starter.start(5L) } throws RuntimeException("All Overpass endpoints failed")
         val viewModel = NearbyViewModel(mockk(), mockk<CurrentLocationProvider>(), starter, onlineNetwork)
