@@ -77,7 +77,7 @@ private val sevenIron = Fixtures.club("7i")!!
 @Preview(name = "Club detail", device = PHONE)
 @Composable
 fun ClubDetailScreen() {
-    PhonePreview { ClubDetailUI(unused(), onBack = {}).Content(ClubDetailViewState(sevenIron, ClubReport.of("7i", realRounds), rateHits = true, loaded = true)) }
+    PhonePreview { ClubDetailUI(unused(), onBack = {}).Content(ClubDetailViewState(sevenIron, ClubReport.of("7i", realRounds), rateHits = true, hasShots = true, loaded = true)) }
 }
 
 private val wedgeWithSwings = com.justneel.golfrangefinder.shared.club.Club("pw", "Pitching Wedge", "PW", 120)
@@ -99,7 +99,7 @@ fun ClubDetailWithSwings() {
     PhonePreview {
         ClubDetailUI(unused(), onBack = {}).Content(
             ClubDetailViewState(
-                wedgeWithSwings, ClubReport.of("pw", wedgeRounds, SwingFilter.Only("half-swing")), SwingFilter.Only("half-swing"), rateHits = true, loaded = true,
+                wedgeWithSwings, ClubReport.of("pw", wedgeRounds, SwingFilter.Only("half-swing")), SwingFilter.Only("half-swing"), rateHits = true, hasShots = true, loaded = true,
             ),
         )
     }

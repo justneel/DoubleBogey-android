@@ -21,7 +21,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
@@ -50,7 +53,7 @@ import com.justneel.golfrangefinder.shared.round.ClubReport
 
 private const val CARRY_STEP_YARDS = 5
 
-/** One club: the player's statistics with it, the typical distance, and a button that removes it from the bag. */
+/** One club: the player's statistics with it, the typical distance (until shots are tracked), and a menu to reset that distance or remove the club from the bag. */
 class ClubDetailUI(
     private val viewModel: ClubDetailViewModel,
     private val onBack: () -> Unit,
@@ -78,13 +81,10 @@ class ClubDetailUI(
                     Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Header(club)
-                    if (club.id != PUTTER_ID) TypicalDistance(club)
+                    Header(club, canReset = club.id != PUTTER_ID, onReset = { viewModel.resetCarry() }, onDelete = { confirmingDelete = true })
+                    if (club.id != PUTTER_ID && !state.hasShots) TypicalDistance(club)
                     if (club.id != PUTTER_ID) Swings(club, onAdd = { addingSwing = true })
                     Statistics(club, state.report, state.swingFilter, state.rateHits)
-                    FilledTonalButton(onClick = { confirmingDelete = true }, modifier = Modifier.fillMaxWidth()) {
-                        Text(stringResource(R.string.club_delete), color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
-                    }
                 }
                 if (addingSwing) {
                     AddSwingDialog(club, onDismiss = { addingSwing = false }, onAdd = { name, yards ->
@@ -111,9 +111,27 @@ class ClubDetailUI(
     }
 
     @Composable
-    private fun Header(club: Club) {
+    private fun Header(club: Club, canReset: Boolean, onReset: () -> Unit, onDelete: () -> Unit) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            FilledTonalIconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                FilledTonalIconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) }
+                var menuOpen by remember { mutableStateOf(false) }
+                Box {
+                    FilledTonalIconButton(onClick = { menuOpen = true }) { Icon(Icons.Default.MoreVert, stringResource(R.string.more_options)) }
+                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        if (canReset) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.club_typical_reset)) },
+                                onClick = { menuOpen = false; onReset() },
+                            )
+                        }
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.club_delete), color = MaterialTheme.colorScheme.error) },
+                            onClick = { menuOpen = false; onDelete() },
+                        )
+                    }
+                }
+            }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 ClubCircle(club.shortName, size = 64.dp, fontSize = 20.sp)
                 Column(Modifier.padding(start = 16.dp)) {

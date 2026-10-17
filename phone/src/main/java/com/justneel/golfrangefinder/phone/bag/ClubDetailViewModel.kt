@@ -8,6 +8,7 @@ import com.justneel.golfrangefinder.phone.data.bag.ClubBagRepository
 import com.justneel.golfrangefinder.phone.data.round.RoundRepository
 import com.justneel.golfrangefinder.phone.data.settings.AppSettingsRepository
 import com.justneel.golfrangefinder.shared.club.Club
+import com.justneel.golfrangefinder.shared.club.ClubCatalog
 import com.justneel.golfrangefinder.shared.round.ClubReport
 import com.justneel.golfrangefinder.shared.round.SwingFilter
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -26,6 +27,8 @@ data class ClubDetailViewState(
     val swingFilter: SwingFilter = SwingFilter.All,
     /** With rating off, every shot counts as a good hit, so the good and bad figures say nothing. */
     val rateHits: Boolean = true,
+    /** The player has tracked shots with the club (with any swing), so its typical distance isn't used and isn't shown. */
+    val hasShots: Boolean = false,
     val loaded: Boolean = false,
     /** The club is gone from the bag (the player deleted it), so the screen closes. */
     val closed: Boolean = false,
@@ -54,6 +57,7 @@ class ClubDetailViewModel @Inject constructor(
             swingFilter = shown,
             report = rounds?.let { ClubReport.of(clubId, it, shown) },
             rateHits = settings.rateHits,
+            hasShots = rounds?.let { ClubReport.of(clubId, it, SwingFilter.All).shotCount > 0 } == true,
             loaded = rounds != null,
             closed = club == null,
         )
@@ -69,6 +73,14 @@ class ClubDetailViewModel @Inject constructor(
             editor.change { clubs ->
                 clubs.map { if (it.id == clubId) it.copy(typicalCarryYards = (it.typicalCarryYards + delta).coerceIn(MIN_CARRY, MAX_CARRY)) else it }
             }
+        }
+    }
+
+    /** Puts the typical distance back to the catalog's estimate for the club. */
+    fun resetCarry() {
+        val default = ClubCatalog.find(clubId)?.typicalCarryYards ?: return
+        viewModelScope.launch {
+            editor.change { clubs -> clubs.map { if (it.id == clubId) it.copy(typicalCarryYards = default) else it } }
         }
     }
 

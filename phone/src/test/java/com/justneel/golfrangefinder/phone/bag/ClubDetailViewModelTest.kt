@@ -113,6 +113,19 @@ class ClubDetailViewModelTest {
     }
 
     @Test
+    fun resettingTheTypicalDistanceRestoresTheCatalogEstimateAndShotsHideIt() = runTest(dispatcher) {
+        val viewModel = collecting(viewModel())
+        val default = bag.value.find("pw")!!.typicalCarryYards
+        viewModel.adjustCarry(30)
+        assertThat(bag.value.find("pw")!!.typicalCarryYards).isEqualTo(default + 30)
+
+        viewModel.resetCarry()
+
+        assertThat(bag.value.find("pw")!!.typicalCarryYards).isEqualTo(default)
+        assertThat(viewModel.uiState.value.hasShots).isTrue()
+    }
+
+    @Test
     fun removingASwingTakesOnlyThatOneOut() = runTest(dispatcher) {
         val viewModel = collecting(viewModel())
         viewModel.addSwing("Half swing", 80)
