@@ -20,7 +20,7 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "GolfRangefinder"
+rootProject.name = "DoubleBogey"
 
 include(":shared")
 include(":cli")

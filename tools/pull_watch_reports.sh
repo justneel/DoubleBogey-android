@@ -18,7 +18,7 @@ while [ $# -gt 0 ]; do
     *) echo "unknown option $1" >&2; exit 2 ;;
   esac
 done
-APP=com.justneel.golfrangefinder
+APP=com.maphack.doublebogey
 DEST="$(cd "$(dirname "$0")/.." && pwd)/watch-reports"
 mkdir -p "$DEST"
 "$ADB" ${SERIAL[@]+"${SERIAL[@]}"} exec-out run-as "$APP" tar -c -C files watch-reports | tar -x -C "$DEST" --strip-components=1

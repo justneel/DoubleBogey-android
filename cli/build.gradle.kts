@@ -10,5 +10,5 @@ dependencies {
 }
 
 application {
-    mainClass.set("com.justneel.golfrangefinder.cli.MainKt")
+    mainClass.set("com.maphack.doublebogey.cli.MainKt")
 }

@@ -2,6 +2,6 @@
 <resources>
     <!-- Lets the phone tell that this app is on the watch. SyncPaths.WATCH_APP_CAPABILITY names the same capability. -->
     <string-array name="android_wear_capabilities">
-        <item>golf_rangefinder_watch</item>
+        <item>double_bogey_watch</item>
     </string-array>
 </resources>

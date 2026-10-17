@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "com.justneel.golfrangefinder.holemap"
+    namespace = "com.maphack.doublebogey.holemap"
     compileSdk = 36
 
     defaultConfig {

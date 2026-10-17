@@ -17,11 +17,11 @@
     </queries>
 
     <application
-        android:name=".GolfRangefinderApplication"
+        android:name=".DoubleBogeyApplication"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:supportsRtl="true"
-        android:theme="@style/Theme.GolfRangefinder">
+        android:theme="@style/Theme.DoubleBogey">
         <activity
             android:name=".MainActivity"
             android:exported="true"

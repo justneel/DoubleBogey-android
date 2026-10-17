@@ -18,11 +18,11 @@ val serverUrl = localProperties.getProperty("serverUrl") ?: "https://golf.mapleh
 val serverToken = localProperties.getProperty("serverToken") ?: ""
 
 android {
-    namespace = "com.justneel.golfrangefinder.phone"
+    namespace = "com.maphack.doublebogey.phone"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.justneel.golfrangefinder"
+        applicationId = "com.maphack.doublebogey"
         minSdk = 30
         targetSdk = 36
         versionCode = 1

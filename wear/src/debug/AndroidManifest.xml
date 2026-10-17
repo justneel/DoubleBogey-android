@@ -6,8 +6,8 @@
             android:name=".debug.DebugDumpReceiver"
             android:exported="true">
             <intent-filter>
-                <action android:name="com.justneel.golfrangefinder.DEBUG_DUMP" />
-                <action android:name="com.justneel.golfrangefinder.DEBUG_REPORT" />
+                <action android:name="com.maphack.doublebogey.DEBUG_DUMP" />
+                <action android:name="com.maphack.doublebogey.DEBUG_REPORT" />
             </intent-filter>
         </receiver>
     </application>

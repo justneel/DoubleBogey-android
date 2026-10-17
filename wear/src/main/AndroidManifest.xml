@@ -17,7 +17,7 @@
     <uses-feature android:name="android.hardware.type.watch" />
 
     <application
-        android:name=".GolfRangefinderApplication"
+        android:name=".DoubleBogeyApplication"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:supportsRtl="true"
@@ -40,13 +40,13 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- The phone opens the app with golfrangefinder://round/<id> when it starts a round.
+            <!-- The phone opens the app with doublebogey://round/<id> when it starts a round.
                  SyncPaths.LAUNCH_SCHEME and LAUNCH_HOST name the same link. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="golfrangefinder" android:host="round" />
+                <data android:scheme="doublebogey" android:host="round" />
             </intent-filter>
         </activity>
 

@@ -1,0 +1,220 @@
+package com.maphack.doublebogey.wear.round
+
+import com.maphack.doublebogey.wear.BuildConfig
+import com.maphack.doublebogey.wear.debug.DebugLogUI
+import com.maphack.doublebogey.wear.debug.DebugUi
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.Crossfade
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import androidx.wear.compose.foundation.pager.HorizontalPager
+import androidx.wear.compose.foundation.pager.rememberPagerState
+import androidx.wear.compose.material3.HorizontalPagerScaffold
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.wear.compose.material3.AlertDialog
+import androidx.wear.compose.material3.AlertDialogDefaults
+import androidx.wear.compose.material3.Text
+import com.maphack.doublebogey.wear.R
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+
+/** What is on top of the pages. */
+private enum class Overlay { None, Save, Penalty, DebugLog }
+
+/** The pages, left to right: the holes, the map, and the actions. The map is the page the round opens on. */
+private const val PAGE_HOLES = 0
+private const val PAGE_MAP = 1
+private const val PAGE_ACTIONS = 2
+private const val PAGE_COUNT = 3
+
+/** How long the walk to a tee takes to fade into the hole's map. */
+private const val WALK_TO_HOLE_FADE_MS = 700
+
+/**
+ * Hosts every screen of a round, choosing one from the state. The home screen swipes: the holes to the left, the map or the
+ * walk to the next tee in the middle, and the actions to the right. The shot confirmation and the saving of a hole take over
+ * the screen.
+ */
+class RoundUI(
+    private val viewModel: RoundViewModel,
+    private val onRoundFinished: (roundId: String) -> Unit,
+) {
+    @Composable
+    fun Content() {
+        val state by viewModel.uiState.collectAsStateWithLifecycle()
+        Content(state)
+    }
+
+    @Composable
+    fun Content(state: RoundViewState) {
+        LaunchedEffect(state.finishedRoundId) {
+            state.finishedRoundId?.let {
+                onRoundFinished(it)
+                viewModel.onSummaryShown()
+            }
+        }
+        // With the phone's Keep the watch screen on, the screen stays on as long as a round is open.
+        val view = LocalView.current
+        val keepScreenOn = state.keepScreenOn && !state.loading && !state.roundComplete
+        DisposableEffect(view, keepScreenOn) {
+            view.keepScreenOn = keepScreenOn
+            onDispose { view.keepScreenOn = false }
+        }
+        // The screen on top of the pages. A hole whose score is being fixed is [editing].
+        var overlay by remember { mutableStateOf(Overlay.None) }
+        var editing by remember { mutableStateOf<Int?>(null) }
+        // Finishing the tracking asks first, so a stray tap doesn't end the shot in the wrong place.
+        var confirmingFinish by remember { mutableStateOf(false) }
+        val confirm = state.confirm
+        // The pages' state is kept here, so it survives a shot confirmation or the saving of a hole taking over the screen.
+        val pagerState = rememberPagerState(initialPage = PAGE_MAP) { PAGE_COUNT }
+        val scope = rememberCoroutineScope()
+        fun showMap() {
+            scope.launch { pagerState.animateScrollToPage(PAGE_MAP) }
+        }
+        DebugUi.Provide("roundScreen") {
+            buildJsonObject {
+                put("page", when (pagerState.currentPage) { PAGE_HOLES -> "holes"; PAGE_ACTIONS -> "actions"; else -> "map" })
+                put("pageOffsetFraction", pagerState.currentPageOffsetFraction)
+                put("overlay", overlay.name)
+                put("editingHole", editing)
+                put("confirmingFinish", confirmingFinish)
+            }
+        }
+        // Saving the hole moves to the next one, so the saving screen is done, and the map is what to look at.
+        LaunchedEffect(state.holeRef) {
+            if (overlay == Overlay.Save) overlay = Overlay.None
+            pagerState.scrollToPage(PAGE_MAP)
+        }
+
+        AlertDialog(
+            visible = confirmingFinish && state.canMarkBall,
+            onDismissRequest = { confirmingFinish = false },
+            title = { Text(stringResource(R.string.finish_tracking_title)) },
+            text = { Text(stringResource(R.string.finish_tracking_message)) },
+            confirmButton = {
+                AlertDialogDefaults.ConfirmButton(onClick = {
+                    confirmingFinish = false
+                    viewModel.onBallHere()
+                    showMap()
+                })
+            },
+            dismissButton = { AlertDialogDefaults.DismissButton(onClick = { confirmingFinish = false }) },
+        )
+
+        when {
+            // A round the phone ended closes out whatever is on screen. Nothing is asked of the player.
+            state.roundComplete -> Box(Modifier.fillMaxSize())
+            state.error != null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(state.error) }
+            state.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(stringResource(R.string.loading)) }
+            confirm != null && confirm.step == ConfirmStep.Club -> ClubPickerUI(confirm, viewModel::onClubSelected, viewModel::onNotAShot)
+            confirm != null && confirm.step == ConfirmStep.Swing -> SwingPickerUI(confirm, viewModel::onSwingSelected, viewModel::onBackToClubs)
+            confirm != null && !confirm.rateHits -> ConfirmShotUI(confirm, onSave = { viewModel.onShotRated(com.maphack.doublebogey.shared.round.ShotRating.Good) }, onBack = viewModel::onBackToClubs)
+            confirm != null -> RatingUI(confirm, viewModel::onShotRated, viewModel::onBackToClubs)
+            editing != null -> {
+                val row = state.scorecard.firstOrNull { it.holeRef == editing }
+                BackHandler { editing = null }
+                if (row == null) {
+                    editing = null
+                } else {
+                    ScoreCountersUI(
+                        key = row.holeRef,
+                        title = if (row.par != null) stringResource(R.string.hole_and_par, row.holeRef, row.par) else stringResource(R.string.hole_number, row.holeRef),
+                        initialShots = row.shots ?: 0,
+                        initialPutts = row.putts ?: state.puttSuggestion,
+                        initialPenalties = row.penalties,
+                        onSave = { shots, putts, penalties ->
+                            viewModel.onEditScore(row.holeRef, shots, putts, penalties)
+                            editing = null
+                        },
+                    )
+                }
+            }
+            // The screen that saves the hole opens when the player asks for it, never on its own. Back returns to the map.
+            overlay == Overlay.DebugLog -> DebugLogUI(onBack = { overlay = Overlay.None }).Content()
+            overlay == Overlay.Save -> {
+                BackHandler { overlay = Overlay.None }
+                GreenUI(state.holeRef, state.holePar, state.shots, state.puttSuggestion, state.penaltyStrokes, onSave = viewModel::onPuttsConfirmed)
+            }
+            overlay == Overlay.Penalty -> {
+                BackHandler { overlay = Overlay.None }
+                PenaltyUI(onAdd = { count ->
+                    viewModel.onAddPenaltyStrokes(count)
+                    overlay = Overlay.None
+                    // They show on the map, so that is where the player goes.
+                    showMap()
+                })
+            }
+            else -> {
+                // Back from the holes or the actions goes to the map. From the map it leaves, as usual.
+                BackHandler(enabled = pagerState.currentPage != PAGE_MAP) { showMap() }
+                HorizontalPagerScaffold(pagerState) {
+                    HorizontalPager(pagerState, Modifier.fillMaxSize()) { page ->
+                        when (page) {
+                            PAGE_HOLES -> HolesPageUI(state.scorecard) { row ->
+                                when (row.status) {
+                                    // The hole in play and the ones to come: make it the hole in play, and show its map.
+                                    RowStatus.Current, RowStatus.Upcoming -> {
+                                        if (row.status == RowStatus.Upcoming) viewModel.onGoToHole(row.holeRef)
+                                        showMap()
+                                    }
+                                    // An earlier hole keeps the round where it is: its score is fixed, or entered if skipped.
+                                    RowStatus.Played, RowStatus.Skipped -> editing = row.holeRef
+                                }
+                            }
+                            PAGE_ACTIONS -> ActionsPageUI(
+                                RoundActions(
+                                    onAddShot = {
+                                        viewModel.onAddShot()
+                                        showMap()
+                                    },
+                                    onAddPenalty = { overlay = Overlay.Penalty },
+                                    onSaveScore = {
+                                        viewModel.onMarkOnGreen()
+                                        overlay = Overlay.Save
+                                    },
+                                    onFinishTracking = { confirmingFinish = true }.takeIf { state.canMarkBall },
+                                    onOpenDebugLog = { overlay = Overlay.DebugLog }.takeIf { BuildConfig.DEBUG },
+                                ),
+                            )
+                            else -> MapPage(state, onSaveHole = { overlay = Overlay.Save }, onFinishTracking = { confirmingFinish = true })
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /** The way to the tee of the hole being played, until the player gets there, and then the hole's map. */
+    @Composable
+    private fun MapPage(state: RoundViewState, onSaveHole: () -> Unit, onFinishTracking: () -> Unit) {
+        // When the player reaches the tee, the walk gives way to the hole's map by fading, not by a cut.
+        var lastTee by remember { mutableStateOf(state.nextTee) }
+        state.nextTee?.let { lastTee = it }
+        Crossfade(targetState = state.nextTee != null, animationSpec = tween(WALK_TO_HOLE_FADE_MS), label = "walk") { walking ->
+            val tee = lastTee
+            if (walking && tee != null) {
+                NextTeeUI(tee, state.imagery, state.backdrop, state.unit)
+            } else {
+                HoleUI(
+                    state, state.scene,
+                    onTargetChanged = viewModel::onTargetChanged, onSaveHole = onSaveHole, onFinishTracking = onFinishTracking,
+                )
+            }
+        }
+    }
+}

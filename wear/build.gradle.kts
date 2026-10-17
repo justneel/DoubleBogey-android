@@ -8,11 +8,11 @@ plugins {
 }
 
 android {
-    namespace = "com.justneel.golfrangefinder.wear"
+    namespace = "com.maphack.doublebogey.wear"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.justneel.golfrangefinder"
+        applicationId = "com.maphack.doublebogey"
         minSdk = 30
         targetSdk = 36
         versionCode = 1

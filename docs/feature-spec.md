@@ -1,4 +1,4 @@
-# Golf rangefinder: feature spec (draft 1)
+# Double Bogey: feature spec (draft 1)
 
 ## Product summary
 

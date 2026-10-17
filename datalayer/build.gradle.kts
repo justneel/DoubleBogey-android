@@ -4,7 +4,7 @@ plugins {
 }
 
 android {
-    namespace = "com.justneel.golfrangefinder.datalayer"
+    namespace = "com.maphack.doublebogey.datalayer"
     compileSdk = 36
 
     defaultConfig {

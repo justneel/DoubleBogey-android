@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Golf Rangefinder</string>
+    <string name="app_name">Double Bogey</string>
     <string name="loading">Loading…</string>
     <string name="waiting_for_gps">Waiting for GPS…</string>
     <string name="hole_number">Hole %1$d</string>
