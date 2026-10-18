@@ -1,9 +1,5 @@
 package com.maphack.doublebogey.wear
 
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.mutableStateOf
-import com.maphack.doublebogey.wear.debug.DebugLogUI
 import com.maphack.doublebogey.wear.debug.DebugLog
 import com.maphack.doublebogey.wear.debug.DebugUi
 import kotlinx.serialization.json.buildJsonObject
@@ -77,6 +73,7 @@ private fun WearApp(phoneOpens: Int) {
             // The phone starts rounds. When one arrives while the start screen is showing, open it.
             val appViewModel: AppViewModel = hiltViewModel()
             val hasRound by appViewModel.hasRound.collectAsStateWithLifecycle()
+            val ready by appViewModel.ready.collectAsStateWithLifecycle()
             // The phone opens the app when it starts or resumes a round. If it was already open, take in what the phone sent.
             LaunchedEffect(phoneOpens) {
                 if (phoneOpens > 0) appViewModel.onOpenedByPhone()
@@ -109,15 +106,8 @@ private fun WearApp(phoneOpens: Int) {
                 startDestination = Routes.WAITING,
                 userSwipeEnabled = swipeEnabled,
             ) {
-                composable(Routes.WAITING) {
-                    // Debug builds can open the debug log from the first screen, to see why a round didn't arrive.
-                    var showDebugLog by remember { mutableStateOf(false) }
-                    if (showDebugLog) {
-                        DebugLogUI(onBack = { showDebugLog = false }).Content()
-                    } else {
-                        WaitingUI(onOpenDebugLog = if (BuildConfig.DEBUG) ({ showDebugLog = true }) else null).Content()
-                    }
-                }
+                // Blank until the app has looked for a round, and while it opens one, so this screen doesn't flash up first.
+                composable(Routes.WAITING) { if (ready && !hasRound) WaitingUI().Content() }
                 composable(
                     Routes.ROUND,
                     arguments = listOf(

@@ -6,8 +6,11 @@ import com.maphack.doublebogey.wear.data.settings.WatchSettingsRepository
 import com.maphack.doublebogey.wear.round.session.RoundSession
 import com.maphack.doublebogey.wear.sync.WatchDataIngester
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -26,7 +29,16 @@ class AppViewModel @Inject constructor(
 
     val hasRound: StateFlow<Boolean> = session.state
         .map { it.round != null }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), session.state.value.round != null)
+
+    private val readyFlow = MutableStateFlow(false)
+
+    /**
+     * True once the app has looked for a round: the one saved on the watch, then what the phone sent. Until then
+     * the "start a round on the phone" screen would flash up for a round that's about to open, so it waits. It
+     * waits no longer than [LOOK_FOR_ROUND_MS], in case the Data Layer is slow.
+     */
+    val ready: StateFlow<Boolean> = readyFlow.asStateFlow()
 
     /** The phone's setting. When it's on, the watch also asks for the permissions the sensors need. */
     val recordExercise: StateFlow<Boolean> = settings.settings
@@ -39,6 +51,11 @@ class AppViewModel @Inject constructor(
             // merged into it. In the other order, a round the phone already ended would be started again.
             session.resume()
             ingester.ingestExisting()
+            readyFlow.value = true
+        }
+        viewModelScope.launch {
+            delay(LOOK_FOR_ROUND_MS)
+            readyFlow.value = true
         }
     }
 
@@ -52,4 +69,8 @@ class AppViewModel @Inject constructor(
 
     /** Called after the player answers the permission request. Location and the shortcut need the permissions. */
     fun onPermissionsAnswered() = session.restartTracking()
+
+    private companion object {
+        const val LOOK_FOR_ROUND_MS = 3_000L
+    }
 }

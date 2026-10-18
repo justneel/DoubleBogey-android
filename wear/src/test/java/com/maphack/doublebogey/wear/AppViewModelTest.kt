@@ -66,6 +66,38 @@ class AppViewModelTest {
     }
 
     @Test
+    fun isNotReadyUntilTheAppHasLookedForARound() = runTest(dispatcher) {
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        io.mockk.coEvery { ingester.ingestExisting() } coAnswers { gate.await() }
+        val viewModel = AppViewModel(session, ingester, settings)
+        assertThat(viewModel.ready.value).isFalse()
+
+        gate.complete(Unit)
+
+        assertThat(viewModel.ready.value).isTrue()
+    }
+
+    @Test
+    fun isReadyAfterAWhileEvenIfTheDataLayerIsSlow() = runTest(dispatcher) {
+        io.mockk.coEvery { ingester.ingestExisting() } coAnswers { kotlinx.coroutines.awaitCancellation() }
+        val viewModel = AppViewModel(session, ingester, settings)
+        assertThat(viewModel.ready.value).isFalse()
+
+        testScheduler.advanceTimeBy(3_100)
+
+        assertThat(viewModel.ready.value).isTrue()
+    }
+
+    @Test
+    fun startsWithTheRoundAlreadyInTheSession() = runTest(dispatcher) {
+        val tee = LatLng(37.98, -122.06)
+        val course = Course(1L, "Test", listOf(Hole(1, listOf(tee, LatLng(37.981, -122.06)))))
+        state.value = SessionState(round = RoundEngine.start(course, 1, "r1", 0L))
+
+        assertThat(AppViewModel(session, ingester, settings).hasRound.value).isTrue()
+    }
+
+    @Test
     fun theAppTellsTheSessionWhenItIsOnScreen() = runTest(dispatcher) {
         AppViewModel(session, ingester, settings).onAppVisible()
 
