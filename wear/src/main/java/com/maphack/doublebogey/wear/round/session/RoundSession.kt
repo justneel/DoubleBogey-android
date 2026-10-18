@@ -157,6 +157,8 @@ class RoundSession @Inject constructor(
 
     /** Continues the round saved on this watch. Returns false if there isn't one. */
     suspend fun resume(): Boolean {
+        // Older versions kept every round. The watch keeps only the last one finished.
+        runCatching { roundRepository.trim() }
         if (stateFlow.value.round != null) return true
         val snapshot = inProgressStore.load()
         val course = snapshot?.let { courseRepository.course(it.courseId) }

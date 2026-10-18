@@ -7,6 +7,7 @@ import com.maphack.doublebogey.datalayer.deleteItems
 import com.maphack.doublebogey.datalayer.items
 import com.maphack.doublebogey.phone.data.health.ExerciseResults
 import com.maphack.doublebogey.phone.data.health.ExerciseWriter
+import com.maphack.doublebogey.phone.data.round.RoundRepository
 import com.maphack.doublebogey.shared.exercise.ExerciseSummary
 import com.maphack.doublebogey.datalayer.readJson
 import com.maphack.doublebogey.phone.round.session.RoundSession
@@ -24,6 +25,8 @@ class PhoneDataIngester @Inject constructor(
     private val roundSession: RoundSession,
     private val exerciseWriter: ExerciseWriter,
     private val exerciseResults: ExerciseResults,
+    private val roundRepository: RoundRepository,
+    private val clubDistancesFeed: ClubDistancesFeed,
 ) {
     /** Takes in one item the watch sent. Errors are dropped, so one bad item doesn't stop the rest. */
     suspend fun ingest(item: DataItem) {
@@ -55,8 +58,9 @@ class PhoneDataIngester @Inject constructor(
         DebugLog.log("Phone ingest") { "watch exercise $path: " + result.fold({ "written to Health Connect" }, { "kept for later: $it" }) }
     }
 
-    /** Takes in the watch's copy that arrived while this app wasn't running. */
+    /** Takes in the watch's copy that arrived while this app wasn't running, and tells the watch how far each club goes, in case it missed a change. */
     suspend fun ingestExisting() {
+        runCatching { clubDistancesFeed.setHistory(roundRepository.all().flatMap { it.allShots }) }
         val found = runCatching { items(context, SyncPaths.ROUND_COPIES_PREFIX) + items(context, SyncPaths.EXERCISE_PREFIX) }.getOrNull().orEmpty()
         DebugLog.log("Phone ingest") { "items already on the Data Layer: ${found.map { it.uri.path }}" }
         found.forEach { ingest(it) }

@@ -11,10 +11,12 @@ import com.maphack.doublebogey.shared.model.CourseJson
 import com.maphack.doublebogey.shared.round.Device
 import com.maphack.doublebogey.shared.round.RoundSnapshotJson
 import com.maphack.doublebogey.shared.settings.WatchSettings
+import com.maphack.doublebogey.shared.round.ClubDistances
 import com.maphack.doublebogey.shared.sync.SyncPaths
 import com.maphack.doublebogey.wear.data.bag.ClubBagRepository
 import com.maphack.doublebogey.wear.data.course.CourseRepository
 import com.maphack.doublebogey.wear.data.imagery.ImageryRepository
+import com.maphack.doublebogey.wear.data.club.ClubDistancesRepository
 import com.maphack.doublebogey.wear.data.settings.WatchSettingsRepository
 import com.maphack.doublebogey.wear.round.session.RoundSession
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -23,7 +25,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Takes what the phone puts on the Data Layer and stores it on the watch: courses, imagery, the club bag, and the
+ * Takes what the phone puts on the Data Layer and stores it on the watch: courses, imagery, the club bag, how far each club goes, and the
  * phone's copy of the round in progress, and the phone settings the watch follows.
  */
 @Singleton
@@ -33,6 +35,7 @@ class WatchDataIngester @Inject constructor(
     private val clubBagRepository: ClubBagRepository,
     private val imageryRepository: ImageryRepository,
     private val roundSession: RoundSession,
+    private val clubDistancesRepository: ClubDistancesRepository,
     private val settingsRepository: WatchSettingsRepository,
 ) {
     /** Stores one item the phone sent. Errors are dropped, so one bad item doesn't stop the rest. */
@@ -50,6 +53,10 @@ class WatchDataIngester @Inject constructor(
                 SyncPaths.isBag(path) -> {
                     val json = readJson(context, item) ?: return
                     clubBagRepository.save(Json { ignoreUnknownKeys = true }.decodeFromString(ClubBag.serializer(), json))
+                }
+                SyncPaths.isClubStats(path) -> {
+                    val distances = ClubDistances.fromJson(readJson(context, item) ?: return) ?: return
+                    clubDistancesRepository.save(distances)
                 }
                 SyncPaths.isSettings(path) -> {
                     val json = readJson(context, item) ?: return
@@ -70,7 +77,7 @@ class WatchDataIngester @Inject constructor(
      */
     suspend fun ingestExisting() {
         DebugLog.log("Watch ingest") { "looking at what's already on the Data Layer" }
-        listOf(SyncPaths.COURSES_PREFIX, SyncPaths.IMAGERY_PREFIX, SyncPaths.BAG, SyncPaths.SETTINGS, SyncPaths.ROUND_COPIES_PREFIX).forEach { prefix ->
+        listOf(SyncPaths.COURSES_PREFIX, SyncPaths.IMAGERY_PREFIX, SyncPaths.BAG, SyncPaths.CLUB_STATS, SyncPaths.SETTINGS, SyncPaths.ROUND_COPIES_PREFIX).forEach { prefix ->
             val found = runCatching { items(context, prefix) }
             DebugLog.log("Watch ingest") { "$prefix: " + found.fold({ "${it.size} items ${it.map { item -> item.uri.path }.take(6)}" }, { "couldn't read: $it" }) }
             found.getOrNull().orEmpty().forEach { item ->

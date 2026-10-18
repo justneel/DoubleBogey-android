@@ -26,6 +26,8 @@ import com.maphack.doublebogey.wear.data.imagery.ImageryRepository
 import com.maphack.doublebogey.wear.data.location.LocationSource
 import com.maphack.doublebogey.wear.data.location.PlayerLocation
 import com.maphack.doublebogey.wear.data.round.InProgressRoundStore
+import com.maphack.doublebogey.shared.round.ClubDistances
+import com.maphack.doublebogey.wear.data.club.ClubDistancesRepository
 import com.maphack.doublebogey.wear.data.round.RoundRepository
 import com.maphack.doublebogey.wear.round.session.RoundSession
 import com.maphack.doublebogey.wear.sync.PhoneSync
@@ -109,7 +111,7 @@ class RoundViewModelTest {
     private val roundRepository = object : RoundRepository {
         override suspend fun save(round: Round) { savedRounds += round }
         override suspend fun get(id: String) = savedRounds.firstOrNull { it.id == id }
-        override suspend fun all() = savedRounds.toList()
+        override suspend fun trim() = Unit
     }
 
     private fun createSession(scope: CoroutineScope) = RoundSession(
@@ -160,7 +162,10 @@ class RoundViewModelTest {
             override val bag: Flow<ClubBag> = MutableStateFlow(bagInUse)
             override suspend fun save(bag: ClubBag) = Unit
         },
-        roundRepository = roundRepository,
+        clubDistancesRepository = object : ClubDistancesRepository {
+            override val distances: Flow<ClubDistances> = MutableStateFlow(ClubDistances())
+            override suspend fun save(distances: ClubDistances) = Unit
+        },
         headingSource = object : HeadingSource { override fun headingDegrees() = flowOf(0f) },
         simulation = SimulationController(),
         imageryRepository = imageryRepository,

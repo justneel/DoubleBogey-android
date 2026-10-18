@@ -57,6 +57,7 @@
                 <action android:name="com.google.android.gms.wearable.DATA_CHANGED" />
                 <data android:scheme="wear" android:host="*" android:pathPrefix="/courses" />
                 <data android:scheme="wear" android:host="*" android:path="/bag" />
+                <data android:scheme="wear" android:host="*" android:path="/club-stats" />
                 <data android:scheme="wear" android:host="*" android:path="/settings" />
                 <data android:scheme="wear" android:host="*" android:pathPrefix="/imagery" />
                 <data android:scheme="wear" android:host="*" android:pathPrefix="/round/" />

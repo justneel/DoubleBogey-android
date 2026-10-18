@@ -10,7 +10,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import javax.inject.Inject
 
-/** Stores each round as a JSON file in the app's private storage. */
+/** Stores the last finished round as a JSON file in the app's private storage. */
 class FileRoundRepository @Inject constructor(
     @ApplicationContext private val context: Context,
     @IODispatcher private val ioDispatcher: CoroutineDispatcher,
@@ -19,16 +19,16 @@ class FileRoundRepository @Inject constructor(
     private val directory: File get() = File(context.filesDir, "rounds").also { it.mkdirs() }
 
     override suspend fun save(round: Round) = withContext(ioDispatcher) {
-        File(directory, "${round.id}.json").writeText(RoundJson.encode(round))
+        val file = File(directory, "${round.id}.json")
+        file.writeText(RoundJson.encode(round))
+        directory.listFiles { f -> f.extension == "json" && f != file }.orEmpty().forEach { it.delete() }
     }
 
     override suspend fun get(id: String): Round? = withContext(ioDispatcher) {
         File(directory, "$id.json").takeIf { it.exists() }?.let { RoundJson.decode(it.readText()) }
     }
 
-    override suspend fun all(): List<Round> = withContext(ioDispatcher) {
-        directory.listFiles { f -> f.extension == "json" }.orEmpty()
-            .mapNotNull { runCatching { RoundJson.decode(it.readText()) }.getOrNull() }
-            .sortedByDescending { it.startedAtMs }
+    override suspend fun trim(): Unit = withContext(ioDispatcher) {
+        directory.listFiles { f -> f.extension == "json" }.orEmpty().sortedByDescending { it.lastModified() }.drop(1).forEach { it.delete() }
     }
 }

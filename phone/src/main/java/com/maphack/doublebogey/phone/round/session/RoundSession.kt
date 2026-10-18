@@ -7,6 +7,7 @@ import com.maphack.doublebogey.phone.data.settings.AppSettingsRepository
 import com.maphack.doublebogey.phone.data.round.InProgressRoundStore
 import com.maphack.doublebogey.phone.data.round.RoundRepository
 import com.maphack.doublebogey.phone.di.ApplicationScope
+import com.maphack.doublebogey.phone.sync.ClubDistancesFeed
 import com.maphack.doublebogey.phone.sync.WatchLauncher
 import com.maphack.doublebogey.phone.sync.WatchSync
 import com.maphack.doublebogey.shared.geo.LatLng
@@ -79,6 +80,7 @@ class RoundSession @Inject constructor(
     private val watchSync: WatchSync,
     private val watchLauncher: WatchLauncher,
     private val appSettings: AppSettingsRepository,
+    private val clubDistancesFeed: ClubDistancesFeed,
 ) {
     private val stateFlow = MutableStateFlow(SessionState())
     val state: StateFlow<SessionState> = stateFlow.asStateFlow()
@@ -105,6 +107,10 @@ class RoundSession @Inject constructor(
         // Turning aerial images on or off applies to the round in progress, not only to the next one.
         scope.launch {
             appSettings.settings.map { it.aerialImagery }.distinctUntilChanged().drop(1).collect { onAerialImageryChanged() }
+        }
+        // A shot counts toward the watch's club distances as soon as its distance is known, not when the round is saved.
+        scope.launch {
+            stateFlow.map { it.round?.allShots.orEmpty() }.distinctUntilChanged().collect { clubDistancesFeed.setLive(it) }
         }
         // One collector sends copies in order. A copy that is replaced before it is sent is skipped.
         scope.launch {

@@ -8,6 +8,8 @@ import com.maphack.doublebogey.wear.data.exercise.HealthServicesExerciseRecorder
 import com.maphack.doublebogey.wear.data.settings.DataStoreWatchSettingsRepository
 import com.maphack.doublebogey.wear.data.settings.WatchSettingsRepository
 import com.maphack.doublebogey.wear.data.bag.DataStoreClubBagRepository
+import com.maphack.doublebogey.wear.data.club.ClubDistancesRepository
+import com.maphack.doublebogey.wear.data.club.DataStoreClubDistancesRepository
 import com.maphack.doublebogey.wear.data.course.LocalCourseRepository
 import com.maphack.doublebogey.wear.data.course.CourseRepository
 import com.maphack.doublebogey.wear.data.imagery.FileImageryRepository
@@ -34,6 +36,9 @@ internal interface RepositoryModule {
 
     @Binds
     fun clubBagRepository(impl: DataStoreClubBagRepository): ClubBagRepository
+
+    @Binds
+    fun clubDistancesRepository(impl: DataStoreClubDistancesRepository): ClubDistancesRepository
 
     @Binds
     fun roundRepository(impl: FileRoundRepository): RoundRepository

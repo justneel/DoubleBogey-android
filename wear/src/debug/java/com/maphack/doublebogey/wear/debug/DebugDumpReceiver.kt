@@ -12,7 +12,6 @@ import com.maphack.doublebogey.shared.round.summary
 import com.maphack.doublebogey.shared.sync.SyncPaths
 import com.maphack.doublebogey.wear.data.course.CourseRepository
 import com.maphack.doublebogey.wear.data.round.InProgressRoundStore
-import com.maphack.doublebogey.wear.data.round.RoundRepository
 import com.maphack.doublebogey.wear.round.session.RoundSession
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
@@ -39,7 +38,6 @@ class DebugDumpReceiver : BroadcastReceiver() {
     @InstallIn(SingletonComponent::class)
     interface Parts {
         fun session(): RoundSession
-        fun rounds(): RoundRepository
         fun inProgress(): InProgressRoundStore
         fun courses(): CourseRepository
     }
@@ -66,7 +64,6 @@ class DebugDumpReceiver : BroadcastReceiver() {
 
     private suspend fun dump(context: Context, parts: Parts) {
         val session = parts.session()
-        val rounds = parts.rounds()
         val inProgress = parts.inProgress()
         val courses = parts.courses()
         val state = session.state.value
@@ -75,7 +72,6 @@ class DebugDumpReceiver : BroadcastReceiver() {
         DebugLog.log("Dump") { "tracking: position=${state.tracking.position} pending=${state.tracking.pendingSwings.size} onGreen=${state.tracking.onGreen}" }
         DebugLog.log("Dump") { "session: loading=${state.loading} error=${state.error} finishedRoundId=${state.finishedRoundId} hasGpsFix=${state.hasGpsFix} accuracy=${state.accuracyMeters}" }
         DebugLog.log("Dump") { "round saved for resuming: " + (inProgress.load()?.summary() ?: "none") }
-        DebugLog.log("Dump") { "round history: " + rounds.all().map { "${it.id.take(8)}(${it.holes.size} holes)" } }
         DebugLog.log("Dump") { "courses on the watch: " + courses.courses().map { "${it.osmId} ${it.name}" } }
         DebugLog.log("Dump") {
             "permissions: location=${granted(context, Manifest.permission.ACCESS_FINE_LOCATION)} notifications=${granted(context, Manifest.permission.POST_NOTIFICATIONS)}"
@@ -95,7 +91,7 @@ private suspend fun describeDataLayer(context: Context): List<String> {
     out += "connected nodes: " + nodes.fold({ list -> list.map { "${it.displayName}(${it.id.take(6)}, nearby=${it.isNearby})" }.toString() }, { "couldn't read: $it" })
     val local = runCatching { Wearable.getNodeClient(context).localNode.await() }
     out += "this node: " + local.fold({ "${it.displayName}(${it.id.take(6)})" }, { "couldn't read: $it" })
-    listOf(SyncPaths.COURSES_PREFIX, SyncPaths.IMAGERY_PREFIX, SyncPaths.BAG, SyncPaths.SETTINGS, SyncPaths.ROUND_COPIES_PREFIX).forEach { prefix ->
+    listOf(SyncPaths.COURSES_PREFIX, SyncPaths.IMAGERY_PREFIX, SyncPaths.BAG, SyncPaths.CLUB_STATS, SyncPaths.SETTINGS, SyncPaths.ROUND_COPIES_PREFIX).forEach { prefix ->
         val found = runCatching { items(context, prefix) }
         out += "items $prefix: " + found.fold({ list -> "${list.size} " + list.map { "${it.uri.path}@${it.uri.host?.take(6)}" } }, { "couldn't read: $it" })
     }

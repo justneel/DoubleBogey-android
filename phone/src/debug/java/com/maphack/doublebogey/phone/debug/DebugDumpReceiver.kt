@@ -75,7 +75,7 @@ private suspend fun describeDataLayer(context: Context): List<String> {
     out += "connected nodes: " + nodes.fold({ list -> list.map { "${it.displayName}(${it.id.take(6)}, nearby=${it.isNearby})" }.toString() }, { "couldn't read: $it" })
     val local = runCatching { Wearable.getNodeClient(context).localNode.await() }
     out += "this node: " + local.fold({ "${it.displayName}(${it.id.take(6)})" }, { "couldn't read: $it" })
-    listOf(SyncPaths.COURSES_PREFIX, SyncPaths.IMAGERY_PREFIX, SyncPaths.BAG, SyncPaths.SETTINGS, SyncPaths.ROUND_COPIES_PREFIX).forEach { prefix ->
+    listOf(SyncPaths.COURSES_PREFIX, SyncPaths.IMAGERY_PREFIX, SyncPaths.BAG, SyncPaths.CLUB_STATS, SyncPaths.SETTINGS, SyncPaths.ROUND_COPIES_PREFIX).forEach { prefix ->
         val found = runCatching { items(context, prefix) }
         out += "items $prefix: " + found.fold({ list -> "${list.size} " + list.map { "${it.uri.path}@${it.uri.host?.take(6)}" } }, { "couldn't read: $it" })
     }

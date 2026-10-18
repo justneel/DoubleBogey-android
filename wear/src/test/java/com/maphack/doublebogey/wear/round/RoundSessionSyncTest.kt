@@ -92,7 +92,7 @@ class RoundSessionSyncTest {
         roundRepository = object : RoundRepository {
             override suspend fun save(round: Round) { savedRounds += round }
             override suspend fun get(id: String) = savedRounds.firstOrNull { it.id == id }
-            override suspend fun all() = savedRounds.toList()
+            override suspend fun trim() = Unit
         },
         inProgressStore = inProgress,
         locationSource = object : LocationSource { override fun locations() = locations },

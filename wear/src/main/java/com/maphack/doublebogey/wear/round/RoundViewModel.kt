@@ -22,6 +22,7 @@ import com.maphack.doublebogey.shared.round.LiveRound
 import com.maphack.doublebogey.shared.round.PendingSwing
 import com.maphack.doublebogey.shared.round.RoundEngine
 import com.maphack.doublebogey.shared.geo.LatLng
+import com.maphack.doublebogey.shared.round.ClubDistances
 import com.maphack.doublebogey.shared.round.ClubStats
 import com.maphack.doublebogey.shared.round.ClubRecommendation
 import com.maphack.doublebogey.shared.round.ClubSuggester
@@ -39,7 +40,7 @@ import com.maphack.doublebogey.wear.debug.SwingRecorder
 import com.maphack.doublebogey.wear.data.heading.HeadingSource
 import com.maphack.doublebogey.wear.data.imagery.ImageryRepository
 import com.maphack.doublebogey.wear.data.settings.WatchSettingsRepository
-import com.maphack.doublebogey.wear.data.round.RoundRepository
+import com.maphack.doublebogey.wear.data.club.ClubDistancesRepository
 import com.maphack.doublebogey.wear.data.sim.SimulationController
 import com.maphack.doublebogey.wear.data.sim.SimulationMode
 import com.maphack.doublebogey.wear.round.session.RoundSession
@@ -48,6 +49,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
@@ -70,7 +72,7 @@ class RoundViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val session: RoundSession,
     private val clubBagRepository: ClubBagRepository,
-    private val roundRepository: RoundRepository,
+    private val clubDistancesRepository: ClubDistancesRepository,
     private val headingSource: HeadingSource,
     private val simulation: SimulationController,
     private val imageryRepository: ImageryRepository,
@@ -103,7 +105,7 @@ class RoundViewModel @Inject constructor(
     private var recommendClub = true
     private var playsLike = true
     private var tuning = TrackingTuning()
-    private var pastShots: List<com.maphack.doublebogey.shared.round.Shot> = emptyList()
+    private var distances = ClubDistances()
     private var aerialImagery = true
     private var pinchZoom = true
     private var unit = DistanceUnit.Yards
@@ -123,17 +125,23 @@ class RoundViewModel @Inject constructor(
         DebugUi.provide("roundViewModel") { debugState() }
         viewModelScope.launch {
             bag = clubBagRepository.bag.first()
-            pastShots = roundRepository.all().flatMap { it.allShots }
-            stats = ClubStats.compute(pastShots, playsLike)
+            distances = clubDistancesRepository.distances.first()
+            stats = distances.forSetting(playsLike)
             beginOrResume()
             session.state.onEach { publish() }.launchIn(this)
+            // The phone sends new distances after each round it saves or deletes.
+            clubDistancesRepository.distances.drop(1).onEach {
+                distances = it
+                stats = it.forSetting(playsLike)
+                publish()
+            }.launchIn(this)
             settingsRepository.settings.onEach {
                 rateHits = it.rateHits
                 tuning = it.tuning
                 if (recommendClub != it.recommendClub || playsLike != it.playsLike) {
                     recommendClub = it.recommendClub
                     playsLike = it.playsLike
-                    stats = ClubStats.compute(pastShots, playsLike)
+                    stats = distances.forSetting(playsLike)
                     publish()
                 }
                 SwingRecorder.enabled = it.recordSwingData

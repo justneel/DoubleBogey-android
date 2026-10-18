@@ -20,7 +20,8 @@ import com.maphack.doublebogey.shared.round.RoundEngine
 import com.maphack.doublebogey.shared.sync.SyncPaths
 import com.maphack.doublebogey.wear.BuildConfig
 import com.maphack.doublebogey.wear.data.bag.ClubBagRepository
-import com.maphack.doublebogey.wear.data.round.RoundRepository
+import com.maphack.doublebogey.wear.data.club.ClubDistancesRepository
+import com.maphack.doublebogey.shared.round.ClubDistances
 import com.maphack.doublebogey.wear.data.settings.WatchSettingsRepository
 import com.maphack.doublebogey.wear.data.sim.SimulationController
 import com.maphack.doublebogey.wear.data.sim.SimulationMode
@@ -75,7 +76,7 @@ object WatchReportCollector {
         fun session(): RoundSession
         fun settings(): WatchSettingsRepository
         fun bag(): ClubBagRepository
-        fun rounds(): RoundRepository
+        fun clubDistances(): ClubDistancesRepository
         fun simulation(): SimulationController
         fun simulationMode(): SimulationMode
         fun haptics(): Haptics
@@ -168,7 +169,7 @@ object WatchReportCollector {
                 accuracyMeters = session.accuracyMeters,
             ),
             bag = parts.bag().bag.first(),
-            pastShots = runCatching { parts.rounds().all().flatMap { it.allShots } }.getOrDefault(emptyList()),
+            clubDistances = runCatching { parts.clubDistances().distances.first() }.getOrDefault(ClubDistances()),
             images = images.map { it.first },
             ui = ui,
             screenshot = png?.let { WatchReport.SCREENSHOT_FILE },

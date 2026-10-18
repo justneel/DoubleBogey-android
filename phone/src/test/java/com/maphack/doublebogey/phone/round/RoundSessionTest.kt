@@ -25,6 +25,9 @@ import com.maphack.doublebogey.shared.round.RoundMerge
 import com.maphack.doublebogey.shared.round.RoundSnapshot
 import com.maphack.doublebogey.shared.round.RoundState
 import io.mockk.coEvery
+import com.maphack.doublebogey.phone.sync.ClubDistancesFeed
+import com.maphack.doublebogey.shared.round.Shot
+import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -67,6 +70,11 @@ class RoundSessionTest {
         override suspend fun save(snapshot: RoundSnapshot) { this.snapshot = snapshot }
         override suspend fun load() = snapshot
         override suspend fun clear() { snapshot = null }
+    }
+
+    private val liveShots = mutableListOf<List<Shot>>()
+    private val clubDistancesFeed = mockk<ClubDistancesFeed>(relaxed = true) {
+        every { setLive(any()) } answers { liveShots += firstArg<List<Shot>>() }
     }
 
     private val watchSync = object : WatchSync {
@@ -143,6 +151,7 @@ class RoundSessionTest {
             },
             watchSync = watchSync,
             watchLauncher = watchLauncher,
+            clubDistancesFeed = clubDistancesFeed,
             appSettings = object : AppSettingsRepository {
                 override val settings = appSettings
                 override suspend fun save(settings: AppSettings) { appSettings.value = settings }
@@ -376,6 +385,17 @@ class RoundSessionTest {
 
         assertThat(sentCopies.last().shots).hasSize(1)
         assertThat(sentCopies.last().revisionInfo.revision).isGreaterThan(firstRevision)
+    }
+
+    @Test
+    fun aShotCountsTowardTheWatchsClubDistancesAtOnce() = runTest(dispatcher) {
+        val session = createSession(backgroundScope)
+        session.start(5L, 1)
+        assertThat(liveShots.last()).isEmpty()
+
+        session.addShot("7i", com.maphack.doublebogey.shared.round.ShotRating.Good, tee, 1_000L)
+
+        assertThat(liveShots.last().map { it.clubId }).containsExactly("7i")
     }
 
     @Test
