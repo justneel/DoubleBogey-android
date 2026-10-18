@@ -1,9 +1,11 @@
 package com.maphack.doublebogey.phone.ui
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -30,10 +32,9 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -94,35 +95,19 @@ private fun BarsIcon(tint: Color) {
     }
 }
 
-/** The raised button in the middle of the bar, with a golf flag on it. It says Resume while a round is under way. */
+/** The raised button in the middle of the bar, with the app icon's flag and pole on it. It says Resume while a round is under way. */
 @Composable
 private fun PlayButton(onClick: () -> Unit, roundInProgress: Boolean, modifier: Modifier = Modifier) {
     Box(modifier.height(62.dp).clickable(onClick = onClick)) {
         Box(
-            Modifier.align(Alignment.TopCenter).offset(y = (-22).dp).size(58.dp).shadow(8.dp, CircleShape)
+            Modifier.align(Alignment.TopCenter).offset(y = (-26).dp).size(58.dp).shadow(8.dp, CircleShape)
                 .background(MaterialTheme.colorScheme.primary, CircleShape),
             contentAlignment = Alignment.Center,
-        ) { FlagIcon(Color.White) }
+        ) { Image(painterResource(R.drawable.ic_flag), null, Modifier.offset(x = 3.dp).height(34.dp).aspectRatio(108.6f / 170.3f)) }
         Text(
             stringResource(if (roundInProgress) R.string.resume else R.string.play),
             Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp),
             color = MaterialTheme.colorScheme.primary, fontSize = 11.sp, fontWeight = FontWeight.Bold,
         )
-    }
-}
-
-@Composable
-fun FlagIcon(tint: Color, modifier: Modifier = Modifier.size(26.dp)) {
-    Canvas(modifier) {
-        val stroke = size.width * 0.09f
-        drawLine(tint, Offset(size.width * 0.3f, size.height * 0.12f), Offset(size.width * 0.3f, size.height * 0.88f), stroke, StrokeCap.Round)
-        val pennant = Path().apply {
-            moveTo(size.width * 0.3f, size.height * 0.14f)
-            lineTo(size.width * 0.82f, size.height * 0.31f)
-            lineTo(size.width * 0.3f, size.height * 0.5f)
-            close()
-        }
-        drawPath(pennant, tint)
-        drawLine(tint, Offset(size.width * 0.14f, size.height * 0.88f), Offset(size.width * 0.5f, size.height * 0.88f), stroke, StrokeCap.Round)
     }
 }
