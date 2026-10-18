@@ -241,8 +241,6 @@ class RoundUI(
                     onTargetDrag = { point -> viewModel.onTargetChanged(placement.toLatLng(point)) },
                     measure = measure, measureAlpha = measureFade.value, shots = shotMarkers, unit = state.unit,
                     ball = state.ballAt?.let { placement.toScreen(it) },
-                    // On another hole the map starts at the tee, so the trail stops at the last shot.
-                    trailToPlayer = state.isCurrentHole,
                     backdrop = state.backdrop,
                     route = teeSpot?.let { MapRoute(placement.toScreen(it), Geo.distanceYards(player, it).roundToInt()) },
                     routeProgress = routeProgress,

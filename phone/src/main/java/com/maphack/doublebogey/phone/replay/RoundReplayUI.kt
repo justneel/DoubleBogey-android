@@ -155,7 +155,6 @@ class RoundReplayUI(
                     )
                 },
                 ball = legs.lastOrNull()?.let { placement.toScreen(it.to) },
-                trailToPlayer = false,
                 showPlayer = false,
                 showDistances = false,
                 showLineOfPlay = false,

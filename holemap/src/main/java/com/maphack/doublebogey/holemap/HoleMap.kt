@@ -82,7 +82,7 @@ class ShotMarker(val at: ScreenPoint, val label: String, val selected: Boolean =
  * as the player pinches and drags. [onTap] gets the tapped point of the scene, and [onLongPress] is called when the map is pressed and held. Pressing on the [measure] target and
  * dragging moves it: [onTargetDrag] gets the point of the scene under the finger as it moves, and the map doesn't pan. [measure] draws a line from the player
  * to a tapped spot and on to the green, fading with [measureAlpha], and [shots] marks where the shots were hit, joined
- * by a faint trail that runs on to the player when [trailToPlayer] is true. Labels and lines keep their size as the map
+ * by a faint trail that ends at the ball once the player has said where the last shot landed. Labels and lines keep their size as the map
  * zooms, and the map zooms around the player. [backdrop] is an image of the whole course drawn under [imagery]. [route]
  * draws the way to walk to a spot, with a dot at [routeProgress] (0 to 1) of the way, read as it's drawn so the dot can
  * move without redrawing the screen around it. Without [showDistances], the labels on the hole's features are left off.
@@ -108,7 +108,6 @@ fun HoleMap(
     shots: List<ShotMarker> = emptyList(),
     /** Where the player said the last shot ended, before putting, or null. It's marked like a shot, and the trail ends there. */
     ball: ScreenPoint? = null,
-    trailToPlayer: Boolean = true,
     backdrop: HoleImagery? = null,
     route: MapRoute? = null,
     routeProgress: () -> Float = { 0f },
@@ -153,6 +152,9 @@ fun HoleMap(
                     var zoomProduct = 1f
                     var totalPan = Offset.Zero
                     var engaged = false
+                    // A finger on a watch moves a little before the hold time is up, and the player starts the drag a bit early, so
+                    // a finger that is still down when the hold time passes is a hold, however far it has drifted.
+                    var holdDecided = false
                     do {
                         val event = awaitPointerEvent()
                         val canceled = event.changes.any { it.isConsumed }
@@ -160,6 +162,12 @@ fun HoleMap(
                             val zoomChange = if (allowZoom) event.calculateZoom() else 1f
                             val pan = if (allowPan) event.calculatePan() else Offset.Zero
                             val twoFingers = event.changes.count { it.pressed } > 1
+                            if (!holdDecided) {
+                                if (event.changes.first().uptimeMillis - down.uptimeMillis >= viewConfiguration.longPressTimeoutMillis) {
+                                    holdDecided = true
+                                    holdPans = true
+                                }
+                            }
                             // Once the fingers have moved past the touch slop, the gesture is a pinch or a drag, and not a tap.
                             if (!engaged) {
                                 zoomProduct *= zoomChange
@@ -167,12 +175,10 @@ fun HoleMap(
                                 val zoomMotion = abs(1 - zoomProduct) * event.calculateCentroidSize(useCurrent = false)
                                 if (zoomMotion > viewConfiguration.touchSlop || totalPan.getDistance() > viewConfiguration.touchSlop) {
                                     engaged = true
-                                    // The finger has been down long enough before it moved: the player means to move the map.
-                                    holdPans = event.changes.first().uptimeMillis - down.uptimeMillis >= viewConfiguration.longPressTimeoutMillis
                                 }
                             }
-                            // A quick drag with one finger is left to the page swipe around the map, until the map is zoomed in.
-                            val moves = twoFingers || !panWithHoldOnly || currentView.zoom > 1.0 || holdPans
+                            // A quick drag with one finger is left to the page swipe around the map, even when the map is zoomed in.
+                            val moves = twoFingers || !panWithHoldOnly || holdPans
                             if (engaged && moves && (zoomChange != 1f || pan != Offset.Zero)) {
                                 val anchor = MapFrame(Size(size.width.toFloat(), size.height.toFloat()), currentScene, currentView).anchor
                                 val centroid = event.calculateCentroid(useCurrent = false)
@@ -355,12 +361,9 @@ fun HoleMap(
 
         // Each shot is drawn as flight: a thin shadow on the ground from where it was hit to where it landed, and the
         // ball's path as an arc that rises off the ground toward the top of the screen and comes back down.
-        // The trail ends at the ball when the player has said where the last shot ended, and otherwise at the player.
-        val trail = shots.map { it.at.px() } + when {
-            ball != null -> listOf(ball.px())
-            trailToPlayer -> listOf(scene.player.px())
-            else -> emptyList()
-        }
+        // The trail ends at the ball only when the player has said where the last shot ended. Until then the landing
+        // isn't known (the player may still be walking to it), so the last shot has no line.
+        val trail = shots.map { it.at.px() } + listOfNotNull(ball?.px())
         trail.zipWithNext().forEach { (a, b) ->
             val dx = b.x - a.x
             val dy = b.y - a.y
