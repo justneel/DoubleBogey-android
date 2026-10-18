@@ -7,7 +7,9 @@ import com.maphack.doublebogey.wear.debug.DebugUi
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.Crossfade
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -29,6 +31,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.wear.compose.material3.AlertDialog
 import androidx.wear.compose.material3.AlertDialogDefaults
 import androidx.wear.compose.material3.Text
+import androidx.wear.compose.material3.TimeText
 import com.maphack.doublebogey.wear.R
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -41,6 +44,9 @@ private const val PAGE_HOLES = 0
 private const val PAGE_MAP = 1
 private const val PAGE_ACTIONS = 2
 private const val PAGE_COUNT = 3
+
+/** The dimming over the map behind the holes and the actions pages. */
+private val PAGE_SCRIM = Color.Black.copy(alpha = 0.72f)
 
 /** How long the walk to a tee takes to fade into the hole's map. */
 private const val WALK_TO_HOLE_FADE_MS = 700
@@ -84,6 +90,7 @@ class RoundUI(
         // The pages' state is kept here, so it survives a shot confirmation or the saving of a hole taking over the screen.
         val pagerState = rememberPagerState(initialPage = PAGE_MAP) { PAGE_COUNT }
         val scope = rememberCoroutineScope()
+        val mapController = rememberHoleMapController(state, viewModel::onTargetChanged)
         fun showMap() {
             scope.launch { pagerState.animateScrollToPage(PAGE_MAP) }
         }
@@ -163,57 +170,85 @@ class RoundUI(
             else -> {
                 // Back from the holes or the actions goes to the map. From the map it leaves, as usual.
                 BackHandler(enabled = pagerState.currentPage != PAGE_MAP) { showMap() }
-                HorizontalPagerScaffold(pagerState) {
-                    HorizontalPager(pagerState, Modifier.fillMaxSize()) { page ->
-                        when (page) {
-                            PAGE_HOLES -> HolesPageUI(state.scorecard) { row ->
-                                when (row.status) {
-                                    // The hole in play and the ones to come: make it the hole in play, and show its map.
-                                    RowStatus.Current, RowStatus.Upcoming -> {
-                                        if (row.status == RowStatus.Upcoming) viewModel.onGoToHole(row.holeRef)
-                                        showMap()
-                                    }
-                                    // An earlier hole keeps the round where it is: its score is fixed, or entered if skipped.
-                                    RowStatus.Played, RowStatus.Skipped -> editing = row.holeRef
+                // The map is under the pages and stays put. The holes and the actions are dimmed pages that slide over it, and the
+                // map page itself is transparent, with the list, the time and the buttons over the map.
+                Box(Modifier.fillMaxSize()) {
+                    MapLayer(state, mapController)
+                    HorizontalPagerScaffold(pagerState) {
+                        HorizontalPager(pagerState, Modifier.fillMaxSize()) { page ->
+                            when (page) {
+                                PAGE_HOLES -> Box(Modifier.fillMaxSize().background(PAGE_SCRIM)) {
+                                    HolesPageUI(state.scorecard, timeText = {}, onSelect = { row ->
+                                        when (row.status) {
+                                            // The hole in play and the ones to come: make it the hole in play, and show its map.
+                                            RowStatus.Current, RowStatus.Upcoming -> {
+                                                if (row.status == RowStatus.Upcoming) viewModel.onGoToHole(row.holeRef)
+                                                showMap()
+                                            }
+                                            // An earlier hole keeps the round where it is: its score is fixed, or entered if skipped.
+                                            RowStatus.Played, RowStatus.Skipped -> editing = row.holeRef
+                                        }
+                                    })
                                 }
+                                PAGE_ACTIONS -> Box(Modifier.fillMaxSize().background(PAGE_SCRIM)) {
+                                    ActionsPageUI(
+                                        RoundActions(
+                                            onAddShot = {
+                                                viewModel.onAddShot()
+                                                showMap()
+                                            },
+                                            onAddPenalty = { overlay = Overlay.Penalty },
+                                            onSaveScore = {
+                                                viewModel.onMarkOnGreen()
+                                                overlay = Overlay.Save
+                                            },
+                                            onFinishTracking = { confirmingFinish = true }.takeIf { state.canMarkBall },
+                                            onOpenDebugLog = { overlay = Overlay.DebugLog }.takeIf { BuildConfig.DEBUG },
+                                        ),
+                                        timeText = {},
+                                    )
+                                }
+                                else -> MapOverlay(state, mapController, onSaveHole = { overlay = Overlay.Save }, onFinishTracking = { confirmingFinish = true })
                             }
-                            PAGE_ACTIONS -> ActionsPageUI(
-                                RoundActions(
-                                    onAddShot = {
-                                        viewModel.onAddShot()
-                                        showMap()
-                                    },
-                                    onAddPenalty = { overlay = Overlay.Penalty },
-                                    onSaveScore = {
-                                        viewModel.onMarkOnGreen()
-                                        overlay = Overlay.Save
-                                    },
-                                    onFinishTracking = { confirmingFinish = true }.takeIf { state.canMarkBall },
-                                    onOpenDebugLog = { overlay = Overlay.DebugLog }.takeIf { BuildConfig.DEBUG },
-                                ),
-                            )
-                            else -> MapPage(state, onSaveHole = { overlay = Overlay.Save }, onFinishTracking = { confirmingFinish = true })
                         }
                     }
+                    // One clock for every page. It stays at the top as the pages slide.
+                    TimeText()
                 }
             }
         }
     }
 
-    /** The way to the tee of the hole being played, until the player gets there, and then the hole's map. */
+    /** The map under the pages: the way to the tee of the hole being played, until the player gets there, and then the hole's map. */
     @Composable
-    private fun MapPage(state: RoundViewState, onSaveHole: () -> Unit, onFinishTracking: () -> Unit) {
+    private fun MapLayer(state: RoundViewState, controller: HoleMapController) {
         // When the player reaches the tee, the walk gives way to the hole's map by fading, not by a cut.
         var lastTee by remember { mutableStateOf(state.nextTee) }
         state.nextTee?.let { lastTee = it }
         Crossfade(targetState = state.nextTee != null, animationSpec = tween(WALK_TO_HOLE_FADE_MS), label = "walk") { walking ->
             val tee = lastTee
             if (walking && tee != null) {
-                NextTeeUI(tee, state.imagery, state.backdrop, state.unit)
+                NextTeeMapLayer(tee, state.imagery, state.backdrop, state.unit)
             } else {
-                HoleUI(
-                    state, state.scene,
+                HoleMapLayer(state, state.scene, controller)
+            }
+        }
+    }
+
+    /** The map page: transparent, with the walk's or the hole's list, time and buttons over the map. */
+    @Composable
+    private fun MapOverlay(state: RoundViewState, controller: HoleMapController, onSaveHole: () -> Unit, onFinishTracking: () -> Unit) {
+        var lastTee by remember { mutableStateOf(state.nextTee) }
+        state.nextTee?.let { lastTee = it }
+        Crossfade(targetState = state.nextTee != null, animationSpec = tween(WALK_TO_HOLE_FADE_MS), label = "walkOverlay") { walking ->
+            val tee = lastTee
+            if (walking && tee != null) {
+                NextTeeOverlay(tee, showTime = false)
+            } else {
+                HoleOverlay(
+                    state, state.scene, controller,
                     onTargetChanged = viewModel::onTargetChanged, onSaveHole = onSaveHole, onFinishTracking = onFinishTracking,
+                    showTime = false,
                 )
             }
         }

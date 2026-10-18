@@ -11,6 +11,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.animation.core.Animatable
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.rememberUpdatedState
+import com.maphack.doublebogey.holemap.holeMapGestures
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableIntStateOf
@@ -76,8 +79,55 @@ private const val VIEW_RESET_ANIMATION_MS = 400
 /** A tap this close to the measuring target, in scene units, is a tap on the target. */
 private const val TARGET_TAP_UNITS = 12.0
 
+/**
+ * What the hole's map needs to remember between frames: how far the player has zoomed and moved it, and how much of the
+ * measurement is left. It lives above the pages, so the map under them keeps its place as the player swipes.
+ */
+@Stable
+class HoleMapController {
+    /** How far the player has zoomed and moved the map. It goes back to the usual view after a few seconds without a touch. */
+    var view by mutableStateOf(MapView())
+
+    /** Counts the pinches and drags, so the wait starts over with each one, and the animation back doesn't restart it. */
+    var interactions by mutableIntStateOf(0)
+
+    /** The measurement fades out after a few seconds, like the phone's. */
+    val measureFade = Animatable(1f)
+}
+
+@Composable
+fun rememberHoleMapController(state: RoundViewState, onTargetChanged: (LatLng?) -> Unit = {}): HoleMapController {
+    val controller = remember { HoleMapController() }
+    val currentOnTargetChanged by rememberUpdatedState(onTargetChanged)
+    LaunchedEffect(state.measure != null) {
+        controller.measureFade.snapTo(1f)
+        if (state.measure != null) {
+            delay(MEASURE_VISIBLE_MS)
+            controller.measureFade.animateTo(0f, tween(MEASURE_FADE_MS))
+            currentOnTargetChanged(null)
+        }
+    }
+    LaunchedEffect(controller.interactions, state.mapAutoReturn) {
+        if (controller.interactions == 0 || !state.mapAutoReturn) return@LaunchedEffect
+        delay(VIEW_RESET_MS)
+        val from = controller.view
+        val progress = Animatable(0f)
+        progress.animateTo(1f, tween(VIEW_RESET_ANIMATION_MS)) { controller.view = from.lerp(MapView(), value.toDouble()) }
+    }
+    LaunchedEffect(state.holeRef, state.pinchZoom, state.panMap) { controller.view = MapView() }
+    DebugUi.Provide("holeMap") {
+        buildJsonObject {
+            put("zoom", controller.view.zoom)
+            put("panX", controller.view.panX)
+            put("panY", controller.view.panY)
+            put("touches", controller.interactions)
+            put("measureAlpha", controller.measureFade.value)
+        }
+    }
+    return controller
+}
+
 /** The main screen during play: the hole map with the distance to the green. */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun HoleUI(
     state: RoundViewState,
@@ -90,39 +140,19 @@ fun HoleUI(
     /** Says the last shot ended where the player stands. */
     onFinishTracking: () -> Unit = {},
 ) {
-    // The measurement fades out after a few seconds, like the phone's.
-    val measureFade = remember { Animatable(1f) }
-    LaunchedEffect(state.measure != null) {
-        measureFade.snapTo(1f)
-        if (state.measure != null) {
-            delay(MEASURE_VISIBLE_MS)
-            measureFade.animateTo(0f, tween(MEASURE_FADE_MS))
-            onTargetChanged(null)
-        }
+    val controller = rememberHoleMapController(state, onTargetChanged)
+    Box(modifier.fillMaxSize()) {
+        HoleMapLayer(state, scene, controller)
+        HoleOverlay(state, scene, controller, onTargetChanged, onSaveHole, onFinishTracking)
     }
-    // The Finish tracking or Save hole button at the bottom of the map.
-    val bottomButtonShowing = state.canMarkBall || state.onGreen
-    // How far the player has zoomed and moved the map. It goes back to the usual view after a few seconds without a touch.
-    var mapView by remember { mutableStateOf(MapView()) }
-    // Counts the pinches and drags, so the wait starts over with each one, and the animation back doesn't restart it.
-    var interactions by remember { mutableIntStateOf(0) }
-    LaunchedEffect(interactions, state.mapAutoReturn) {
-        if (interactions == 0 || !state.mapAutoReturn) return@LaunchedEffect
-        delay(VIEW_RESET_MS)
-        val from = mapView
-        val progress = Animatable(0f)
-        progress.animateTo(1f, tween(VIEW_RESET_ANIMATION_MS)) { mapView = from.lerp(MapView(), value.toDouble()) }
-    }
-    LaunchedEffect(state.holeRef, state.pinchZoom, state.panMap) { mapView = MapView() }
-    DebugUi.Provide("holeMap") {
-        buildJsonObject {
-            put("zoom", mapView.zoom)
-            put("panX", mapView.panX)
-            put("panY", mapView.panY)
-            put("touches", interactions)
-            put("measureAlpha", measureFade.value)
-        }
-    }
+}
+
+/**
+ * The hole's map, drawn and nothing else. The round screen keeps it under its pages, so a swipe to the holes or the
+ * actions slides a dimmed page over a map that stays put.
+ */
+@Composable
+fun HoleMapLayer(state: RoundViewState, scene: HoleScene?, controller: HoleMapController, modifier: Modifier = Modifier) {
     Box(
         modifier
             .fillMaxSize()
@@ -133,24 +163,13 @@ fun HoleUI(
             val offFairwayLight by animateFloatAsState(if (scene.playerOffFairway) 1f else 0f, tween(600), label = "light")
             HoleMap(
                 scene, state.imagery,
-                // Pinch to zoom, and press and hold, then drag, to move the map. A quick drag still swipes between the pages.
-                view = mapView, onViewChange = { mapView = it; interactions++ }, panWithHoldOnly = true,
-                allowZoom = state.pinchZoom, allowPan = state.panMap, unit = state.unit,
+                // The touches are taken by the page on top ([HoleOverlay]), which moves [HoleMapController.view].
+                view = controller.view, unit = state.unit,
                 backdrop = state.backdrop,
                 shots = if (state.showShotMarkers) state.shotMarkers else emptyList(),
                 ball = state.ball,
-                // Tap a spot to see how far it is and how far from there to the green. Tap the spot again to take it away.
-                // Turned on and off by the phone's Settings (WatchSettings.tapToMeasure).
-                onTap = if (state.tapToMeasure) { point ->
-                    val current = state.measure?.target
-                    val onTarget = current != null && hypot(point.x - current.x, point.y - current.y) <= TARGET_TAP_UNITS
-                    onTargetChanged(if (onTarget) null else scene.placement.toLatLng(point))
-                } else {
-                    null
-                },
-                onTargetDrag = if (state.tapToMeasure) { point -> onTargetChanged(scene.placement.toLatLng(point)) } else null,
                 measure = state.measure,
-                measureAlpha = measureFade.value,
+                measureAlpha = controller.measureFade.value,
                 // A straight line to the green, and a route around a dogleg. The rough beside the fairways and the green is lit too.
                 straightLine = true,
                 // Near the green the features' distances mean nothing, so they're left off.
@@ -167,6 +186,49 @@ fun HoleUI(
                 color = GolfColors.Muted,
             )
         }
+    }
+}
+
+/**
+ * The map page's own content, over the map: the touches that zoom, move and measure the map, the list on the left, the club
+ * to use, the time, and the button at the bottom. It is transparent, and slides away with the page.
+ */
+@Composable
+fun HoleOverlay(
+    state: RoundViewState,
+    scene: HoleScene?,
+    controller: HoleMapController,
+    onTargetChanged: (LatLng?) -> Unit = {},
+    onSaveHole: () -> Unit = {},
+    onFinishTracking: () -> Unit = {},
+    modifier: Modifier = Modifier,
+    /** False when the screen draws the time once, above its pages. */
+    showTime: Boolean = true,
+) {
+    // The Finish tracking or Save hole button at the bottom of the map.
+    val bottomButtonShowing = state.canMarkBall || state.onGreen
+    val touches = if (scene == null) {
+        Modifier
+    } else {
+        Modifier.holeMapGestures(
+            scene, controller.view,
+            // Pinch to zoom, and press and hold, then drag, to move the map. A quick drag still swipes between the pages.
+            onViewChange = { controller.view = it; controller.interactions++ },
+            panWithHoldOnly = true, allowZoom = state.pinchZoom, allowPan = state.panMap,
+            // Tap a spot to see how far it is and how far from there to the green. Tap the spot again to take it away.
+            // Turned on and off by the phone's Settings (WatchSettings.tapToMeasure).
+            onTap = if (state.tapToMeasure) { point ->
+                val current = state.measure?.target
+                val onTarget = current != null && hypot(point.x - current.x, point.y - current.y) <= TARGET_TAP_UNITS
+                onTargetChanged(if (onTarget) null else scene.placement.toLatLng(point))
+            } else {
+                null
+            },
+            onTargetDrag = if (state.tapToMeasure) { point -> onTargetChanged(scene.placement.toLatLng(point)) } else null,
+            measure = state.measure,
+        )
+    }
+    Box(modifier.fillMaxSize().then(touches)) {
         // Coming up to the green with a shot still being tracked, the button finishes that shot. Once it's finished, and on the
         // green, the button saves the hole. The saving screen isn't opened for the player.
         if (state.canMarkBall) {
@@ -213,7 +275,7 @@ fun HoleUI(
             }
         }
         // The time curves along the top edge. The hole, the par, and the shot are a short list on the left.
-        TimeText()
+        if (showTime) TimeText()
         HoleInfoList(
             state.holeRef, state.holePar,
             yardsToPin = state.yardsToPin,

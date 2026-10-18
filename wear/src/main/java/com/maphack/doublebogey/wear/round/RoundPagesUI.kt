@@ -26,7 +26,7 @@ import kotlin.math.abs
  * enters one that was skipped.
  */
 @Composable
-fun HolesPageUI(rows: List<ScorecardRow>, onSelect: (ScorecardRow) -> Unit) {
+fun HolesPageUI(rows: List<ScorecardRow>, onSelect: (ScorecardRow) -> Unit, timeText: @Composable () -> Unit = { TimeText() }) {
     val listState = rememberTransformingLazyColumnState()
     val played = rows.filter { it.strokes != null }
     val strokes = played.sumOf { it.strokes ?: 0 }
@@ -37,7 +37,7 @@ fun HolesPageUI(rows: List<ScorecardRow>, onSelect: (ScorecardRow) -> Unit) {
     LaunchedEffect(currentIndex) {
         if (currentIndex >= 0) listState.scrollToItem(currentIndex + 2)
     }
-    ScreenScaffold(scrollState = listState, timeText = { TimeText() }) { contentPadding ->
+    ScreenScaffold(scrollState = listState, timeText = timeText) { contentPadding ->
         TransformingLazyColumn(state = listState, contentPadding = contentPadding) {
             item { ListHeader { Text(stringResource(R.string.holes_title)) } }
             item {
@@ -81,9 +81,9 @@ data class RoundActions(
 
 /** The page to the right of the map: add a shot, add penalty strokes, and save the score. */
 @Composable
-fun ActionsPageUI(actions: RoundActions) {
+fun ActionsPageUI(actions: RoundActions, timeText: @Composable () -> Unit = { TimeText() }) {
     val listState = rememberTransformingLazyColumnState()
-    ScreenScaffold(scrollState = listState, timeText = { TimeText() }) { contentPadding ->
+    ScreenScaffold(scrollState = listState, timeText = timeText) { contentPadding ->
         TransformingLazyColumn(state = listState, contentPadding = contentPadding) {
             item { ListHeader { Text(stringResource(R.string.actions_title)) } }
             item { ActionButton(R.string.action_add_shot, actions.onAddShot) }

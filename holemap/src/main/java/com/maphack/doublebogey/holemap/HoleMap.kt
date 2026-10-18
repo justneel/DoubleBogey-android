@@ -76,66 +76,22 @@ class MapRoute(val to: ScreenPoint, val yards: Int)
 class ShotMarker(val at: ScreenPoint, val label: String, val selected: Boolean = false, val dot: Color? = null, val distance: String? = null)
 
 /**
- * Draws a [HoleScene]: the hole from the player's position, with distance labels.
- *
- * The phone lets the player move around the map. [view] is how far it's zoomed and moved, and [onViewChange] is called
- * as the player pinches and drags. [onTap] gets the tapped point of the scene, and [onLongPress] is called when the map is pressed and held. Pressing on the [measure] target and
- * dragging moves it: [onTargetDrag] gets the point of the scene under the finger as it moves, and the map doesn't pan. [measure] draws a line from the player
- * to a tapped spot and on to the green, fading with [measureAlpha], and [shots] marks where the shots were hit, joined
- * by a faint trail that ends at the ball once the player has said where the last shot landed. Labels and lines keep their size as the map
- * zooms, and the map zooms around the player. [backdrop] is an image of the whole course drawn under [imagery]. [route]
- * draws the way to walk to a spot, with a dot at [routeProgress] (0 to 1) of the way, read as it's drawn so the dot can
- * move without redrawing the screen around it. Without [showDistances], the labels on the hole's features are left off.
- * With [straightLine], a straight line runs from the player to the pin or the middle of the green, and a hole that
- * bends well away from it gets a second line through its bends, with the length of each leg, in place of the mapped line
- * of play. [fairwayMarginMeters] lights that much more ground around the fairways and the green, so the rough beside them
- * isn't dark. [offFairwayLight], from 0 to 1, lights up the ground around the player and along the way to the green, for a
- * player off the fairway, whom the usual bright areas leave in the dark. Without [imagery], the map is drawn from the hole's shapes in [plainStyle]. [dimming] is how dim the imagery is outside the hole's own features: 1 is usual and 0 is none. The watch passes
- * none of these.
+ * The touch handling of [HoleMap], for a screen that draws the map in one place and takes the touches in another: pinch to
+ * zoom, drag to move, tap, press and hold, and dragging the [measure] target. The parameters are those of [HoleMap].
  */
 @Composable
-fun HoleMap(
+fun Modifier.holeMapGestures(
     scene: HoleScene,
-    imagery: HoleImagery? = null,
-    modifier: Modifier = Modifier.fillMaxSize(),
-    view: MapView = MapView(),
+    view: MapView,
     onViewChange: ((MapView) -> Unit)? = null,
     onTap: ((ScreenPoint) -> Unit)? = null,
     onLongPress: (() -> Unit)? = null,
     onTargetDrag: ((ScreenPoint) -> Unit)? = null,
     measure: MapMeasure? = null,
-    measureAlpha: Float = 1f,
-    shots: List<ShotMarker> = emptyList(),
-    /** Where the player said the last shot ended, before putting, or null. It's marked like a shot, and the trail ends there. */
-    ball: ScreenPoint? = null,
-    backdrop: HoleImagery? = null,
-    route: MapRoute? = null,
-    routeProgress: () -> Float = { 0f },
-    showDistances: Boolean = true,
-    straightLine: Boolean = false,
-    /** False to leave off the dashed line of play, such as when a replay shows each shot's own flight. */
-    showLineOfPlay: Boolean = true,
-    dimming: Float = 1f,
-    offFairwayLight: Float = 0f,
-    fairwayMarginMeters: Float = 0f,
-    plainStyle: PlainMapStyle = PlainMapStyle.Bright,
-    /** Draws the player as a green navigation arrow pointing up, which is the way they face while the map turns with them, in place of the position dot. */
-    playerArrow: Boolean = false,
-    /** False to leave the player off the map, such as when it replays a round and only the ball moves. */
-    showPlayer: Boolean = true,
-    /**
-     * True to leave a quick drag with one finger to whatever the map sits in, such as the watch's page swipe. A finger that
-     * has been pressed for a moment before it moves drags the map, and so does any drag once the map is zoomed in. A pinch always works.
-     */
-    panWithHoldOnly: Boolean = false,
-    /** The unit of the distance labels. The scene's distances are in yards. */
-    unit: DistanceUnit = DistanceUnit.Yards,
-    /** False to ignore a pinch. */
     allowZoom: Boolean = true,
-    /** False to ignore a drag, so the map keeps its place and any drag is left to whatever the map sits in. */
     allowPan: Boolean = true,
-) {
-    val textMeasurer = rememberTextMeasurer()
+    panWithHoldOnly: Boolean = false,
+): Modifier {
     val currentView by rememberUpdatedState(view)
     val currentScene by rememberUpdatedState(scene)
     val currentOnViewChange by rememberUpdatedState(onViewChange)
@@ -143,7 +99,7 @@ fun HoleMap(
     val currentOnLongPress by rememberUpdatedState(onLongPress)
     val currentMeasure by rememberUpdatedState(measure)
     val currentOnTargetDrag by rememberUpdatedState(onTargetDrag)
-    val gestures = modifier
+    return this
         .then(
             if (onViewChange == null) Modifier else Modifier.pointerInput(scene, allowZoom, allowPan) {
                 awaitEachGesture {
@@ -235,6 +191,72 @@ fun HoleMap(
                 }
             },
         )
+}
+
+/**
+ * Draws a [HoleScene]: the hole from the player's position, with distance labels.
+ *
+ * The phone lets the player move around the map. [view] is how far it's zoomed and moved, and [onViewChange] is called
+ * as the player pinches and drags. [onTap] gets the tapped point of the scene, and [onLongPress] is called when the map is pressed and held. Pressing on the [measure] target and
+ * dragging moves it: [onTargetDrag] gets the point of the scene under the finger as it moves, and the map doesn't pan. [measure] draws a line from the player
+ * to a tapped spot and on to the green, fading with [measureAlpha], and [shots] marks where the shots were hit, joined
+ * by a faint trail that ends at the ball once the player has said where the last shot landed. Labels and lines keep their size as the map
+ * zooms, and the map zooms around the player. [backdrop] is an image of the whole course drawn under [imagery]. [route]
+ * draws the way to walk to a spot, with a dot at [routeProgress] (0 to 1) of the way, read as it's drawn so the dot can
+ * move without redrawing the screen around it. Without [showDistances], the labels on the hole's features are left off.
+ * With [straightLine], a straight line runs from the player to the pin or the middle of the green, and a hole that
+ * bends well away from it gets a second line through its bends, with the length of each leg, in place of the mapped line
+ * of play. [fairwayMarginMeters] lights that much more ground around the fairways and the green, so the rough beside them
+ * isn't dark. [offFairwayLight], from 0 to 1, lights up the ground around the player and along the way to the green, for a
+ * player off the fairway, whom the usual bright areas leave in the dark. Without [imagery], the map is drawn from the hole's shapes in [plainStyle]. [dimming] is how dim the imagery is outside the hole's own features: 1 is usual and 0 is none. The watch passes
+ * none of these.
+ */
+@Composable
+fun HoleMap(
+    scene: HoleScene,
+    imagery: HoleImagery? = null,
+    modifier: Modifier = Modifier.fillMaxSize(),
+    view: MapView = MapView(),
+    onViewChange: ((MapView) -> Unit)? = null,
+    onTap: ((ScreenPoint) -> Unit)? = null,
+    onLongPress: (() -> Unit)? = null,
+    onTargetDrag: ((ScreenPoint) -> Unit)? = null,
+    measure: MapMeasure? = null,
+    measureAlpha: Float = 1f,
+    shots: List<ShotMarker> = emptyList(),
+    /** Where the player said the last shot ended, before putting, or null. It's marked like a shot, and the trail ends there. */
+    ball: ScreenPoint? = null,
+    backdrop: HoleImagery? = null,
+    route: MapRoute? = null,
+    routeProgress: () -> Float = { 0f },
+    showDistances: Boolean = true,
+    straightLine: Boolean = false,
+    /** False to leave off the dashed line of play, such as when a replay shows each shot's own flight. */
+    showLineOfPlay: Boolean = true,
+    dimming: Float = 1f,
+    offFairwayLight: Float = 0f,
+    fairwayMarginMeters: Float = 0f,
+    plainStyle: PlainMapStyle = PlainMapStyle.Bright,
+    /** Draws the player as a green navigation arrow pointing up, which is the way they face while the map turns with them, in place of the position dot. */
+    playerArrow: Boolean = false,
+    /** False to leave the player off the map, such as when it replays a round and only the ball moves. */
+    showPlayer: Boolean = true,
+    /**
+     * True to leave a quick drag with one finger to whatever the map sits in, such as the watch's page swipe. A finger that
+     * has been pressed for a moment before it moves drags the map, and so does any drag once the map is zoomed in. A pinch always works.
+     */
+    panWithHoldOnly: Boolean = false,
+    /** The unit of the distance labels. The scene's distances are in yards. */
+    unit: DistanceUnit = DistanceUnit.Yards,
+    /** False to ignore a pinch. */
+    allowZoom: Boolean = true,
+    /** False to ignore a drag, so the map keeps its place and any drag is left to whatever the map sits in. */
+    allowPan: Boolean = true,
+) {
+    val textMeasurer = rememberTextMeasurer()
+    val gestures = modifier.holeMapGestures(
+        scene, view, onViewChange, onTap, onLongPress, onTargetDrag, measure, allowZoom, allowPan, panWithHoldOnly,
+    )
     Canvas(gestures) {
         // The scene is laid out in a rectangle of scene.width by scene.height units. Scale it to fit the canvas and center it.
         // Sizes (labels, line widths) use [scale]. Positions and the imagery use the zoomed scale and offset.
