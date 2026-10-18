@@ -1,5 +1,6 @@
 package com.maphack.doublebogey.wear.round
 
+import com.maphack.doublebogey.wear.start.LoadingUI
 import com.maphack.doublebogey.wear.BuildConfig
 import com.maphack.doublebogey.wear.debug.DebugLogUI
 import com.maphack.doublebogey.wear.debug.DebugUi
@@ -120,7 +121,7 @@ class RoundUI(
             // A round the phone ended closes out whatever is on screen. Nothing is asked of the player.
             state.roundComplete -> Box(Modifier.fillMaxSize())
             state.error != null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(state.error) }
-            state.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(stringResource(R.string.loading)) }
+            state.loading -> LoadingUI().Content()
             confirm != null && confirm.step == ConfirmStep.Club -> ClubPickerUI(confirm, viewModel::onClubSelected, viewModel::onNotAShot)
             confirm != null && confirm.step == ConfirmStep.Swing -> SwingPickerUI(confirm, viewModel::onSwingSelected, viewModel::onBackToClubs)
             confirm != null && !confirm.rateHits -> ConfirmShotUI(confirm, onSave = { viewModel.onShotRated(com.maphack.doublebogey.shared.round.ShotRating.Good) }, onBack = viewModel::onBackToClubs)

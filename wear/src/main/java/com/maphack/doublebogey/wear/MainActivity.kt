@@ -1,5 +1,6 @@
 package com.maphack.doublebogey.wear
 
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.maphack.doublebogey.wear.debug.DebugLog
 import com.maphack.doublebogey.wear.debug.DebugUi
 import kotlinx.serialization.json.buildJsonObject
@@ -30,6 +31,7 @@ import androidx.wear.compose.navigation.rememberSwipeDismissableNavController
 import com.maphack.doublebogey.wear.round.RoundUI
 import com.maphack.doublebogey.wear.round.RoundViewModel
 import com.maphack.doublebogey.wear.start.StartUI
+import com.maphack.doublebogey.wear.start.LoadingUI
 import com.maphack.doublebogey.wear.start.WaitingUI
 import com.maphack.doublebogey.wear.start.StartViewModel
 import com.maphack.doublebogey.wear.summary.SummaryUI
@@ -44,6 +46,7 @@ class MainActivity : ComponentActivity() {
     private val phoneOpens = mutableIntStateOf(0)
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        installSplashScreen()
         super.onCreate(savedInstanceState)
         setContent { WearApp(phoneOpens.intValue) }
     }
@@ -106,8 +109,8 @@ private fun WearApp(phoneOpens: Int) {
                 startDestination = Routes.WAITING,
                 userSwipeEnabled = swipeEnabled,
             ) {
-                // Blank until the app has looked for a round, and while it opens one, so this screen doesn't flash up first.
-                composable(Routes.WAITING) { if (ready && !hasRound) WaitingUI().Content() }
+                // Loading until the app has looked for a round, and while it opens one, so this screen doesn't flash up first.
+                composable(Routes.WAITING) { if (ready && !hasRound) WaitingUI().Content() else LoadingUI().Content() }
                 composable(
                     Routes.ROUND,
                     arguments = listOf(

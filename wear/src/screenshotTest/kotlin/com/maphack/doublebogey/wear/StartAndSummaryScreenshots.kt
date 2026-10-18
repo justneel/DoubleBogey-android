@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
 import com.android.tools.screenshot.PreviewTest
 import com.maphack.doublebogey.wear.data.course.CourseSummary
+import com.maphack.doublebogey.wear.start.LoadingUI
 import com.maphack.doublebogey.wear.start.StartUI
 import com.maphack.doublebogey.wear.start.StartViewState
 import com.maphack.doublebogey.wear.start.WaitingUI
@@ -17,6 +18,13 @@ private val franklinCanyon = CourseSummary(Fixtures.course.osmId, Fixtures.cours
 @Composable
 fun WaitingForThePhone() {
     WatchPreview { WaitingUI().Content() }
+}
+
+@PreviewTest
+@Preview(name = "Loading", device = ROUND_WATCH)
+@Composable
+fun LoadingScreen() {
+    WatchPreview { LoadingUI().Content() }
 }
 
 @PreviewTest
