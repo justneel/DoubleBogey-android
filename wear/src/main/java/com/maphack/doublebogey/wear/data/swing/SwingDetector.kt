@@ -31,10 +31,10 @@ data class SwingEvent(
 class SwingDetector(
     private val startThresholdDegPerSec: Double = 500.0,
     private val endThresholdDegPerSec: Double = 300.0,
-    private val minDurationMs: Long = 100,
-    private val maxDurationMs: Long = 1500,
+    minDurationMs: Long = 100,
+    maxDurationMs: Long = 1500,
     refractoryMs: Long = 2500,
-    private val endQuietMs: Long = 150,
+    endQuietMs: Long = 150,
     /** Called with every burst the detector finishes, accepted or not, so thresholds can be tuned from a log. */
     private val onBurst: (peakDegPerSec: Double, durationMs: Long, reversals: Int, accepted: Boolean) -> Unit = { _, _, _, _ -> },
 ) {
@@ -42,6 +42,16 @@ class SwingDetector(
     /** How long input is ignored after a swing. Debug builds change it while the round runs. */
     @Volatile
     var refractoryMs: Long = refractoryMs
+
+    /** The shortest and longest a motion can be to count as a swing, and how long the wrist stays still to end it. Debug builds change them while the round runs. */
+    @Volatile
+    var minDurationMs: Long = minDurationMs
+
+    @Volatile
+    var maxDurationMs: Long = maxDurationMs
+
+    @Volatile
+    var endQuietMs: Long = endQuietMs
 
     @Volatile
     var peakThresholdDegPerSec: Double = DEFAULT_PEAK_DEG_PER_SEC

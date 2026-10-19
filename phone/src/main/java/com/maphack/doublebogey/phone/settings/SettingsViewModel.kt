@@ -112,6 +112,9 @@ class SettingsViewModel @Inject constructor(
     /** Moves one limit up (+1) or down (-1) by its step, within its range. */
     fun onTuningStep(knob: TrackingTuning.Knob, step: Int) = changeAppSettings { it.copy(tuning = it.tuning.stepped(knob, step)) }
 
+    /** Changes one of the on/off choices in the tracking limits. */
+    fun onTuningChanged(change: (TrackingTuning) -> TrackingTuning) = changeAppSettings { it.copy(tuning = change(it.tuning)) }
+
     fun onTuningReset() = changeAppSettings { it.copy(tuning = TrackingTuning()) }
 
     fun onSwingVibrationChanged(enabled: Boolean) = changeAppSettings { it.copy(swingVibration = enabled) }

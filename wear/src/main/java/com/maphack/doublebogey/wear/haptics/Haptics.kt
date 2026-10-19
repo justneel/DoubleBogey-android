@@ -18,13 +18,23 @@ class Haptics @Inject constructor(@ApplicationContext context: Context) {
     @Volatile
     var swingVibration = true
 
+    /** Whether [saved] buzzes. Debug builds' Settings turn it off. */
+    @Volatile
+    var savedVibration = true
+
+    /** Debug builds buzz for every detected swing, not only the ones that wait for a club. */
+    @Volatile
+    var buzzOnEveryDetection = true
+
     /** Two short pulses: a swing was detected and needs confirming. */
     fun swingDetected() {
         if (swingVibration) vibrate(longArrayOf(0, 40, 60, 40))
     }
 
     /** One firm pulse: something was saved. */
-    fun saved() = vibrate(longArrayOf(0, 80))
+    fun saved() {
+        if (savedVibration) vibrate(longArrayOf(0, 80))
+    }
 
     private fun vibrate(pattern: LongArray) {
         vibrator?.vibrate(VibrationEffect.createWaveform(pattern, -1))

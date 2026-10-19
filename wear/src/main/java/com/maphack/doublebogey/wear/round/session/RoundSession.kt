@@ -440,7 +440,7 @@ class RoundSession @Inject constructor(
             .onEach { swing ->
                 // Debug builds buzz for every swing the sensor detects, whether or not the round does anything with it, so a
                 // detector can be tested anywhere.
-                if (BuildConfig.DEBUG) haptics.swingDetected()
+                if (BuildConfig.DEBUG && haptics.buzzOnEveryDetection) haptics.swingDetected()
                 DebugLog.log("Watch sensors") { "swing detected (peak ${swing.peakDegPerSec.toInt()} deg/s for ${swing.durationMs} ms)" }
                 val current = stateFlow.value.round ?: return@onEach
                 if (!acceptingSwings) {
@@ -470,8 +470,8 @@ class RoundSession @Inject constructor(
                         SwingRecorder.label("false_positive", replaced.timestampMs)
                     }
                     armConfirmTimeout(swing.timestampMs)
-                    // Release builds buzz when a swing is queued to be confirmed.
-                    if (!BuildConfig.DEBUG) haptics.swingDetected()
+                    // Release builds buzz when a swing is queued to be confirmed, and so do debug builds that don't buzz for every detection.
+                    if (!BuildConfig.DEBUG || !haptics.buzzOnEveryDetection) haptics.swingDetected()
                 }
             }
             .launchIn(scope)

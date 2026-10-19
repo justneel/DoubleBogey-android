@@ -179,6 +179,14 @@ class SettingsUI(
                 TuningRow(knob, state.tuning)
             }
             HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+            SwitchRow(stringResource(R.string.tuning_save_at_tee_title), stringResource(R.string.tuning_save_at_tee_hint), state.tuning.saveAtNextTee, onChange = { v -> viewModel.onTuningChanged { it.copy(saveAtNextTee = v) } })
+            HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+            SwitchRow(stringResource(R.string.tuning_green_gps_title), stringResource(R.string.tuning_green_gps_hint), state.tuning.greenFromGps, onChange = { v -> viewModel.onTuningChanged { it.copy(greenFromGps = v) } })
+            HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+            SwitchRow(stringResource(R.string.tuning_buzz_saved_title), stringResource(R.string.tuning_buzz_saved_hint), state.tuning.buzzWhenSaved, onChange = { v -> viewModel.onTuningChanged { it.copy(buzzWhenSaved = v) } })
+            HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+            SwitchRow(stringResource(R.string.tuning_buzz_every_title), stringResource(R.string.tuning_buzz_every_hint), state.tuning.buzzOnEveryDetection, onChange = { v -> viewModel.onTuningChanged { it.copy(buzzOnEveryDetection = v) } })
+            HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
             Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.End) {
                 OutlinedButton(onClick = viewModel::onTuningReset, enabled = state.tuning != TrackingTuning()) { Text(stringResource(R.string.tuning_reset)) }
             }
@@ -200,6 +208,9 @@ class SettingsUI(
             TrackingTuning.Knob.SettleMeters -> R.string.tuning_settle_meters_title to R.string.tuning_settle_meters_hint
             TrackingTuning.Knob.GreenReach -> R.string.tuning_green_title to R.string.tuning_green_hint
             TrackingTuning.Knob.SwingCooldown -> R.string.tuning_cooldown_title to R.string.tuning_cooldown_hint
+            TrackingTuning.Knob.SwingMin -> R.string.tuning_swing_min_title to R.string.tuning_swing_min_hint
+            TrackingTuning.Knob.SwingMax -> R.string.tuning_swing_max_title to R.string.tuning_swing_max_hint
+            TrackingTuning.Knob.SwingEndQuiet -> R.string.tuning_swing_end_title to R.string.tuning_swing_end_hint
         }
         Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f).padding(end = 12.dp)) {

@@ -73,12 +73,18 @@ class DataStoreWatchSettingsRepository @Inject constructor(
             recordExercise = prefs[recordExerciseKey] ?: false,
             tuning = prefs[tuningKey]?.let { runCatching { Json.decodeFromString(TrackingTuning.serializer(), it) }.getOrNull() } ?: TrackingTuning(),
         )
-    }.onEach { haptics.swingVibration = it.swingVibration }
+    }.onEach { applyHaptics(it) }
+
+    private fun applyHaptics(settings: WatchSettings) {
+        haptics.swingVibration = settings.swingVibration
+        haptics.savedVibration = settings.tuning.buzzWhenSaved
+        haptics.buzzOnEveryDetection = settings.tuning.buzzOnEveryDetection
+    }
 
     override suspend fun save(settings: WatchSettings) {
         SwingRecorder.enabled = settings.recordSwingData
         SensorLog.enabled = settings.recordAllSensors
-        haptics.swingVibration = settings.swingVibration
+        applyHaptics(settings)
         context.settingsDataStore.edit {
             it[rateHitsKey] = settings.rateHits
             it[autoShotTrackingKey] = settings.autoShotTracking

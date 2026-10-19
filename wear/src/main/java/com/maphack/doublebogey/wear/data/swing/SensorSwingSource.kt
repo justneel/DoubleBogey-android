@@ -53,10 +53,14 @@ class SensorSwingSource @Inject constructor(
         // Debug builds tune the detector from the phone while the round runs, so changing the sensitivity doesn't restart the sensor.
         if (BuildConfig.DEBUG) {
             launch {
-                settingsRepository.settings.map { it.swingSensitivity to it.tuning.swingCooldownMs }.distinctUntilChanged().collect { (sensitivity, cooldownMs) ->
+                settingsRepository.settings.map { it.swingSensitivity to it.tuning }.distinctUntilChanged().collect { (sensitivity, tuning) ->
+                    val cooldownMs = tuning.swingCooldownMs
                     detector.peakThresholdDegPerSec = SwingDetector.peakThresholdFor(sensitivity)
                     detector.refractoryMs = cooldownMs
-                    DebugLog.log("Swing") { "sensitivity $sensitivity: a swing needs ${detector.peakThresholdDegPerSec.toInt()} deg/s, then $cooldownMs ms of quiet" }
+                    detector.minDurationMs = tuning.swingMinMs.toLong()
+                    detector.maxDurationMs = tuning.swingMaxMs.toLong()
+                    detector.endQuietMs = tuning.swingEndQuietMs.toLong()
+                    DebugLog.log("Swing") { "sensitivity $sensitivity: a swing needs ${detector.peakThresholdDegPerSec.toInt()} deg/s, lasting ${detector.minDurationMs}-${detector.maxDurationMs} ms, ended by ${detector.endQuietMs} ms of calm, then $cooldownMs ms of quiet" }
                 }
             }
         }
