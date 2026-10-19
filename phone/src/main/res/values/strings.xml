@@ -271,6 +271,7 @@
     <string name="network_offline_start">You\'re offline, so the course can\'t download. Connect to Wi-Fi or mobile data and try again.</string>
     <string name="holes_with_scorecard">%1$d holes · scorecard</string>
     <string name="not_mapped_yet">Not mapped yet</string>
+    <string name="partly_mapped">%1$d of %2$d holes mapped · scorecard</string>
     <string name="course_not_mapped_error">We don\'t have this course\'s data yet.</string>
     <string name="holes_only">%1$d holes · no scorecard</string>
     <string name="search_by_name">Search by name</string>

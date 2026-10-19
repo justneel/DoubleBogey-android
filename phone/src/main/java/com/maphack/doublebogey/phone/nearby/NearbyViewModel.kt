@@ -129,7 +129,7 @@ class NearbyViewModel @Inject constructor(
                 }
                 uiStateFlow.update {
                     it.copy(
-                        search = result.fold({ list -> Success(list) }, { error -> Fail(error, it.search()) }),
+                        search = result.fold({ list -> Success(list.filter { !it.name.isNullOrBlank() && !it.closed }) }, { error -> Fail(error, it.search()) }),
                         updateRequired = (result.exceptionOrNull() as? ApiException)?.isUpdateRequired == true,
                     )
                 }

@@ -44,6 +44,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
@@ -222,16 +223,19 @@ class NearbyUI(
     @Composable
     private fun CourseRow(course: CourseSummaryDto, state: NearbyViewState, onSelected: (CourseSummaryDto) -> Unit, featured: Boolean = false) {
         val busy = state.starting != null
+        // A course that isn't mapped, or has no scorecard, is dimmed so the ones that are ready stand out.
+        val dimmed = !course.mapped || !course.hasScorecard
         Row(
-            Modifier.fillMaxWidth().clickable(enabled = !busy) { onSelected(course) }
+            Modifier.fillMaxWidth().alpha(if (dimmed) DIMMED_ALPHA else 1f).clickable(enabled = !busy) { onSelected(course) }
                 .padding(horizontal = 16.dp, vertical = if (featured) 28.dp else 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f).padding(end = 12.dp)) {
-                Text(course.name ?: stringResource(R.string.unnamed_course), fontSize = if (featured) 22.sp else 16.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                Text(course.name.orEmpty(), fontSize = if (featured) 22.sp else 16.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                 val detail = listOfNotNull(
                     when {
                         !course.mapped -> stringResource(R.string.not_mapped_yet)
+                        course.scorecardHoles > course.holeCount -> stringResource(R.string.partly_mapped, course.holeCount, course.scorecardHoles)
                         course.hasScorecard -> stringResource(R.string.holes_with_scorecard, course.holeCount)
                         else -> stringResource(R.string.holes_only, course.holeCount)
                     },
@@ -279,5 +283,8 @@ class NearbyUI(
 
         /** The first course is shown larger when it is this close. */
         const val AT_COURSE_METERS = 500.0
+
+        /** How faint an unmapped or scorecard-less course is. */
+        const val DIMMED_ALPHA = 0.5f
     }
 }
