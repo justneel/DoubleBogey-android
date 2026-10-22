@@ -156,7 +156,7 @@ class RoundUI(
             overlay == Overlay.DebugLog -> DebugLogUI(onBack = { overlay = Overlay.None }).Content()
             overlay == Overlay.Save -> {
                 BackHandler { overlay = Overlay.None }
-                GreenUI(state.holeRef, state.holePar, state.shots, state.puttSuggestion, state.penaltyStrokes, onSave = viewModel::onPuttsConfirmed)
+                GreenUI(state.holeRef, state.holePar, state.shots, state.puttSuggestion, state.untrackedShots, state.penaltyStrokes, onSave = viewModel::onPuttsConfirmed)
             }
             overlay == Overlay.Penalty -> {
                 BackHandler { overlay = Overlay.None }
@@ -200,6 +200,10 @@ class RoundUI(
                                             }.takeIf { state.nextTee != null },
                                             onAddShot = {
                                                 viewModel.onAddShot()
+                                                showMap()
+                                            },
+                                            onAddUntrackedShot = {
+                                                viewModel.onAddUntrackedShot()
                                                 showMap()
                                             },
                                             onAddPenalty = { overlay = Overlay.Penalty },

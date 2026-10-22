@@ -348,9 +348,15 @@ class RoundSession @Inject constructor(
 
     fun deletePendingSwing(index: Int) = change { HoleTracker.deletePendingSwing(it, index) }
 
-    fun finishHole(putts: Int, strokeAdjustment: Int = 0, penalties: Int? = null) = change { HoleTracker.finishHole(it, putts, strokeAdjustment, penalties) }
+    fun finishHole(putts: Int, strokeAdjustment: Int? = null, penalties: Int? = null) = change { HoleTracker.finishHole(it, putts, strokeAdjustment, penalties) }
 
     /** Adds penalty strokes to the hole being played. */
+    /** Adds a shot with no club and no position to the hole in play. The watch buzzes once, so the player knows it counted. */
+    fun addUntrackedShot() {
+        change { HoleTracker.addUntrackedShot(it) }
+        haptics.saved()
+    }
+
     fun addPenaltyStrokes(count: Int) = change { HoleTracker.addPenaltyStrokes(it, count) }
 
     /** Moves the round on to a later hole, leaving the holes in between unscored. */

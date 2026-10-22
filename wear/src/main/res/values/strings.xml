@@ -31,6 +31,7 @@
     <string name="holes_title">Holes</string>
     <string name="actions_title">Actions</string>
     <string name="action_add_shot">Add shot</string>
+    <string name="action_add_untracked_shot">Add untracked shot</string>
     <string name="action_save_score">Save score</string>
     <string name="action_add_penalty">Add penalty strokes</string>
     <string name="penalty_strokes_title">Penalty strokes</string>

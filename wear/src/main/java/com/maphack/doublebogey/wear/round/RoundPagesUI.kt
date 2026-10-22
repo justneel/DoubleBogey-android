@@ -72,6 +72,8 @@ data class RoundActions(
     /** Says the player is at the tee. Null unless the map is still showing the walk to it. */
     val onAtTee: (() -> Unit)? = null,
     val onAddShot: () -> Unit,
+    /** Adds a shot that counts as a stroke but has no club or position. */
+    val onAddUntrackedShot: (() -> Unit)? = null,
     /** Opens the screen that adds penalty strokes to the hole. */
     val onAddPenalty: () -> Unit,
     val onSaveScore: () -> Unit,
@@ -90,6 +92,7 @@ fun ActionsPageUI(actions: RoundActions, timeText: @Composable () -> Unit = { Ti
             item { ListHeader { Text(stringResource(R.string.actions_title)) } }
             actions.onAtTee?.let { atTee -> item { ActionButton(R.string.action_at_tee, atTee) } }
             item { ActionButton(R.string.action_add_shot, actions.onAddShot) }
+            actions.onAddUntrackedShot?.let { add -> item { ActionButton(R.string.action_add_untracked_shot, add) } }
             item { ActionButton(R.string.action_add_penalty, actions.onAddPenalty) }
             item { ActionButton(R.string.action_save_score, actions.onSaveScore) }
             actions.onFinishTracking?.let { finish -> item { ActionButton(R.string.action_finish_tracking, finish) } }

@@ -14,6 +14,8 @@ fun GreenUI(
     par: Int?,
     recordedShots: Int,
     suggestedPutts: Int,
+    /** The untracked shots already added on the hole, which count as shots to the green. The counter starts at the recorded ones plus these. */
+    untrackedShots: Int = 0,
     /** The penalty strokes already added on the hole. The counter starts there, and the player can change it. */
     penaltyStrokes: Int = 0,
     initialPage: Int = 0,
@@ -22,7 +24,7 @@ fun GreenUI(
     ScoreCountersUI(
         key = holeRef,
         title = if (par != null) stringResource(R.string.hole_and_par, holeRef, par) else stringResource(R.string.hole_number, holeRef),
-        initialShots = recordedShots,
+        initialShots = recordedShots + untrackedShots,
         initialPutts = suggestedPutts,
         initialPenalties = penaltyStrokes,
         initialPage = initialPage,

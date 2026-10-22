@@ -302,9 +302,12 @@ class RoundViewModel @Inject constructor(
     fun onAtTee() = session.markAtTee()
 
     /** Saves the hole. [strokeAdjustment] is the shots the player added to, or took off, the ones the watch recorded. */
-    fun onPuttsConfirmed(putts: Int, strokeAdjustment: Int = 0, penalties: Int? = null) = session.finishHole(putts, strokeAdjustment, penalties)
+    fun onPuttsConfirmed(putts: Int, strokeAdjustment: Int? = null, penalties: Int? = null) = session.finishHole(putts, strokeAdjustment, penalties)
 
     /** Adds penalty strokes to the hole in play. They show on the map and are scored with the hole. */
+    /** The player took a shot that wasn't tracked: it counts as a stroke, with no club or position. */
+    fun onAddUntrackedShot() = session.addUntrackedShot()
+
     fun onAddPenaltyStrokes(count: Int) = session.addPenaltyStrokes(count)
 
     /** Makes a later hole the hole in play, for a player who is further along than the round thinks. The holes between stay unscored. */
@@ -508,6 +511,7 @@ class RoundViewModel @Inject constructor(
             holeLengthYards = hole.lengthYards.roundToInt(),
             holePar = hole.par,
             shots = state.shots.size,
+            untrackedShots = state.untrackedShots,
             scene = scene,
             measure = if (confirming) uiStateFlow.value.measure else scene?.let { s -> measureOf(s, hole, tracking.position) },
             cardYards = state.course.cardYards(state.teeId, hole.ref),

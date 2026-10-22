@@ -92,6 +92,8 @@ data class RoundViewState(
     val holePar: Int? = null,
     /** Confirmed shots on this hole. */
     val shots: Int = 0,
+    /** Shots added with no club and no position. They count as strokes, but have nothing to show on the map. */
+    val untrackedShots: Int = 0,
     /** How far the previous shot went, once the player has walked to the ball. */
     val lastShotYards: Int? = null,
     val scene: HoleScene? = null,
@@ -134,7 +136,7 @@ data class RoundViewState(
     val measure: MapMeasure? = null,
 ) {
     /** The stroke the player is about to hit. */
-    val strokeNumber: Int get() = shots + 1
+    val strokeNumber: Int get() = shots + untrackedShots + 1
 
     /** The scorecard's yardage, until the first shot is taken: at the tee, that is what the player wants to know. */
     val cardYardsAtTee: Int? get() = cardYards.takeIf { shots == 0 }

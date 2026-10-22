@@ -283,7 +283,7 @@ fun HoleOverlay(
             penaltyStrokes = state.penaltyStrokes,
             compact = bottomButtonShowing,
             unit = state.unit,
-            strokeNumber = state.strokeNumber.takeIf { state.shots > 0 },
+            strokeNumber = state.strokeNumber.takeIf { state.shots + state.untrackedShots > 0 },
             lastShotYards = state.lastShotYards.takeIf { state.shots > 0 },
             // With a button at the bottom, the list sits higher so the button has room under it.
             modifier = Modifier.align(Alignment.CenterStart).padding(start = 8.dp, bottom = if (bottomButtonShowing) SAVE_HOLE_BUTTON_ROOM else 0.dp),

@@ -424,13 +424,17 @@ class RoundViewModel @Inject constructor(
         publish()
     }
 
+    /** The untracked shots the watch added on the hole in play. They are shots to the green without a club or position. */
+    private fun untrackedShots() = session.state.value.round?.untrackedShots ?: 0
+
     /** Changes the shots to the green on the stepper, for a shot the watch missed or recorded by mistake. It can't go below zero. */
     fun onShotsChanged(delta: Int) {
         if (uiStateFlow.value.editingPastHole) {
             editShots = (editShots + delta).coerceIn(0, MAX_EDITED_SHOTS)
             scheduleReturnToCurrentHole()
         } else {
-            val recorded = uiStateFlow.value.shotsOnHole
+            // Untracked shots, added on the watch, already count as shots to the green, so the player can take off those too.
+            val recorded = uiStateFlow.value.shotsOnHole + untrackedShots()
             strokeAdjustment = (strokeAdjustment + delta).coerceIn(-recorded, MAX_SHOT_ADJUSTMENT)
         }
         publish()
@@ -444,7 +448,7 @@ class RoundViewModel @Inject constructor(
             viewedHoleRef = null
             publish()
         } else {
-            session.finishHole(state.putts, strokeAdjustment, state.penalties)
+            session.finishHole(state.putts, strokeAdjustment + untrackedShots(), state.penalties)
         }
     }
 
@@ -527,7 +531,7 @@ class RoundViewModel @Inject constructor(
             watchConnected = watchConnected,
             watchEnabled = watchEnabled,
             putts = if (editing) editPutts else putts ?: round.puttSuggestion,
-            strokeAdjustment = if (editing) editShots else strokeAdjustment,
+            strokeAdjustment = if (editing) editShots else strokeAdjustment + round.untrackedShots,
             penalties = if (editing) editPenalties else penalties ?: round.penaltyStrokes,
             penaltyStrokes = round.penaltyStrokes.takeIf { !editing } ?: 0,
             greenPanelHidden = greenPanelHidden,

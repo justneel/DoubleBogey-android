@@ -304,7 +304,7 @@ class RoundSession @Inject constructor(
     /** Sets the score of a hole other than the one being played, replacing it or adding one that was skipped. */
     fun editHoleScore(holeRef: Int, shotCount: Int, putts: Int, penalties: Int? = null) = change { HoleTracker.editHoleScore(it, holeRef, shotCount, putts, penalties) }
 
-    fun finishHole(putts: Int, strokeAdjustment: Int = 0, penalties: Int? = null) = change { HoleTracker.finishHole(it, putts, strokeAdjustment, penalties) }
+    fun finishHole(putts: Int, strokeAdjustment: Int? = null, penalties: Int? = null) = change { HoleTracker.finishHole(it, putts, strokeAdjustment, penalties) }
 
     /** Ends the round and saves it to the round history. Holes already scored are kept. */
     fun endRound() = change { HoleTracker.endRound(it) }

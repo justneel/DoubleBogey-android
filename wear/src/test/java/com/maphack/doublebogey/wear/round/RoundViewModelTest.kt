@@ -506,6 +506,25 @@ class RoundViewModelTest {
     }
 
     @Test
+    fun anUntrackedShotCountsAsAStrokeWithNoClubOrPositionAndTheNextShotIsNumberedAfterIt() = runTest(dispatcher) {
+        val session = createSession(backgroundScope)
+        val viewModel = createViewModel(backgroundScope, session)
+        locations.emit(fix(tee))
+
+        viewModel.onAddUntrackedShot()
+
+        val round = session.state.value.round!!
+        assertThat(round.shots).isEmpty()
+        assertThat(round.untrackedShots).isEqualTo(1)
+        assertThat(viewModel.uiState.value.untrackedShots).isEqualTo(1)
+        assertThat(viewModel.uiState.value.strokeNumber).isEqualTo(2)
+
+        // Saving without touching the shots counter keeps it: 1 untracked + 2 putts.
+        viewModel.onPuttsConfirmed(putts = 2)
+        assertThat(session.state.value.round!!.completedHoles.single().strokes).isEqualTo(3)
+    }
+
+    @Test
     fun noSwingsAreSuggestedWhenAutomaticShotTrackingIsOff() = runTest(dispatcher) {
         watchSettings.value = watchSettings.value.copy(autoShotTracking = false)
         val viewModel = createViewModel(backgroundScope)
