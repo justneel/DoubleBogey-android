@@ -265,7 +265,7 @@ class RoundUI(
         Crossfade(targetState = state.nextTee != null, animationSpec = tween(WALK_TO_HOLE_FADE_MS), label = "walk") { walking ->
             val tee = lastTee
             if (walking && tee != null) {
-                NextTeeMapLayer(tee, state.imagery, state.backdrop, state.unit)
+                NextTeeMapLayer(tee, state.imagery, state.backdrop)
             } else {
                 HoleMapLayer(state, state.scene, controller)
             }

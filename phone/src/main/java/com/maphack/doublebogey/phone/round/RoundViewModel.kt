@@ -19,6 +19,7 @@ import com.maphack.doublebogey.shared.geo.DistanceUnit
 import com.maphack.doublebogey.shared.geo.Geo
 import com.maphack.doublebogey.shared.geo.LatLng
 import com.maphack.doublebogey.shared.scene.HoleLayout
+import com.maphack.doublebogey.shared.route.WalkPathFinder
 import com.maphack.doublebogey.shared.scene.WalkLayout
 import com.maphack.doublebogey.shared.round.ClubStats
 import com.maphack.doublebogey.shared.round.ClubSuggester
@@ -111,6 +112,8 @@ class RoundViewModel @Inject constructor(
     private var unit = DistanceUnit.Yards
     private var showShotMarkers = true
     private var showWalkToTee = true
+    private var walkOnPaths = true
+    private val walkPathFinder = WalkPathFinder()
     private var target: LatLng? = null
     private var targetHoleRef: Int? = null
 
@@ -144,6 +147,7 @@ class RoundViewModel @Inject constructor(
                 unit = DistanceUnit.of(it.useMeters)
                 showShotMarkers = it.showShotMarkers
                 showWalkToTee = it.showWalkToTee
+                walkOnPaths = it.walkOnPaths
                 simulating = BuildConfig.DEBUG && it.simulateLocation
                 // Aerial images on or off: the maps ask for their images again, and draw the shapes alone when they are off.
                 if (aerialImagery != it.aerialImagery) {
@@ -516,6 +520,11 @@ class RoundViewModel @Inject constructor(
             canGoToNextHole = viewedIndex < round.holes.lastIndex,
             onGreen = tracking.onGreen,
             walkingToTee = walking && showWalkToTee && viewed.ref == playing.ref,
+            walkRoute = if (walking && showWalkToTee && walkOnPaths && viewed.ref == playing.ref && position != null) {
+                walkPathFinder.route(round.course, position, WalkLayout.teePoint(playing, position))
+            } else {
+                null
+            },
             unit = unit,
             headingDegrees = trueHeading,
             shotsOnHole = if (editing) 0 else round.shots.size,

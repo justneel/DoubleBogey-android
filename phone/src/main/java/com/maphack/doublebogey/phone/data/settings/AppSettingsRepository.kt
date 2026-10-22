@@ -39,6 +39,8 @@ data class AppSettings(
     val watchMapAutoReturn: Boolean = true,
     /** Show the map that leads to the next tee, on the phone and the watch. */
     val showWalkToTee: Boolean = true,
+    /** Lead the walk to the next tee along the course's cart paths and walking paths, on the phone and the watch, when the course maps them. */
+    val walkOnPaths: Boolean = true,
     /** Debug builds only: use a virtual player instead of the GPS, moved with the arrows on the round screen. */
     val simulateLocation: Boolean = false,
     /** Debug builds only: keep the last course's map tiles after its round, so testing doesn't download them again. */
@@ -55,7 +57,7 @@ data class AppSettings(
     val recordExercise: Boolean = false,
 ) {
     /** What the watch follows. */
-    val forWatch: WatchSettings get() = WatchSettings(rateHits = rateHits, autoShotTracking = autoShotTracking, swingSensitivity = if (BuildConfig.DEBUG) swingSensitivity else 0, swingVibration = swingVibration, recordSwingData = BuildConfig.DEBUG && recordSwingData, recordAllSensors = BuildConfig.DEBUG && recordAllSensors, simulateLocation = BuildConfig.DEBUG && simulateLocation, aerialImagery = aerialImagery, recommendClub = recommendClub, playsLike = playsLike, keepScreenOn = keepWatchScreenOn, useMeters = useMeters, showShotMarkers = showShotMarkers && showShotMarkersOnWatch, mapAutoReturn = watchMapAutoReturn, showWalkToTee = showWalkToTee, pinchZoom = watchPinchZoom, panMap = watchPanMap, tapToMeasure = watchTapToMeasure, recordExercise = recordExercise, tuning = if (BuildConfig.DEBUG) tuning else TrackingTuning())
+    val forWatch: WatchSettings get() = WatchSettings(rateHits = rateHits, autoShotTracking = autoShotTracking, swingSensitivity = if (BuildConfig.DEBUG) swingSensitivity else 0, swingVibration = swingVibration, recordSwingData = BuildConfig.DEBUG && recordSwingData, recordAllSensors = BuildConfig.DEBUG && recordAllSensors, simulateLocation = BuildConfig.DEBUG && simulateLocation, aerialImagery = aerialImagery, recommendClub = recommendClub, playsLike = playsLike, keepScreenOn = keepWatchScreenOn, useMeters = useMeters, showShotMarkers = showShotMarkers && showShotMarkersOnWatch, mapAutoReturn = watchMapAutoReturn, showWalkToTee = showWalkToTee, walkOnPaths = walkOnPaths, pinchZoom = watchPinchZoom, panMap = watchPanMap, tapToMeasure = watchTapToMeasure, recordExercise = recordExercise, tuning = if (BuildConfig.DEBUG) tuning else TrackingTuning())
 }
 
 interface AppSettingsRepository {

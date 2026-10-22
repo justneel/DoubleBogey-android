@@ -21,6 +21,8 @@
     <string name="setting_use_meters_title">Distances in meters</string>
     <string name="setting_use_meters_hint">Shows distances on the round screen and on the watch in meters instead of yards. Your bag, stats, and scorecards stay in yards.</string>
     <string name="setting_walk_to_tee_title">Show the walk to the next tee</string>
+    <string name="setting_walk_on_paths_title">Follow cart paths to the next tee</string>
+    <string name="setting_walk_on_paths_hint">When the course maps its cart paths and walking paths, the walk to the next tee follows them, on the phone and on the watch. Off, or with no path nearby, the walk is a straight line.</string>
     <string name="setting_walk_to_tee_hint">After you save a hole, shows a map that leads you to the next tee, on the phone and on the watch. Off, the next hole\'s map shows at once.</string>
     <string name="setting_shot_markers_title">Show shots on the map</string>
     <string name="setting_shot_markers_hint">Marks where you hit each shot on the round screen, with the club and a faint trail. Off hides them.</string>

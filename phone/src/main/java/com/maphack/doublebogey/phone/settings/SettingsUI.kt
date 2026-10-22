@@ -99,6 +99,10 @@ class SettingsUI(
                 SwitchRow(stringResource(R.string.setting_use_meters_title), stringResource(R.string.setting_use_meters_hint), state.useMeters, viewModel::onUseMetersChanged)
                 HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
                 SwitchRow(stringResource(R.string.setting_walk_to_tee_title), stringResource(R.string.setting_walk_to_tee_hint), state.showWalkToTee, viewModel::onShowWalkToTeeChanged)
+                if (state.showWalkToTee) {
+                    HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                    SwitchRow(stringResource(R.string.setting_walk_on_paths_title), stringResource(R.string.setting_walk_on_paths_hint), state.walkOnPaths, viewModel::onWalkOnPathsChanged)
+                }
                 HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
                 SwitchRow(stringResource(R.string.setting_shot_markers_title), stringResource(R.string.setting_shot_markers_hint), state.showShotMarkers, viewModel::onShowShotMarkersChanged)
                 if (state.showShotMarkers) {

@@ -39,6 +39,7 @@ class DataStoreAppSettingsRepository @Inject constructor(
     private val showShotMarkersOnWatchKey = booleanPreferencesKey("show_shot_markers_on_watch")
     private val watchMapAutoReturnKey = booleanPreferencesKey("watch_map_auto_return")
     private val showWalkToTeeKey = booleanPreferencesKey("show_walk_to_tee")
+    private val walkOnPathsKey = booleanPreferencesKey("walk_on_paths")
     private val autoShotTrackingKey = booleanPreferencesKey("auto_shot_tracking")
     private val swingSensitivityKey = intPreferencesKey("swing_sensitivity")
     private val recordExerciseKey = booleanPreferencesKey("record_exercise")
@@ -63,6 +64,7 @@ class DataStoreAppSettingsRepository @Inject constructor(
             showShotMarkersOnWatch = prefs[showShotMarkersOnWatchKey] ?: true,
             watchMapAutoReturn = prefs[watchMapAutoReturnKey] ?: true,
             showWalkToTee = prefs[showWalkToTeeKey] ?: true,
+            walkOnPaths = prefs[walkOnPathsKey] ?: true,
             simulateLocation = prefs[simulateLocationKey] ?: false,
             keepCourseTiles = prefs[keepCourseTilesKey] ?: true,
             recordSwingData = prefs[recordSwingDataKey] ?: false,
@@ -91,6 +93,7 @@ class DataStoreAppSettingsRepository @Inject constructor(
             it[showShotMarkersOnWatchKey] = settings.showShotMarkersOnWatch
             it[watchMapAutoReturnKey] = settings.watchMapAutoReturn
             it[showWalkToTeeKey] = settings.showWalkToTee
+            it[walkOnPathsKey] = settings.walkOnPaths
             it[simulateLocationKey] = settings.simulateLocation
             it[keepCourseTilesKey] = settings.keepCourseTiles
             it[recordSwingDataKey] = settings.recordSwingData

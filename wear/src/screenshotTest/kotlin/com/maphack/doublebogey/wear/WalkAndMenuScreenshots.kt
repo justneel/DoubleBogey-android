@@ -3,6 +3,7 @@ package com.maphack.doublebogey.wear
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
 import com.android.tools.screenshot.PreviewTest
+import com.maphack.doublebogey.shared.route.PathNetwork
 import com.maphack.doublebogey.shared.scene.WalkLayout
 import com.maphack.doublebogey.wear.round.NextTeeState
 import com.maphack.doublebogey.wear.round.NextTeeUI
@@ -36,6 +37,29 @@ fun WalkToNextTeeNoCompass() {
 @Composable
 fun WalkToNextTeeNoImagery() {
     WatchPreview { NextTeeUI(nextTee(headingDegrees = null), imagery = null, backdrop = null) }
+}
+
+@PreviewTest
+@Preview(name = "Walk to the next tee, along a cart path", device = ROUND_WATCH)
+@Composable
+fun WalkToNextTeeAlongACartPath() {
+    // From the ninth green to the tenth tee, the longest walk on the course, which a cart path leads along.
+    val next = Fixtures.hole(10)
+    val player = Fixtures.hole(9).line.last()
+    val path = PathNetwork(Fixtures.course.paths).route(player, WalkLayout.teePoint(next, player))
+    val scene = WalkLayout.build(next, player, headingDegrees = null, path = path)
+    WatchPreview { NextTeeUI(NextTeeState(holeRef = next.ref, par = next.par ?: 4, scene = scene), Fixtures.imagery(10), backdrop = Fixtures.imagery(9)) }
+}
+
+@PreviewTest
+@Preview(name = "Walk to the next tee, along a cart path, no imagery", device = ROUND_WATCH)
+@Composable
+fun WalkToNextTeeAlongACartPathNoImagery() {
+    val next = Fixtures.hole(10)
+    val player = Fixtures.hole(9).line.last()
+    val path = PathNetwork(Fixtures.course.paths).route(player, WalkLayout.teePoint(next, player))
+    val scene = WalkLayout.build(next, player, headingDegrees = null, path = path)
+    WatchPreview { NextTeeUI(NextTeeState(holeRef = next.ref, par = next.par ?: 4, scene = scene), imagery = null, backdrop = null) }
 }
 
 private val noop = {}

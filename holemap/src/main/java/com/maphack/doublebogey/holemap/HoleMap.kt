@@ -65,9 +65,10 @@ class MapMeasure(
 
 /**
  * The way to walk to a spot, such as the next tee: a line from the player to it, with a dot that travels along it. [to]
- * is a point of the scene.
+ * is a point of the scene. When the walk follows the course's paths, [via] are the points between the player and [to] that it
+ * passes through.
  */
-class MapRoute(val to: ScreenPoint, val yards: Int)
+class MapRoute(val to: ScreenPoint, val via: List<ScreenPoint> = emptyList())
 
 /**
  * A shot already taken, drawn where it was hit. [at] is a point of the scene. [dot] is the color of the dot at the spot,
@@ -272,7 +273,7 @@ fun HoleMap(
         if (imagery != null) {
             drawAerialMap(scene, imagery, zScale, zOffset, backdrop, dimming, offFairwayLight, fairwayMarginMeters)
         } else {
-            drawPlainMap(scene, scale, zScale, zOffset, plainStyle, walkTo = route?.to?.px())
+            drawPlainMap(scene, scale, zScale, zOffset, plainStyle, walkRoute = route?.let { r -> listOf(scene.player.px()) + r.via.map { it.px() } + r.to.px() })
         }
 
         // Line of play. The phone draws a straight line to the green, and a route around a dogleg if there is one.
@@ -363,21 +364,13 @@ fun HoleMap(
         route?.let { r ->
             val from = scene.player.px()
             val to = r.to.px()
-            drawLine(GolfColors.Accent, from, to, strokeWidth = 2.2f * scale, cap = StrokeCap.Round)
+            val line = listOf(from) + r.via.map { it.px() } + to
+            drawPath(line.toLinePath(), GolfColors.Accent, style = Stroke(width = 2.2f * scale, cap = StrokeCap.Round, join = StrokeJoin.Round))
             drawCircle(Color.Black.copy(alpha = 0.55f), radius = 8f * scale, center = to)
             drawCircle(GolfColors.Accent, radius = 8f * scale, center = to, style = Stroke(2f * scale))
             drawCircle(GolfColors.Accent, radius = 3.2f * scale, center = to)
-            val label = unit.number(r.yards)
-            val pill = measurePill(textMeasurer, label, scale, density, textUnits = 13f)
-            val right = to.x < size.width / 2
-            val center = Offset(to.x + (if (right) 1 else -1) * (pill.width / 2 + 11f * scale), to.y)
-            drawPill(
-                textMeasurer,
-                PlacedLabel(label, GolfColors.Accent, Rect(Offset(center.x - pill.width / 2, center.y - pill.height / 2), pill)),
-                scale, density, textUnits = 13f,
-            )
             val t = routeProgress().coerceIn(0f, 1f)
-            val dot = Offset(from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t)
+            val dot = line.pointAlong(t)
             drawCircle(Color.Black.copy(alpha = 0.35f), radius = 6.5f * scale, center = dot)
             drawCircle(Color.White, radius = 4.6f * scale, center = dot)
             drawCircle(GolfColors.Accent, radius = 4.6f * scale, center = dot, style = Stroke(1.8f * scale))

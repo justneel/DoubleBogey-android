@@ -29,6 +29,7 @@ import com.maphack.doublebogey.shared.round.ClubSuggester
 import com.maphack.doublebogey.shared.round.PlaysLike
 import com.maphack.doublebogey.shared.round.RoundState
 import com.maphack.doublebogey.shared.round.ShotRating
+import com.maphack.doublebogey.shared.route.WalkPathFinder
 import com.maphack.doublebogey.shared.scene.WalkLayout
 import com.maphack.doublebogey.shared.scene.HoleLayout
 import com.maphack.doublebogey.shared.scene.SceneFrame
@@ -114,6 +115,8 @@ class RoundViewModel @Inject constructor(
     private var showShotMarkers = true
     private var mapAutoReturn = true
     private var showWalkToTee = true
+    private var walkOnPaths = true
+    private val walkPathFinder = WalkPathFinder()
     private var panMap = true
     private var tapToMeasure = false
 
@@ -156,13 +159,14 @@ class RoundViewModel @Inject constructor(
                 SwingRecorder.enabled = it.recordSwingData
                 if (pinchZoom != it.pinchZoom || panMap != it.panMap || tapToMeasure != it.tapToMeasure ||
                     unit != DistanceUnit.of(it.useMeters) || keepScreenOn != it.keepScreenOn || showShotMarkers != it.showShotMarkers ||
-                    mapAutoReturn != it.mapAutoReturn || showWalkToTee != it.showWalkToTee
+                    mapAutoReturn != it.mapAutoReturn || showWalkToTee != it.showWalkToTee || walkOnPaths != it.walkOnPaths
                 ) {
                     unit = DistanceUnit.of(it.useMeters)
                     keepScreenOn = it.keepScreenOn
                     showShotMarkers = it.showShotMarkers
                     mapAutoReturn = it.mapAutoReturn
                     showWalkToTee = it.showWalkToTee
+                    walkOnPaths = it.walkOnPaths
                     pinchZoom = it.pinchZoom
                     panMap = it.panMap
                     tapToMeasure = it.tapToMeasure
@@ -472,7 +476,7 @@ class RoundViewModel @Inject constructor(
                 put("hasScene", view.scene != null)
                 put("playerOffFairway", view.scene?.playerOffFairway)
                 put("walkingToTee", view.nextTee != null)
-                put("yardsToTee", view.nextTee?.yards)
+                put("yardsToTee", view.nextTee?.scene?.yardsToTee)
                 put("hasImagery", view.imagery != null)
                 put("hasNextImagery", view.nextImagery != null)
                 put("hasBackdrop", view.backdrop != null)
@@ -693,10 +697,12 @@ class RoundViewModel @Inject constructor(
             facingTracker.reset()
             return null
         }
+        // The way along the course's paths, when the setting is on and a path leads there.
+        val path = if (walkOnPaths) walkPathFinder.route(state.course, position, WalkLayout.teePoint(hole, position)) else null
         return NextTeeState(
             holeRef = hole.ref,
             par = hole.par,
-            scene = WalkLayout.build(hole, position, accuracyMeters?.toDouble(), headingDegrees = trueHeading(position)),
+            scene = WalkLayout.build(hole, position, accuracyMeters?.toDouble(), headingDegrees = trueHeading(position), path = path),
         )
     }
 

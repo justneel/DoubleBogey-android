@@ -292,6 +292,24 @@ fun RoundWalkingToTheNextTee() {
 }
 
 @PreviewTest
+@Preview(name = "Round, walking to the next tee along a cart path", device = PHONE)
+@Composable
+fun RoundWalkingToTheNextTeeAlongACartPath() {
+    // Hole 9 was just saved, so the round is on hole 10. The ninth green to the tenth tee is the longest walk, and a cart path leads along it.
+    val next = Fixtures.course.holes.first { it.ref == 10 }
+    val player = Fixtures.hole(9).line.last()
+    val path = com.maphack.doublebogey.shared.route.PathNetwork(Fixtures.course.paths).route(player, com.maphack.doublebogey.shared.scene.WalkLayout.teePoint(next, player))
+    Round(
+        playing(10, fraction = 0.0).copy(
+            walkingToTee = true,
+            walkRoute = path,
+            imagery = sampleImagery(10), backdrop = sampleImagery(9),
+            position = player,
+        ),
+    )
+}
+
+@PreviewTest
 @Preview(name = "Round, shot selected", device = PHONE)
 @Composable
 fun RoundShotSelected() {

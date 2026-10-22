@@ -4,6 +4,7 @@ import com.maphack.doublebogey.shared.geo.DistanceUnit
 import com.maphack.doublebogey.holemap.HoleImagery
 import com.maphack.doublebogey.shared.geo.LatLng
 import com.maphack.doublebogey.shared.round.ShotRating
+import com.maphack.doublebogey.shared.route.PathRoute
 import com.maphack.doublebogey.shared.model.Hole
 
 enum class ConfirmStep { Club, Rating }
@@ -95,6 +96,8 @@ data class RoundViewState(
     val backdrop: HoleImagery? = null,
     /** True after a hole is saved, until the player gets to the next tee. The screen then shows the next hole with the way to its tee. */
     val walkingToTee: Boolean = false,
+    /** While [walkingToTee], the way to the tee along the course's paths, from the player to the tee. Null: the walk is a straight line. */
+    val walkRoute: PathRoute? = null,
     /** The way the player faces, in degrees clockwise from true north. The map turns to it on the way to a tee. Null without a compass: the tee is up then. */
     val headingDegrees: Double? = null,
     val watchConnected: Boolean = false,

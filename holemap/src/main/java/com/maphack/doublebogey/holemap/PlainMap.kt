@@ -91,9 +91,9 @@ private const val LAND_NEAR_METERS = 3f
 /**
  * Draws the hole from its shapes alone: land around the fairways, the line of play and the green, on a blue
  * background, with the fairways striped the way a mower leaves them. [scale] sizes the lines. [zoomedScale] and
- * [offset] place the shapes. [walkTo] is where the player is walking to, when they aren't on the hole yet: land runs there too.
+ * [offset] place the shapes. [walkRoute] is the way the player is walking, when they aren't on the hole yet: land runs along it too.
  */
-internal fun DrawScope.drawPlainMap(scene: HoleScene, scale: Float, zoomedScale: Float, offset: Offset, style: PlainMapStyle, walkTo: Offset? = null) {
+internal fun DrawScope.drawPlainMap(scene: HoleScene, scale: Float, zoomedScale: Float, offset: Offset, style: PlainMapStyle, walkRoute: List<Offset>? = null) {
     fun ScreenPoint.px() = Offset(offset.x + x.toFloat() * zoomedScale, offset.y + y.toFloat() * zoomedScale)
     fun List<ScreenPoint>.path() = map { it.px() }.smoothClosedPath()
     val metersToPx = scene.placement.unitsPerMeter.toFloat() * zoomedScale
@@ -105,7 +105,7 @@ internal fun DrawScope.drawPlainMap(scene: HoleScene, scale: Float, zoomedScale:
     val water = scene.water.map { it.outline.path() }
 
     drawRect(style.sea)
-    val walk = walkTo?.let { to -> Path().apply { moveTo(scene.player.px().x, scene.player.px().y); lineTo(to.x, to.y) } }
+    val walk = walkRoute?.takeIf { it.size >= 2 }?.toLinePath()
     val land = listOf(linePath) + fairways + water + bunkers + listOfNotNull(green, walk)
     drawGround(land, listOf(scene.player.px()), style, metersToPx, scene.placement, offset, zoomedScale)
 

@@ -42,9 +42,7 @@ data class NextTeeState(
     /** Null when neither the scorecard nor the map gives the hole's par. */
     val par: Int?,
     val scene: WalkScene,
-) {
-    val yards: Int get() = scene.yardsToTee
-}
+)
 
 enum class RowStatus {
     /** Scored. */

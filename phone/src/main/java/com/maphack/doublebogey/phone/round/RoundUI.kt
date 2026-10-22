@@ -177,18 +177,22 @@ class RoundUI(
             val turned = rememberTurnedBearing(walking = state.walkingToTee, target = targetUp)
             // The tee stays in the map's fit until the turn at the tee is over, so the map doesn't change size when the player arrives.
             val teeInView = teeSpot ?: if (turned.turning) WalkLayout.teePoint(hole, player) else null
-            val scene = remember(hole, player, frame, state.accuracyMeters, state.shots, teeInView, turned.degrees) {
+            // The walk along the course's paths, when there is one: the points between the player and the tee.
+            val walkRoute = state.walkRoute.takeIf { teeSpot != null }
+            val scene = remember(hole, player, frame, state.accuracyMeters, state.shots, teeInView, turned.degrees, walkRoute) {
                 HoleLayout.build(
                     hole, player, frame = frame, upBearing = turned.degrees, accuracyMeters = state.accuracyMeters?.toDouble(),
                     // Near the green, the map goes back to the hole's own direction instead of turning to face the green.
                     holdDirectionNearGreen = true,
-                    alsoShow = state.shots.map { Geo.pullToward(player, it.position, SHOT_ROOM_METERS) } + listOfNotNull(teeInView),
+                    alsoShow = state.shots.map { Geo.pullToward(player, it.position, SHOT_ROOM_METERS) } + listOfNotNull(teeInView) + walkRoute?.points.orEmpty(),
                 )
             }
             // While walking to a tee, the map zooms in on the player and the tee. When the player gets there, it moves
             // smoothly to the hole's own view, turning at the same time.
             val pixelsPerUnit = with(LocalDensity.current) { maxWidth.toPx() } / SCENE_WIDTH
-            val walkView = teeSpot?.let { MapView.fitting(scene.player, scene.placement.toScreen(it), frame, pixelsPerUnit) }
+            val walkView = teeSpot?.let {
+                MapView.fitting(scene.player, (walkRoute?.points ?: listOf(it)).map(scene.placement::toScreen), frame, pixelsPerUnit)
+            }
             val lastWalkView = remember { arrayOf<MapView?>(null) }
             if (walkView != null) lastWalkView[0] = walkView
             val shownView = when {
@@ -242,7 +246,12 @@ class RoundUI(
                     measure = measure, measureAlpha = measureFade.value, shots = shotMarkers, unit = state.unit,
                     ball = state.ballAt?.let { placement.toScreen(it) },
                     backdrop = state.backdrop,
-                    route = teeSpot?.let { MapRoute(placement.toScreen(it), Geo.distanceYards(player, it).roundToInt()) },
+                    route = teeSpot?.let {
+                        MapRoute(
+                            to = placement.toScreen(it),
+                            via = walkRoute?.points.orEmpty().drop(1).dropLast(1).map(placement::toScreen),
+                        )
+                    },
                     routeProgress = routeProgress,
                     // The distances to the hole's features mean nothing from far away, so they wait until the player is on the hole.
                     // The distances to the hole's features mean nothing from far away, and they wait out the turn at the tee.

@@ -75,7 +75,8 @@ class RoundViewModelTest {
         },
     )
     private val hole2 get() = hole1.copy(ref = 2, line = hole1.line.map { it.copy(lon = it.lon + 0.01) }, green = null)
-    private val course get() = Course(7L, "Test Course", listOf(hole1, hole2))
+    private var cartPaths: List<List<LatLng>> = emptyList()
+    private val course get() = Course(7L, "Test Course", listOf(hole1, hole2), paths = cartPaths)
 
     private val locations = MutableSharedFlow<PlayerLocation>(extraBufferCapacity = 8)
     private val swings = MutableSharedFlow<SwingEvent>(extraBufferCapacity = 8)
@@ -599,7 +600,44 @@ class RoundViewModelTest {
         assertThat(state.onGreen).isFalse()
         assertThat(state.holeRef).isEqualTo(2)
         assertThat(state.nextTee?.holeRef).isEqualTo(2)
-        assertThat(state.nextTee?.yards).isGreaterThan(0)
+        assertThat(state.nextTee?.scene?.yardsToTee).isGreaterThan(0)
+    }
+
+    /** A cart path from the green of hole 1 south to the first tee's latitude, then east to the tee of hole 2. */
+    private fun withACartPathToTheNextTee() {
+        val green = north(tee, 300.0)
+        cartPaths = listOf(listOf(green, tee, tee.copy(lon = tee.lon + 0.01)))
+    }
+
+    private suspend fun finishHoleOneAndWalk(scope: CoroutineScope): RoundViewModel {
+        val viewModel = createViewModel(scope)
+        locations.emit(fix(tee))
+        swings.emit(SwingEvent(System.currentTimeMillis(), 900.0, 700))
+        viewModel.onClubSelected("driver")
+        viewModel.onShotRated(ShotRating.Good)
+        locations.emit(fix(north(tee, 310.0)))
+        viewModel.onPuttsConfirmed(2)
+        return viewModel
+    }
+
+    @Test
+    fun theWalkToTheNextTeeFollowsACartPathWhenTheCourseHasOne() = runTest(dispatcher) {
+        withACartPathToTheNextTee()
+
+        val scene = finishHoleOneAndWalk(backgroundScope).uiState.value.nextTee!!.scene
+
+        assertThat(scene.route.size).isAtLeast(3)
+        // The walk is the length of the path, a good deal more than the straight line to the tee.
+        assertThat(scene.yardsToTee).isGreaterThan(1_200)
+    }
+
+    @Test
+    fun theWalkStaysStraightWhenThePhoneTurnsPathsOffOrTheCourseHasNone() = runTest(dispatcher) {
+        withACartPathToTheNextTee()
+        watchSettings.value = WatchSettings(walkOnPaths = false)
+        val off = finishHoleOneAndWalk(backgroundScope).uiState.value.nextTee!!.scene
+        assertThat(off.route).isEmpty()
+        assertThat(off.yardsToTee).isLessThan(1_100)
     }
 
     @Test

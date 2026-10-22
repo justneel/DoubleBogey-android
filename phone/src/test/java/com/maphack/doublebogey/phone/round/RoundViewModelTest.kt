@@ -901,6 +901,42 @@ class RoundViewModelTest {
         assertThat(state.unit).isEqualTo(DistanceUnit.Meters)
     }
 
+    /** A cart path from the green of hole 1 south, then east to the tee of hole 2. */
+    private fun withACartPathToTheNextTee(): LatLng {
+        val green = course.holes[0].line.last()
+        val corner = green.copy(lat = tee.lat)
+        course = course.copy(paths = listOf(listOf(green, corner, course.holes[1].line.first())))
+        return corner
+    }
+
+    @Test
+    fun theWalkToTheNextTeeFollowsACartPathWhenTheCourseHasOne() = runTest(dispatcher) {
+        val corner = withACartPathToTheNextTee()
+        startRound()
+        updateLive { HoleTracker.finishHole(HoleTracker.markOnGreen(it.at(course.holes[0].line.last())), putts = 2) }
+
+        val route = createViewModel().uiState.value.walkRoute
+
+        assertThat(route).isNotNull()
+        assertThat(route!!.points.any { Geo.distanceMeters(it, corner) < 1.0 }).isTrue()
+        assertThat(route.points.last()).isEqualTo(course.holes[1].line.first())
+    }
+
+    @Test
+    fun theWalkStaysStraightWhenTheSettingIsOffOrTheCourseHasNoPaths() = runTest(dispatcher) {
+        withACartPathToTheNextTee()
+        appSettings.value = AppSettings(walkOnPaths = false)
+        startRound()
+        updateLive { HoleTracker.finishHole(HoleTracker.markOnGreen(it.at(course.holes[0].line.last())), putts = 2) }
+        assertThat(createViewModel().uiState.value.walkRoute).isNull()
+
+        appSettings.value = AppSettings()
+        course = course.copy(paths = emptyList())
+        startRound()
+        updateLive { HoleTracker.finishHole(HoleTracker.markOnGreen(it.at(course.holes[0].line.last())), putts = 2) }
+        assertThat(createViewModel().uiState.value.walkRoute).isNull()
+    }
+
     @Test
     fun savingAHoleStartsTheWalkToTheNextTee() = runTest(dispatcher) {
         startRound()
