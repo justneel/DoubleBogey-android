@@ -4,13 +4,11 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.maphack.doublebogey.phone.Async
-import com.maphack.doublebogey.phone.Fail
 import com.maphack.doublebogey.phone.Loading
 import com.maphack.doublebogey.phone.Success
 import com.maphack.doublebogey.phone.Uninitialized
 import com.maphack.doublebogey.phone.data.settings.AppSettingsRepository
 import com.maphack.doublebogey.phone.round.session.RoundSession
-import com.maphack.doublebogey.shared.debug.WatchReport
 import com.maphack.doublebogey.shared.round.HoleTracking
 import com.maphack.doublebogey.shared.round.RoundEngine
 import com.maphack.doublebogey.shared.round.RoundSnapshot
@@ -31,14 +29,20 @@ import java.io.File
 import java.util.UUID
 import javax.inject.Inject
 
-/** A report the watch sent, as the dialog shows it. */
-data class WatchReportShown(val id: String, val screenshot: File?, val problem: String?)
+/** The watch's screenshot, as the dialog shows it: the picture, or why there isn't one. */
+data class WatchScreenshotShown(val file: File?, val problem: String?)
 
 data class WatchReportViewState(
-    /** The report being asked for or reviewed. [Uninitialized] means the dialog is closed. */
-    val report: Async<WatchReportShown> = Uninitialized,
+    /** True while the dialog is up: from the tap on the button until the report is saved, discarded or has failed. */
+    val open: Boolean = false,
+    /** The watch's screenshot. [Loading] shows a placeholder, and it can arrive while the player is already typing. */
+    val screenshot: Async<WatchScreenshotShown> = Uninitialized,
     /** What the player says is wrong with the screen. */
     val note: String = "",
+    /** True once the player has saved and the rest of the report is still coming in from the watch. */
+    val processing: Boolean = false,
+    /** Why the report didn't arrive, for the player. */
+    val error: String? = null,
     /** Reports on the phone that no one has pulled to the computer yet. */
     val waiting: Int = 0,
 )
@@ -55,56 +59,110 @@ private data class PhoneState(
 )
 
 /**
- * Debug builds only: **Screenshot the watch**. It asks the watch for a report, shows the screenshot so the player can write what is
- * wrong with it, and keeps the report and the note on the phone (see [WatchReportStore]).
+ * Debug builds only: **Screenshot the watch**. The dialog opens at once, so the player can start writing what is wrong. The
+ * watch's screenshot fills in when it arrives, ahead of the rest of the report. **Save** keeps the note with the report, and if the
+ * rest is still on its way the dialog says it is processing until it lands (see [WatchReportStore]).
  */
 @HiltViewModel
 class WatchReportViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val session: RoundSession,
     private val settings: AppSettingsRepository,
+    private val source: WatchReportSource,
 ) : ViewModel() {
     private val store = WatchReportStore(context.filesDir)
     private val uiStateFlow = MutableStateFlow(WatchReportViewState(waiting = store.waiting().size))
     val uiState: StateFlow<WatchReportViewState> = uiStateFlow.asStateFlow()
 
+    /** One tap on the button: the report being collected, and what the player has done with its dialog meanwhile. */
+    private class Take(val id: String) {
+        var reportReady = false
+        var saveRequested = false
+        var discarded = false
+        var screenshotFile: File? = null
+    }
+
+    private var current: Take? = null
+
     fun onTakeScreenshot() {
-        if (uiStateFlow.value.report is Loading<*>) return
-        uiStateFlow.update { it.copy(report = Loading(), note = "") }
+        val state = uiStateFlow.value
+        if (state.open && state.error == null) return
+        // A try after a failure starts over.
+        current?.let { abandon(it) }
+        val take = Take("${System.currentTimeMillis()}-${UUID.randomUUID().toString().take(4)}")
+        current = take
+        uiStateFlow.value = WatchReportViewState(open = true, screenshot = Loading(), waiting = store.waiting().size)
         viewModelScope.launch {
-            val id = "${System.currentTimeMillis()}-${UUID.randomUUID().toString().take(4)}"
-            val result = runCatching {
-                val folder = WatchReportReceiver.request(context, id)
-                withContext(Dispatchers.IO) { addPhoneState(folder) }
-                WatchReportShown(id, store.screenshot(id), problem = problemOf(folder))
+            val request = runCatching { source.request(take.id) }.getOrElse { return@launch fail(take, it) }
+            // The picture comes first and can arrive while the player is typing.
+            launch {
+                val shown = runCatching { request.screenshot() }
+                    .map { WatchScreenshotShown(it.png, it.problem) }
+                    // The report that follows says why there is no picture in report.json, so this isn't an error.
+                    .getOrElse { WatchScreenshotShown(null, it.message) }
+                take.screenshotFile = shown.file
+                if (take.discarded || current !== take) shown.file?.delete() else uiStateFlow.update { it.copy(screenshot = Success(shown)) }
             }
-            uiStateFlow.update { it.copy(report = result.fold<Async<WatchReportShown>, WatchReportShown>({ shown -> Success(shown) }, { error -> Fail(error) })) }
+            val folder = runCatching { request.report().also { withContext(Dispatchers.IO) { addPhoneState(it) } } }
+                .getOrElse { return@launch fail(take, it) }
+            take.reportReady = true
+            when {
+                take.discarded -> store.delete(take.id)
+                take.saveRequested -> {
+                    writeNote(take)
+                    if (current === take) close()
+                }
+            }
         }
     }
 
     fun onNoteChanged(note: String) = uiStateFlow.update { it.copy(note = note) }
 
-    /** Keeps the report with the note. */
+    /** Keeps the report with the note. With the rest of the report still arriving, it waits for it, and the dialog says it is processing. */
     fun onSave() {
-        val shown = uiStateFlow.value.report() ?: return
-        val meta = store.meta(shown.id)
-        if (meta != null) store.writeMeta(meta.copy(note = uiStateFlow.value.note.trim()))
-        close()
+        val take = current ?: return
+        if (uiStateFlow.value.processing) return
+        if (take.reportReady) {
+            writeNote(take)
+            close()
+        } else {
+            take.saveRequested = true
+            uiStateFlow.update { it.copy(processing = true) }
+        }
     }
 
-    /** Deletes the report. */
+    /** Deletes the report. If it hasn't all arrived yet, it is deleted when it does. */
     fun onDiscard() {
-        uiStateFlow.value.report()?.let { store.delete(it.id) }
+        current?.let { abandon(it) }
         close()
     }
 
     /** Closes the dialog after a report that failed. */
-    fun onClose() = close()
+    fun onClose() {
+        current?.let { abandon(it) }
+        close()
+    }
 
-    private fun close() = uiStateFlow.update { WatchReportViewState(waiting = store.waiting().size) }
+    private fun abandon(take: Take) {
+        take.discarded = true
+        if (take.reportReady) store.delete(take.id)
+    }
 
-    private fun problemOf(folder: File): String? =
-        runCatching { WatchReport.fromJson(File(folder, WatchReport.FILE).readText()).screenshotProblem }.getOrNull()
+    private fun writeNote(take: Take) {
+        val meta = store.meta(take.id) ?: return
+        store.writeMeta(meta.copy(note = uiStateFlow.value.note.trim()))
+    }
+
+    private fun fail(take: Take, error: Throwable) {
+        if (current !== take || take.discarded) return
+        uiStateFlow.update { it.copy(processing = false, error = error.message ?: "The watch didn't send a report.") }
+    }
+
+    private fun close() {
+        current?.screenshotFile?.delete()
+        current = null
+        uiStateFlow.value = WatchReportViewState(waiting = store.waiting().size)
+    }
 
     /** The phone's side of the same moment: its copy of the round, what it tracks, the settings it sends, and the end of its debug log. */
     private suspend fun addPhoneState(folder: File) {

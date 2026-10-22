@@ -58,8 +58,8 @@ import kotlin.coroutines.resume
  * Debug builds only: answers **Screenshot the watch** on the phone. When the phone's request arrives
  * ([SyncPaths.DEBUG_REPORT_REQUEST]), the watch takes a picture of its screen and saves everything it knows that the screen came
  * from, as a [WatchReport]: the round, the player's position and tracking, GPS accuracy, compass, settings, bag, the aerial images,
- * what the screens published to [DebugUi], and the end of the debug log. It sends the lot to the phone as one zip over a Data Layer
- * channel ([SyncPaths.reportChannel]). Release builds have an empty version of this object.
+ * what the screens published to [DebugUi], and the end of the debug log. It sends the picture to the phone first, on its own
+ * ([SyncPaths.reportScreenshotChannel]), then the lot as one zip over a Data Layer channel ([SyncPaths.reportChannel]). Release builds have an empty version of this object.
  */
 object WatchReportCollector {
     private const val LOG_LINES = 300
@@ -115,7 +115,13 @@ object WatchReportCollector {
         scope.launch {
             DebugLog.log("Report") { "the phone asked for report $reportId" }
             runCatching {
-                val zip = build(app, reportId)
+                // The picture goes first, on its own, so the phone can show it while the rest is collected.
+                val captured = capture(app, reportId)
+                if (phoneNodeId.isNotEmpty()) {
+                    runCatching { sendScreenshot(app, phoneNodeId, reportId, captured) }
+                        .onFailure { DebugLog.log("Report") { "the screenshot of report $reportId couldn't be sent early: ${it.message}" } }
+                }
+                val zip = build(app, reportId, captured)
                 val sent = phoneNodeId.isNotEmpty() && runCatching { send(app, phoneNodeId, reportId, zip) }
                     .onFailure { DebugLog.log("Report") { "report $reportId couldn't be sent to the phone: ${it.message}" } }.isSuccess
                 if (!sent) keep(app, reportId, zip)
@@ -123,7 +129,10 @@ object WatchReportCollector {
         }
     }
 
-    private suspend fun build(context: Context, reportId: String): ByteArray {
+    /** The moment the report is about: the picture of the screen, or why there is none, and what the screens published at the same time. */
+    private class Captured(val takenAtMs: Long, val png: ByteArray?, val problem: String?, val ui: JsonObject, val appVisible: Boolean)
+
+    private suspend fun capture(context: Context, reportId: String): Captured {
         val parts = EntryPointAccessors.fromApplication(context, Parts::class.java)
         val now = System.currentTimeMillis()
         // One pulse says the request arrived. With the screen off, the watch waits a while for the player to raise their wrist.
@@ -137,6 +146,13 @@ object WatchReportCollector {
             val picture = if (activity == null) null to "the app was not on screen for ${VISIBLE_WAIT_MS / 1000} s after the request (the watch screen was off, or another app was showing)" else screenshot(activity)
             Triple(picture.first, picture.second, uiWithSimulation(parts))
         }
+        DebugLog.log("Report") { "report $reportId captured: screenshot=${png?.size ?: "none ($problem)"}" }
+        return Captured(now, png, problem, ui, appVisible = activity != null)
+    }
+
+    private suspend fun build(context: Context, reportId: String, captured: Captured): ByteArray {
+        val parts = EntryPointAccessors.fromApplication(context, Parts::class.java)
+        val (png, problem, ui) = Triple(captured.png, captured.problem, captured.ui)
         val session = parts.session().state.value
         val round = session.round
         val settings = parts.settings().settings.first()
@@ -155,9 +171,9 @@ object WatchReportCollector {
         val log = DebugLog.entries().take(LOG_LINES).asReversed()
         val report = WatchReport(
             id = reportId,
-            takenAtMs = now,
+            takenAtMs = captured.takenAtMs,
             app = "${BuildConfig.VERSION_NAME} debug",
-            device = device(context, appVisible = activity != null),
+            device = device(context, appVisible = captured.appVisible),
             settings = settings,
             session = ReportSession(
                 round = round?.let(RoundEngine::snapshot),
@@ -252,6 +268,19 @@ object WatchReportCollector {
         File(folder, "$reportId.zip").writeBytes(zip)
         folder.listFiles().orEmpty().sortedByDescending { it.lastModified() }.drop(KEEP_UNSENT).forEach { it.delete() }
         DebugLog.log("Report") { "report $reportId kept on the watch: files/watch-reports-unsent/$reportId.zip" }
+    }
+
+    private suspend fun sendScreenshot(context: Context, nodeId: String, reportId: String, captured: Captured) {
+        val picture = captured.png != null
+        val bytes = captured.png ?: (captured.problem ?: "the watch didn't say why").toByteArray()
+        val channels = Wearable.getChannelClient(context)
+        val channel = channels.openChannel(nodeId, SyncPaths.reportScreenshotChannel(reportId, bytes.size.toLong(), picture)).await()
+        try {
+            channels.getOutputStream(channel).await().use { it.write(bytes) }
+        } finally {
+            runCatching { channels.close(channel).await() }
+        }
+        DebugLog.log("Report") { "the screenshot of report $reportId sent to the phone (${bytes.size} bytes)" }
     }
 
     private suspend fun send(context: Context, nodeId: String, reportId: String, zip: ByteArray) {

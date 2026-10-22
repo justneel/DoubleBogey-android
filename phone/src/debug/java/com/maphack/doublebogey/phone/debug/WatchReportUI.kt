@@ -2,7 +2,19 @@ package com.maphack.doublebogey.phone.debug
 
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -34,13 +46,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.maphack.doublebogey.phone.Fail
 import com.maphack.doublebogey.phone.Loading
-import com.maphack.doublebogey.phone.Success
 
 /**
  * Debug builds only: the **Screenshot the watch** row of Settings > Debug builds, and the dialog that follows. The dialog shows the
- * watch's screen and a box for what is wrong with it. The report and the note stay on the phone for the computer to pull. Release
+ * watch's screen (a shimmer until it arrives) and a box for what is wrong with it. The report and the note stay on the phone for the computer to pull. Release
  * builds have an empty version of this row.
  */
 @Composable
@@ -123,49 +133,68 @@ private fun WatchReportRowContent(state: WatchReportViewState, actions: WatchRep
 
 @Composable
 private fun WatchReportDialogs(state: WatchReportViewState, actions: WatchReportActions) {
-    when (val report = state.report) {
-        is Loading -> AlertDialog(
-            onDismissRequest = {},
-            confirmButton = {},
-            title = { Text("Asking the watch") },
-            text = {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    CircularProgressIndicator(Modifier.size(28.dp))
-                    Text("The watch buzzes when it gets the request. Raise your wrist if its screen is off: the app has to be showing.")
-                }
-            },
-        )
-        is Fail -> AlertDialog(
+    if (!state.open) return
+    when {
+        state.error != null -> AlertDialog(
             onDismissRequest = actions.onClose,
             confirmButton = { TextButton(onClick = actions.onTake) { Text("Try again") } },
             dismissButton = { TextButton(onClick = actions.onClose) { Text("Close") } },
             title = { Text("No report") },
-            text = { Text(report.error.message ?: "The watch didn't send a report.") },
+            text = { Text(state.error) },
         )
-        is Success -> {
-            val shown = report()
-            val screenshot = remember(shown.screenshot) { shown.screenshot?.let { BitmapFactory.decodeFile(it.path) }?.asImageBitmap() }
+        state.processing -> AlertDialog(
+            onDismissRequest = {},
+            confirmButton = {},
+            title = { Text("Processing") },
+            text = {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    CircularProgressIndicator(Modifier.size(28.dp))
+                    Text("Your note is saved. Getting the rest of the logs from the watch.")
+                }
+            },
+        )
+        else -> {
+            val shown = state.screenshot()
+            val bitmap = remember(shown?.file) { shown?.file?.let { BitmapFactory.decodeFile(it.path) }?.asImageBitmap() }
+            val picture = when {
+                state.screenshot is Loading<*> -> WatchReportPicture.Waiting
+                bitmap != null -> WatchReportPicture.Shown(bitmap)
+                else -> WatchReportPicture.Missing(shown?.problem)
+            }
             AlertDialog(
                 // A report is kept or deleted on purpose, so a tap outside the dialog doesn't close it.
                 onDismissRequest = {},
                 confirmButton = { Button(onClick = actions.onSave) { Text("Save") } },
                 dismissButton = { TextButton(onClick = actions.onDiscard) { Text("Discard") } },
                 title = { Text("What is wrong?") },
-                text = { WatchReportForm(screenshot, shown.problem, state.note, actions.onNoteChanged) },
+                text = { WatchReportForm(picture, state.note, actions.onNoteChanged) },
             )
         }
-        else -> Unit
     }
+}
+
+/** What the form shows for the watch's screen. */
+sealed interface WatchReportPicture {
+    /** The watch hasn't sent it yet: a shimmering placeholder in its place. */
+    data object Waiting : WatchReportPicture
+
+    data class Shown(val bitmap: ImageBitmap) : WatchReportPicture
+
+    /** There is none, and [problem] says why when the watch did. */
+    data class Missing(val problem: String?) : WatchReportPicture
 }
 
 /** The watch's screen and the box for what is wrong with it. */
 @Composable
-fun WatchReportForm(screenshot: ImageBitmap?, problem: String?, note: String, onNoteChanged: (String) -> Unit) {
+fun WatchReportForm(picture: WatchReportPicture, note: String, onNoteChanged: (String) -> Unit) {
     Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (screenshot != null) {
-            Image(bitmap = screenshot, contentDescription = "The watch's screen", modifier = Modifier.fillMaxWidth())
-        } else {
-            Text("No screenshot: ${problem ?: "the watch didn't send one"}. Everything else was saved.", fontSize = 13.sp, color = MaterialTheme.colorScheme.error)
+        when (picture) {
+            WatchReportPicture.Waiting -> ShimmerBox(Modifier.fillMaxWidth().aspectRatio(1f))
+            is WatchReportPicture.Shown -> Image(bitmap = picture.bitmap, contentDescription = "The watch's screen", modifier = Modifier.fillMaxWidth())
+            is WatchReportPicture.Missing -> Text(
+                "No screenshot: ${picture.problem ?: "the watch didn't send one"}. Everything else is still saved.",
+                fontSize = 13.sp, color = MaterialTheme.colorScheme.error,
+            )
         }
         OutlinedTextField(
             value = note,
@@ -174,4 +203,31 @@ fun WatchReportForm(screenshot: ImageBitmap?, problem: String?, note: String, on
             label = { Text("Say what looks wrong, and what you expected") },
         )
     }
+}
+
+/** A grey block with a light band that sweeps across it, for something that is still on its way. */
+@Composable
+private fun ShimmerBox(modifier: Modifier) {
+    val base = MaterialTheme.colorScheme.surfaceVariant
+    val highlight = MaterialTheme.colorScheme.surface
+    val sweep by rememberInfiniteTransition(label = "shimmer").animateFloat(
+        initialValue = -1f,
+        targetValue = 2f,
+        animationSpec = infiniteRepeatable(tween(1_400, easing = LinearEasing)),
+        label = "sweep",
+    )
+    Box(
+        modifier
+            .clip(RoundedCornerShape(12.dp))
+            .drawBehind {
+                val x = size.width * sweep
+                drawRect(
+                    Brush.linearGradient(
+                        colors = listOf(base, highlight, base),
+                        start = Offset(x - size.width * 0.4f, 0f),
+                        end = Offset(x + size.width * 0.4f, size.height * 0.4f),
+                    ),
+                )
+            },
+    )
 }

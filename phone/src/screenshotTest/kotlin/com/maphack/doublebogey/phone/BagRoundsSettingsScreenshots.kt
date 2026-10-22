@@ -12,6 +12,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.unit.dp
 import com.maphack.doublebogey.phone.debug.WatchReportForm
+import com.maphack.doublebogey.phone.debug.WatchReportPicture
 import androidx.compose.ui.tooling.preview.Preview
 import com.android.tools.screenshot.PreviewTest
 import com.maphack.doublebogey.phone.bag.BagClub
@@ -188,7 +189,18 @@ private fun sampleWatchScreenshot(): ImageBitmap {
 fun WatchReportReview() {
     PhonePreview {
         Surface(Modifier.padding(16.dp)) {
-            WatchReportForm(sampleWatchScreenshot(), problem = null, note = "The 3W recommendation sits on top of the player dot.", onNoteChanged = {})
+            WatchReportForm(WatchReportPicture.Shown(sampleWatchScreenshot()), note = "The 3W recommendation sits on top of the player dot.", onNoteChanged = {})
+        }
+    }
+}
+
+@PreviewTest
+@Preview(name = "Screenshot the watch: waiting for the picture", device = PHONE)
+@Composable
+fun WatchReportWaiting() {
+    PhonePreview {
+        Surface(Modifier.padding(16.dp)) {
+            WatchReportForm(WatchReportPicture.Waiting, note = "The distance to the tee reads 31 but I am at the tee", onNoteChanged = {})
         }
     }
 }
@@ -199,7 +211,7 @@ fun WatchReportReview() {
 fun WatchReportNoScreenshot() {
     PhonePreview {
         Surface(Modifier.padding(16.dp)) {
-            WatchReportForm(null, problem = "the app was not on screen for 15 s after the request (the watch screen was off, or another app was showing)", note = "", onNoteChanged = {})
+            WatchReportForm(WatchReportPicture.Missing("the app was not on screen for 15 s after the request (the watch screen was off, or another app was showing)"), note = "", onNoteChanged = {})
         }
     }
 }

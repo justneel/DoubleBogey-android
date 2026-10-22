@@ -28,6 +28,11 @@
                 <action android:name="com.google.android.gms.wearable.CHANNEL_EVENT" />
                 <data android:scheme="wear" android:host="*" android:pathPrefix="/debug/report/" />
             </intent-filter>
+            <!-- The picture from that answer, sent first, on its own. -->
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.CHANNEL_EVENT" />
+                <data android:scheme="wear" android:host="*" android:pathPrefix="/debug/report-screenshot/" />
+            </intent-filter>
         </service>
     </application>
 </manifest>
