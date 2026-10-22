@@ -59,13 +59,16 @@ suspend fun readAsset(context: Context, item: DataItem, key: String): ByteArray?
 }
 
 /**
- * The items on the Data Layer whose path starts with [pathPrefix], from this device and from the paired one.
+ * The items on the Data Layer whose path starts with [pathPrefix], or is exactly it when [exact], from this device and from the paired one.
  * Use it when the app starts, to pick up items that arrived while it wasn't running.
  */
-suspend fun items(context: Context, pathPrefix: String): List<DataItem> {
-    val buffer = Wearable.getDataClient(context).getDataItems(pathUri(pathPrefix), DataClient.FILTER_PREFIX).await()
+suspend fun items(context: Context, pathPrefix: String, exact: Boolean = false): List<DataItem> {
+    val client = Wearable.getDataClient(context)
+    // An item at one path, such as /bag, wasn't found by a prefix query for that path (the watch's log shows 0 items every time while
+    // the item was there), so for one the whole list is read and filtered, which is small.
+    val buffer = if (exact) client.dataItems.await() else client.getDataItems(pathUri(pathPrefix), DataClient.FILTER_PREFIX).await()
     return try {
-        buffer.map { it.freeze() }
+        buffer.map { it.freeze() }.filter { !exact || it.uri.path == pathPrefix }
     } finally {
         buffer.release()
     }

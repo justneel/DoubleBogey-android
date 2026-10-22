@@ -159,7 +159,7 @@ class RoundViewModelTest {
         savedStateHandle = SavedStateHandle(mapOf<String, Any>(Routes.ARG_COURSE_ID to 7L, Routes.ARG_STARTING_HOLE to startingHole)),
         session = session,
         clubBagRepository = object : ClubBagRepository {
-            override val bag: Flow<ClubBag> = MutableStateFlow(bagInUse)
+            override val bag: Flow<ClubBag> = MutableStateFlow(bagInUse).also { bagFlow = it }
             override suspend fun save(bag: ClubBag) = Unit
         },
         clubDistancesRepository = object : ClubDistancesRepository {
@@ -700,6 +700,24 @@ class RoundViewModelTest {
 
     /** The bag the view model gets. A test can give it a club with swings. */
     private var bagInUse = ClubBag.Default
+
+    /** The view model's bag, so a test can change it after the round has started, as the phone does when its player edits the bag. */
+    private var bagFlow = MutableStateFlow(ClubBag.Default)
+
+    @Test
+    fun aSwingAddedToAClubOnThePhoneMidRoundIsAskedForRightAway() = runTest(dispatcher) {
+        val session = createSession(backgroundScope)
+        val viewModel = createViewModel(backgroundScope, session)
+        locations.emit(fix(tee))
+        viewModel.onAddShot()
+
+        // The phone's player adds swings to the pitching wedge after the watch has the round open.
+        val wedge = com.maphack.doublebogey.shared.club.Club("pw", "Pitching Wedge", "PW", 120).withSwing("Half swing", 80)
+        bagFlow.value = ClubBag(ClubBag.Default.clubs.map { if (it.id == "pw") wedge else it })
+        viewModel.onClubSelected("pw")
+
+        assertThat(viewModel.uiState.value.confirm?.step).isEqualTo(ConfirmStep.Swing)
+    }
 
     private fun withWedgeSwings() {
         val wedge = com.maphack.doublebogey.shared.club.Club("pw", "Pitching Wedge", "PW", 120).withSwing("Half swing", 80).withSwing("Mini swing", 40)

@@ -5,17 +5,17 @@ import com.maphack.doublebogey.wear.data.exercise.ExerciseRecorder
 import com.maphack.doublebogey.wear.data.exercise.ExerciseResults
 import com.maphack.doublebogey.wear.data.exercise.FileExerciseResults
 import com.maphack.doublebogey.wear.data.exercise.HealthServicesExerciseRecorder
-import com.maphack.doublebogey.wear.data.settings.DataStoreWatchSettingsRepository
+import com.maphack.doublebogey.wear.data.settings.InMemoryWatchSettingsRepository
 import com.maphack.doublebogey.wear.data.settings.WatchSettingsRepository
-import com.maphack.doublebogey.wear.data.bag.DataStoreClubBagRepository
+import com.maphack.doublebogey.wear.data.bag.InMemoryClubBagRepository
 import com.maphack.doublebogey.wear.data.club.ClubDistancesRepository
-import com.maphack.doublebogey.wear.data.club.DataStoreClubDistancesRepository
-import com.maphack.doublebogey.wear.data.course.LocalCourseRepository
+import com.maphack.doublebogey.wear.data.club.InMemoryClubDistancesRepository
+import com.maphack.doublebogey.wear.data.course.InMemoryCourseRepository
 import com.maphack.doublebogey.wear.data.course.CourseRepository
-import com.maphack.doublebogey.wear.data.imagery.FileImageryRepository
+import com.maphack.doublebogey.wear.data.imagery.InMemoryImageryRepository
 import com.maphack.doublebogey.wear.data.imagery.ImageryRepository
-import com.maphack.doublebogey.wear.data.round.FileInProgressRoundStore
-import com.maphack.doublebogey.wear.data.round.FileRoundRepository
+import com.maphack.doublebogey.wear.data.round.InMemoryInProgressRoundStore
+import com.maphack.doublebogey.wear.data.round.InMemoryRoundRepository
 import com.maphack.doublebogey.wear.data.round.InProgressRoundStore
 import com.maphack.doublebogey.wear.data.round.RoundRepository
 import com.maphack.doublebogey.wear.sync.DataLayerPhoneSync
@@ -29,19 +29,19 @@ import dagger.hilt.components.SingletonComponent
 @InstallIn(SingletonComponent::class)
 internal interface RepositoryModule {
     @Binds
-    fun courseRepository(impl: LocalCourseRepository): CourseRepository
+    fun courseRepository(impl: InMemoryCourseRepository): CourseRepository
 
     @Binds
-    fun imageryRepository(impl: FileImageryRepository): ImageryRepository
+    fun imageryRepository(impl: InMemoryImageryRepository): ImageryRepository
 
     @Binds
-    fun clubBagRepository(impl: DataStoreClubBagRepository): ClubBagRepository
+    fun clubBagRepository(impl: InMemoryClubBagRepository): ClubBagRepository
 
     @Binds
-    fun clubDistancesRepository(impl: DataStoreClubDistancesRepository): ClubDistancesRepository
+    fun clubDistancesRepository(impl: InMemoryClubDistancesRepository): ClubDistancesRepository
 
     @Binds
-    fun roundRepository(impl: FileRoundRepository): RoundRepository
+    fun roundRepository(impl: InMemoryRoundRepository): RoundRepository
 
     @Binds
     fun exerciseResults(impl: FileExerciseResults): ExerciseResults
@@ -53,8 +53,8 @@ internal interface RepositoryModule {
     fun phoneSync(impl: DataLayerPhoneSync): PhoneSync
 
     @Binds
-    fun inProgressRoundStore(impl: FileInProgressRoundStore): InProgressRoundStore
+    fun inProgressRoundStore(impl: InMemoryInProgressRoundStore): InProgressRoundStore
 
     @Binds
-    fun watchSettingsRepository(impl: DataStoreWatchSettingsRepository): WatchSettingsRepository
+    fun watchSettingsRepository(impl: InMemoryWatchSettingsRepository): WatchSettingsRepository
 }

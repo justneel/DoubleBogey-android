@@ -77,8 +77,13 @@ class WatchDataIngester @Inject constructor(
      */
     suspend fun ingestExisting() {
         DebugLog.log("Watch ingest") { "looking at what's already on the Data Layer" }
-        listOf(SyncPaths.COURSES_PREFIX, SyncPaths.IMAGERY_PREFIX, SyncPaths.BAG, SyncPaths.CLUB_STATS, SyncPaths.SETTINGS, SyncPaths.ROUND_COPIES_PREFIX).forEach { prefix ->
-            val found = runCatching { items(context, prefix) }
+        // The bag, the club distances and the settings are single items, found by their whole path. A prefix query finds none of them,
+        // so a change that arrived while the app was busy or stopped was lost for good.
+        listOf(
+            SyncPaths.COURSES_PREFIX to false, SyncPaths.IMAGERY_PREFIX to false, SyncPaths.BAG to true, SyncPaths.CLUB_STATS to true,
+            SyncPaths.SETTINGS to true, SyncPaths.ROUND_COPIES_PREFIX to false,
+        ).forEach { (prefix, exact) ->
+            val found = runCatching { items(context, prefix, exact) }
             DebugLog.log("Watch ingest") { "$prefix: " + found.fold({ "${it.size} items ${it.map { item -> item.uri.path }.take(6)}" }, { "couldn't read: $it" }) }
             found.getOrNull().orEmpty().forEach { item ->
                 val path = item.uri.path ?: return@forEach

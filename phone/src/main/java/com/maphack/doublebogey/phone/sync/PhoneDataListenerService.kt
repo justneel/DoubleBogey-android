@@ -15,7 +15,6 @@ import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -24,8 +23,6 @@ import javax.inject.Inject
 class PhoneDataListenerService : WearableListenerService() {
     @Inject
     lateinit var ingester: PhoneDataIngester
-
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     override fun onDataChanged(events: DataEventBuffer) {
         // The buffer is released when this method returns, so keep frozen copies of the items.
@@ -43,9 +40,10 @@ class PhoneDataListenerService : WearableListenerService() {
         WatchLogReceiver.onChannelOpened(this, channel)
         WatchReportReceiver.onChannelOpened(this, channel)
     }
-
-    override fun onDestroy() {
-        scope.cancel()
-        super.onDestroy()
-    }
 }
+
+/**
+ * Takes in what the watch sends. It outlives the listener service, which the system stops as soon as the callback returns: work
+ * tied to the service was cancelled halfway.
+ */
+private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)

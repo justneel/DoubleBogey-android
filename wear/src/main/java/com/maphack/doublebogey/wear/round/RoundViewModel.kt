@@ -35,6 +35,7 @@ import com.maphack.doublebogey.shared.scene.SceneFrame
 import com.maphack.doublebogey.wear.BuildConfig
 import com.maphack.doublebogey.wear.Routes
 import com.maphack.doublebogey.wear.data.bag.ClubBagRepository
+import com.maphack.doublebogey.wear.debug.DebugLog
 import com.maphack.doublebogey.wear.debug.DebugUi
 import com.maphack.doublebogey.wear.debug.SwingRecorder
 import com.maphack.doublebogey.wear.data.heading.HeadingSource
@@ -125,6 +126,13 @@ class RoundViewModel @Inject constructor(
         DebugUi.provide("roundViewModel") { debugState() }
         viewModelScope.launch {
             bag = clubBagRepository.bag.first()
+            // The phone sends the bag again when its player edits it, such as adding a swing to a club, so a round already on the
+            // screen follows it.
+            clubBagRepository.bag.drop(1).onEach {
+                DebugLog.log("Watch bag") { "the bag changed: ${it.clubs.size} clubs, ${it.clubs.sumOf { club -> club.swings.size }} swings" }
+                bag = it
+                publish()
+            }.launchIn(this)
             distances = clubDistancesRepository.distances.first()
             stats = distances.forSetting(playsLike)
             beginOrResume()
