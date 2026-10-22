@@ -33,6 +33,7 @@ import com.maphack.doublebogey.wear.haptics.Haptics
 import com.maphack.doublebogey.wear.service.RoundTrackingService
 import com.maphack.doublebogey.wear.sync.PhoneSync
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -329,7 +330,42 @@ class RoundSession @Inject constructor(
     fun addShot(clubId: String, rating: ShotRating, position: LatLng, timestampMs: Long, swingId: String? = null) =
         change { HoleTracker.addShot(it, clubId, rating, position, timestampMs, swingId) }
 
-    fun markOnGreen() = change { HoleTracker.markOnGreen(it) }
+    fun markOnGreen() {
+        val state = stateFlow.value
+        val round = state.round
+        val position = state.tracking.position
+        DebugLog.log("Watch green") {
+            "the player marked the green by hand (Save score) on hole ${round?.currentHole?.ref}: " +
+                (if (round != null && position != null) "${round.currentHole.distanceToGreenMeters(position).roundToInt()} m from the green" else "no position") +
+                ", GPS accuracy ${state.accuracyMeters ?: "unknown"} m, already on the green by GPS=${state.tracking.onGreen}"
+        }
+        change { HoleTracker.markOnGreen(it) }
+    }
+
+    private var lastGreenLogMs = 0L
+
+    /**
+     * Logs how far each GPS fix is from the green while the player is coming to it, every 5 s from 80 m out, and when a fix puts them
+     * on it, so a log can say whether the watch was close enough for the Save hole button (within [TrackingTuning.greenReachMeters] of
+     * the green) and how good the GPS was.
+     */
+    private fun logGreenApproach(fix: com.maphack.doublebogey.wear.data.location.PlayerLocation, wasOnGreen: Boolean) {
+        val state = stateFlow.value
+        val round = state.round ?: return
+        if (round.complete) return
+        val hole = round.currentHole
+        val meters = hole.distanceToGreenMeters(fix.position)
+        if (!wasOnGreen && state.tracking.onGreen) {
+            DebugLog.log("Watch green") { "reached the green by GPS on hole ${hole.ref}: ${meters.roundToInt()} m from it, accuracy ${fix.accuracyMeters} m" }
+            return
+        }
+        if (state.tracking.onGreen || meters > GREEN_LOG_RANGE_METERS || fix.timestampMs - lastGreenLogMs < GREEN_LOG_EVERY_MS) return
+        lastGreenLogMs = fix.timestampMs
+        DebugLog.log("Watch green") {
+            "hole ${hole.ref}: ${meters.roundToInt()} m from the green, accuracy ${fix.accuracyMeters} m, needs ${tuning.greenReachMeters.roundToInt()} m " +
+                "(greenFromGps=${tuning.greenFromGps}, mapped green=${hole.green != null})"
+        }
+    }
 
     /** Says the player is at the tee, when GPS doesn't. The watch buzzes once, so the player knows it counted. */
     fun markAtTee() {
@@ -416,7 +452,9 @@ class RoundSession @Inject constructor(
                 }
                 positionHistory.add(fix.timestampMs, fix.position)
                 stateFlow.update { it.copy(hasGpsFix = true, accuracyMeters = fix.accuracyMeters) }
+                val wasOnGreen = stateFlow.value.tracking.onGreen
                 change { HoleTracker.onPosition(it, fix.position) }
+                logGreenApproach(fix, wasOnGreen)
             }
             .catch { error -> stateFlow.update { it.copy(error = error.message) } }
             .launchIn(scope)
@@ -542,4 +580,10 @@ class RoundSession @Inject constructor(
 
     private var lastSavedSnapshot: RoundSnapshot? = null
     private var lastPublished: RoundSnapshot? = null
+
+    private companion object {
+        /** From this far from the green, in meters, each fix near it is logged, at most once every [GREEN_LOG_EVERY_MS]. */
+        const val GREEN_LOG_RANGE_METERS = 80.0
+        const val GREEN_LOG_EVERY_MS = 5_000L
+    }
 }

@@ -2,6 +2,7 @@ package com.maphack.doublebogey.wear.round
 
 import com.maphack.doublebogey.wear.start.LoadingUI
 import com.maphack.doublebogey.wear.BuildConfig
+import com.maphack.doublebogey.wear.debug.DebugLog
 import com.maphack.doublebogey.wear.debug.DebugLogUI
 import com.maphack.doublebogey.wear.debug.DebugUi
 import androidx.activity.compose.BackHandler
@@ -23,6 +24,7 @@ import androidx.wear.compose.foundation.pager.HorizontalPager
 import androidx.wear.compose.foundation.pager.rememberPagerState
 import androidx.wear.compose.material3.HorizontalPagerScaffold
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -103,6 +105,16 @@ class RoundUI(
                 put("confirmingFinish", confirmingFinish)
             }
         }
+        // Where the player is in the screens, for the debug log: which page they swiped to and which screen is on top.
+        LaunchedEffect(pagerState) {
+            snapshotFlow { pagerState.settledPage }.collect { page ->
+                DebugLog.log("Watch UI") { "page: ${when (page) { PAGE_HOLES -> "holes"; PAGE_ACTIONS -> "actions"; else -> "map" }} | ${state.screenSummary}" }
+            }
+        }
+        LaunchedEffect(overlay) { if (overlay != Overlay.None) DebugLog.log("Watch UI") { "screen on top: ${overlay.name} | ${state.screenSummary}" } }
+        LaunchedEffect(editing) { editing?.let { hole -> DebugLog.log("Watch UI") { "fixing the score of hole $hole" } } }
+        LaunchedEffect(confirmingFinish) { if (confirmingFinish) DebugLog.log("Watch UI") { "asked to confirm Finish tracking" } }
+
         // Saving the hole moves to the next one, so the saving screen is done, and the map is what to look at.
         LaunchedEffect(state.holeRef) {
             if (overlay == Overlay.Save) overlay = Overlay.None
@@ -206,18 +218,34 @@ class RoundUI(
                                                 viewModel.onAddUntrackedShot()
                                                 showMap()
                                             },
-                                            onAddPenalty = { overlay = Overlay.Penalty },
+                                            onAddPenalty = {
+                                                DebugLog.log("Watch UI") { "player: opened Add penalty strokes" }
+                                                overlay = Overlay.Penalty
+                                            },
                                             onSaveScore = {
                                                 viewModel.onMarkOnGreen()
                                                 overlay = Overlay.Save
                                             },
-                                            onFinishTracking = { confirmingFinish = true }.takeIf { state.canMarkBall },
+                                            onFinishTracking = {
+                                                DebugLog.log("Watch UI") { "player: tapped Finish tracking (actions page) | ${state.screenSummary}" }
+                                                confirmingFinish = true
+                                            }.takeIf { state.canMarkBall },
                                             onOpenDebugLog = { overlay = Overlay.DebugLog }.takeIf { BuildConfig.DEBUG },
                                         ),
                                         timeText = {},
                                     )
                                 }
-                                else -> MapOverlay(state, mapController, onSaveHole = { overlay = Overlay.Save }, onFinishTracking = { confirmingFinish = true })
+                                else -> MapOverlay(
+                                    state, mapController,
+                                    onSaveHole = {
+                                        DebugLog.log("Watch UI") { "player: tapped Save hole (on the map) | ${state.screenSummary}" }
+                                        overlay = Overlay.Save
+                                    },
+                                    onFinishTracking = {
+                                        DebugLog.log("Watch UI") { "player: tapped Finish tracking (on the map) | ${state.screenSummary}" }
+                                        confirmingFinish = true
+                                    },
+                                )
                             }
                         }
                     }

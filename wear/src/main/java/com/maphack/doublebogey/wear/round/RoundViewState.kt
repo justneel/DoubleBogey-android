@@ -138,6 +138,29 @@ data class RoundViewState(
     /** The stroke the player is about to hit. */
     val strokeNumber: Int get() = shots + untrackedShots + 1
 
+    /**
+     * What the player can see and press on the map page, as one line for the debug log: the hole, the shot, the distance to the pin,
+     * and the button along the bottom (Finish tracking, Save hole, or none) with what decides it. Logged when it changes, so a log
+     * shows why a button was or wasn't there.
+     */
+    val screenSummary: String
+        get() {
+            val screen = when {
+                loading -> "loading"
+                roundComplete -> "round over"
+                confirm != null -> "shot confirmation, step ${confirm.step}"
+                nextTee != null -> "walk to tee ${nextTee.scene.yardsToTee} yd"
+                else -> "map"
+            }
+            val button = when {
+                canMarkBall -> "Finish tracking"
+                onGreen -> "Save hole"
+                else -> "none"
+            }
+            return "hole $holeRef | $screen | shot $strokeNumber | pin ${yardsToPin ?: "?"} yd | bottom button: $button " +
+                "(onGreen=$onGreen canMarkBall=$canMarkBall closeToGreen=$closeToGreen) | recommended=${recommendedClub ?: "none"} | gps=${if (hasGpsFix) "yes" else "no"}"
+        }
+
     /** The scorecard's yardage, until the first shot is taken: at the tee, that is what the player wants to know. */
     val cardYardsAtTee: Int? get() = cardYards.takeIf { shots == 0 }
 }

@@ -137,6 +137,7 @@ class RoundViewModel @Inject constructor(
             stats = distances.forSetting(playsLike)
             beginOrResume()
             session.state.onEach { publish() }.launchIn(this)
+            uiStateFlow.onEach { logScreen(it) }.launchIn(this)
             // The phone sends new distances after each round it saves or deletes.
             clubDistancesRepository.distances.drop(1).onEach {
                 distances = it
@@ -214,7 +215,21 @@ class RoundViewModel @Inject constructor(
      * Moves on to the swing, for a club with swings, and then to rating the hit. When the phone's Settings turn rating off, the last
      * step is a screen that shows the club and asks to save the shot as a good hit, so a mis-hit can still be caught.
      */
+    /** Logs something the player did, with what the screen showed at the time. */
+    private fun tapped(what: String) = DebugLog.log("Watch UI") { "player: $what | ${uiStateFlow.value.screenSummary}" }
+
+    private var lastLoggedSummary: String? = null
+
+    /** Logs what the map page shows whenever it changes, so the log can say why a button was or wasn't on screen. */
+    private fun logScreen(state: RoundViewState) {
+        val summary = state.screenSummary
+        if (summary == lastLoggedSummary) return
+        lastLoggedSummary = summary
+        DebugLog.log("Watch UI") { "screen: $summary" }
+    }
+
     fun onClubSelected(clubId: String) {
+        tapped("chose club $clubId")
         selectedSwingId = null
         // A club with swings asks which one before anything else.
         if (bag.find(clubId)?.swings?.isNotEmpty() == true) {
@@ -234,12 +249,14 @@ class RoundViewModel @Inject constructor(
 
     /** Picks how the club was swung. Null is a full swing. Then the hit is rated, or, with rating off, the shot is confirmed. */
     fun onSwingSelected(swingId: String?) {
+        tapped("chose swing ${swingId ?: "full"}")
         selectedSwingId = swingId
         confirmStep = ConfirmStep.Rating
         publish()
     }
 
     fun onShotRated(rating: ShotRating) {
+        tapped("rated the hit $rating")
         val clubId = selectedClubId ?: return
         confirm(clubId, rating, selectedSwingId)
     }
@@ -261,6 +278,7 @@ class RoundViewModel @Inject constructor(
 
     /** Backs out of rating to choose the swing again, or of choosing the swing, or of rating a club with no swings, to choose a different club. */
     fun onBackToClubs() {
+        tapped("went back to the clubs")
         val hasSwings = bag.find(selectedClubId ?: "")?.swings?.isNotEmpty() == true
         if (confirmStep == ConfirmStep.Rating && hasSwings) {
             confirmStep = ConfirmStep.Swing
@@ -275,6 +293,7 @@ class RoundViewModel @Inject constructor(
     }
 
     fun onNotAShot() {
+        tapped("said it was not a shot")
         if (manualSwing == null) SwingRecorder.label("false_positive", pendingSwingAt())
         if (manualSwing != null) manualSwing = null else session.discardPending()
         resetConfirmation()
@@ -285,6 +304,7 @@ class RoundViewModel @Inject constructor(
 
     /** For a swing the watch missed. The round only changes once the player picks a club. */
     fun onAddShot() {
+        tapped("Add shot")
         val position = session.state.value.tracking.position ?: return
         manualSwing = PendingSwing(position, System.currentTimeMillis())
         // A swing detected while the club is being chosen would stack another choice behind this one.
@@ -304,25 +324,46 @@ class RoundViewModel @Inject constructor(
 
     // --- Green and next hole ---
 
-    fun onMarkOnGreen() = session.markOnGreen()
+    fun onMarkOnGreen() {
+        tapped("Save score (on the actions page)")
+        session.markOnGreen()
+    }
 
     /** The player says they are at the tee, which ends the walk to it. */
-    fun onAtTee() = session.markAtTee()
+    fun onAtTee() {
+        tapped("I'm at the tee")
+        session.markAtTee()
+    }
 
     /** Saves the hole. [strokeAdjustment] is the shots the player added to, or took off, the ones the watch recorded. */
-    fun onPuttsConfirmed(putts: Int, strokeAdjustment: Int? = null, penalties: Int? = null) = session.finishHole(putts, strokeAdjustment, penalties)
+    fun onPuttsConfirmed(putts: Int, strokeAdjustment: Int? = null, penalties: Int? = null) {
+        tapped("saved the hole: $putts putts, shots adjusted by ${strokeAdjustment ?: "untracked"}, ${penalties ?: "kept"} penalties")
+        session.finishHole(putts, strokeAdjustment, penalties)
+    }
 
     /** Adds penalty strokes to the hole in play. They show on the map and are scored with the hole. */
     /** The player took a shot that wasn't tracked: it counts as a stroke, with no club or position. */
-    fun onAddUntrackedShot() = session.addUntrackedShot()
+    fun onAddUntrackedShot() {
+        tapped("Add untracked shot")
+        session.addUntrackedShot()
+    }
 
-    fun onAddPenaltyStrokes(count: Int) = session.addPenaltyStrokes(count)
+    fun onAddPenaltyStrokes(count: Int) {
+        tapped("added $count penalty strokes")
+        session.addPenaltyStrokes(count)
+    }
 
     /** Makes a later hole the hole in play, for a player who is further along than the round thinks. The holes between stay unscored. */
-    fun onGoToHole(holeRef: Int) = session.goToHole(holeRef)
+    fun onGoToHole(holeRef: Int) {
+        tapped("chose hole $holeRef from the holes page")
+        session.goToHole(holeRef)
+    }
 
     /** Sets the score of an earlier hole, or enters one that was skipped. */
-    fun onEditScore(holeRef: Int, shots: Int, putts: Int, penalties: Int? = null) = session.editHoleScore(holeRef, shots, putts, penalties)
+    fun onEditScore(holeRef: Int, shots: Int, putts: Int, penalties: Int? = null) {
+        tapped("fixed the score of hole $holeRef: $shots shots, $putts putts")
+        session.editHoleScore(holeRef, shots, putts, penalties)
+    }
 
     /** Called once the summary has been shown. */
     fun onSummaryShown() = session.acknowledgeFinished()
@@ -591,7 +632,10 @@ class RoundViewModel @Inject constructor(
     }
 
     /** Says the last shot ended where the player stands. */
-    fun onBallHere() = session.markBallHere()
+    fun onBallHere() {
+        tapped("Finish tracking (ball is here)")
+        session.markBallHere()
+    }
 
     /** Loads the images of the hole being played and the next one, whenever those holes change. */
     private fun loadImagery(state: RoundState) {
