@@ -69,6 +69,8 @@ fun HolesPageUI(rows: List<ScorecardRow>, onSelect: (ScorecardRow) -> Unit, time
 
 /** What the player can do from the page to the right of the map. */
 data class RoundActions(
+    /** Says the player is at the tee. Null unless the map is still showing the walk to it. */
+    val onAtTee: (() -> Unit)? = null,
     val onAddShot: () -> Unit,
     /** Opens the screen that adds penalty strokes to the hole. */
     val onAddPenalty: () -> Unit,
@@ -86,6 +88,7 @@ fun ActionsPageUI(actions: RoundActions, timeText: @Composable () -> Unit = { Ti
     ScreenScaffold(scrollState = listState, timeText = timeText) { contentPadding ->
         TransformingLazyColumn(state = listState, contentPadding = contentPadding) {
             item { ListHeader { Text(stringResource(R.string.actions_title)) } }
+            actions.onAtTee?.let { atTee -> item { ActionButton(R.string.action_at_tee, atTee) } }
             item { ActionButton(R.string.action_add_shot, actions.onAddShot) }
             item { ActionButton(R.string.action_add_penalty, actions.onAddPenalty) }
             item { ActionButton(R.string.action_save_score, actions.onSaveScore) }

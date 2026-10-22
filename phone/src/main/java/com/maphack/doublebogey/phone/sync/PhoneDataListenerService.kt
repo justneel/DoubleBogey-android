@@ -6,6 +6,7 @@ import com.google.android.gms.wearable.DataEventBuffer
 import com.google.android.gms.wearable.MessageEvent
 import com.maphack.doublebogey.phone.debug.SensorLogReceiver
 import com.maphack.doublebogey.phone.debug.SwingDataLog
+import com.maphack.doublebogey.phone.debug.WatchLogReceiver
 import com.maphack.doublebogey.phone.debug.WatchReportReceiver
 import com.google.android.gms.wearable.ChannelClient
 import com.maphack.doublebogey.shared.sync.SyncPaths
@@ -39,6 +40,7 @@ class PhoneDataListenerService : WearableListenerService() {
 
     override fun onChannelOpened(channel: ChannelClient.Channel) {
         SensorLogReceiver.onChannelOpened(this, channel)
+        WatchLogReceiver.onChannelOpened(this, channel)
         WatchReportReceiver.onChannelOpened(this, channel)
     }
 

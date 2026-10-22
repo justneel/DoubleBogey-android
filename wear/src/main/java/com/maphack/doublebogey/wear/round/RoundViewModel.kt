@@ -100,7 +100,6 @@ class RoundViewModel @Inject constructor(
     /** A spot the player tapped to measure to, and the hole it was tapped on. */
     private var target: LatLng? = null
     private var targetHoleRef: Int? = null
-    private var arrivedAtTeeOf: Int? = null
     private var backdropFor: Long? = null
     private var rateHits = true
     private var recommendClub = true
@@ -299,6 +298,9 @@ class RoundViewModel @Inject constructor(
 
     fun onMarkOnGreen() = session.markOnGreen()
 
+    /** The player says they are at the tee, which ends the walk to it. */
+    fun onAtTee() = session.markAtTee()
+
     /** Saves the hole. [strokeAdjustment] is the shots the player added to, or took off, the ones the watch recorded. */
     fun onPuttsConfirmed(putts: Int, strokeAdjustment: Int = 0, penalties: Int? = null) = session.finishHole(putts, strokeAdjustment, penalties)
 
@@ -387,7 +389,6 @@ class RoundViewModel @Inject constructor(
             put("lastHoleRef", lastHoleRef)
             put("measureTarget", target?.let { buildJsonObject { put("lat", it.lat); put("lon", it.lon) } } ?: JsonNull)
             put("measureTargetHoleRef", targetHoleRef)
-            put("arrivedAtTeeOf", arrivedAtTeeOf)
             put("magneticHeading", magneticHeading)
             put("facingWalkedCourse", facingTracker.walkedCourse)
             put("facingCompassWhileWalking", facingTracker.compassWhileWalking)
@@ -631,10 +632,7 @@ class RoundViewModel @Inject constructor(
     private fun buildNextTee(state: RoundState, tracking: HoleTracking, accuracyMeters: Float?): NextTeeState? {
         val position = tracking.position ?: return null
         val hole = state.currentHole
-        if (!state.complete && !tracking.onGreen && Geo.distanceMeters(position, WalkLayout.teePoint(hole, position)) <= tuning.arriveAtTeeMeters) {
-            arrivedAtTeeOf = hole.ref
-        }
-        if (arrivedAtTeeOf == hole.ref || !HoleTracker.isWalkingToTee(LiveRound(state, tracking, tuning))) {
+        if (!HoleTracker.isWalkingToTee(LiveRound(state, tracking, tuning))) {
             // Not walking to a tee: the next walk starts from what its own track says, not from the last one's direction.
             facingTracker.reset()
             return null

@@ -5,14 +5,21 @@ import java.io.FileOutputStream
 import java.io.InputStream
 
 /**
- * The phone's copy of the watch's sensor log (debug builds): one file, `sensor-log.jsonl`, that only ever grows. The watch sends it a
+ * The phone's copy of a log the watch streams (debug builds): the sensor log, one file, `sensor-log.jsonl`, that only ever grows, or the
+ * watch's debug log (see [WatchLogStore]). The watch sends it a
  * finished segment at a time. [save] adds a segment to the end of the file and notes its name, so a segment that arrives
  * twice, because the phone's answer didn't reach the watch, is added once. A marker line before each segment says which one it is.
  */
-class SensorLogStore(private val directory: File, private val nowMs: () -> Long = System::currentTimeMillis) {
-    private val log get() = File(directory, "sensor-log.jsonl")
-    private val index get() = File(directory, "sensor-log-segments.txt")
-    private val incoming get() = File(directory, "sensor-log-incoming.tmp")
+class SensorLogStore(
+    private val directory: File,
+    private val nowMs: () -> Long = System::currentTimeMillis,
+    logName: String = "sensor-log.jsonl",
+    indexName: String = "sensor-log-segments.txt",
+    private val marker: (name: String, nowMs: Long) -> String = { name, now -> "[\"m\",$now,\"segment\",\"$name\"]" },
+) {
+    private val log = File(directory, logName)
+    private val index = File(directory, indexName)
+    private val incoming = File(directory, "$logName.incoming.tmp")
 
     /**
      * Adds the segment [name] from [input], which should hold [expectedBytes], to the log, and writes it to disk before
@@ -34,7 +41,7 @@ class SensorLogStore(private val directory: File, private val nowMs: () -> Long 
             return false
         }
         FileOutputStream(log, true).use { out ->
-            out.write("[\"m\",${nowMs()},\"segment\",\"$name\"]\n".toByteArray())
+            out.write((marker(name, nowMs()) + "\n").toByteArray())
             incoming.inputStream().use { it.copyTo(out) }
             out.fd.sync()
         }
@@ -43,3 +50,11 @@ class SensorLogStore(private val directory: File, private val nowMs: () -> Long 
         return true
     }
 }
+
+/** The phone's copy of the watch's debug log: `watch-debug.log`, plain lines like the watch's own `debug.log`, with a marker line before each segment. */
+fun WatchLogStore(directory: File, nowMs: () -> Long = System::currentTimeMillis) = SensorLogStore(
+    directory, nowMs,
+    logName = "watch-debug.log",
+    indexName = "watch-debug-segments.txt",
+    marker = { name, now -> "---- segment $name received ${java.text.SimpleDateFormat("MM-dd HH:mm:ss", java.util.Locale.US).format(java.util.Date(now))} ----" },
+)

@@ -41,6 +41,7 @@
     <string name="penalty_on_map">Penalty +%1$d</string>
     <string name="finish_tracking_title">Finish tracking?</string>
     <string name="finish_tracking_message">Your last shot ends here. Putts start from this spot.</string>
+    <string name="action_at_tee">I\'m at the tee</string>
     <string name="action_finish_tracking">Finish tracking</string>
     <string name="action_debug_log">Debug log</string>
     <plurals name="scorecard_through">

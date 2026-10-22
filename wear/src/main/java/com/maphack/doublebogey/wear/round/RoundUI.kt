@@ -193,6 +193,11 @@ class RoundUI(
                                 PAGE_ACTIONS -> Box(Modifier.fillMaxSize().background(PAGE_SCRIM)) {
                                     ActionsPageUI(
                                         RoundActions(
+                                            // Only while the map is still guiding the player to the tee.
+                                            onAtTee = {
+                                                viewModel.onAtTee()
+                                                showMap()
+                                            }.takeIf { state.nextTee != null },
                                             onAddShot = {
                                                 viewModel.onAddShot()
                                                 showMap()

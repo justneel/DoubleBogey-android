@@ -331,6 +331,12 @@ class RoundSession @Inject constructor(
 
     fun markOnGreen() = change { HoleTracker.markOnGreen(it) }
 
+    /** Says the player is at the tee, when GPS doesn't. The watch buzzes once, so the player knows it counted. */
+    fun markAtTee() {
+        change { HoleTracker.markAtTee(it) }
+        haptics.saved()
+    }
+
     /** Says the last shot ended where the player stands. */
     /** Says the last shot ended where the player stands. The watch buzzes once, so the player knows it counted. */
     fun markBallHere() {

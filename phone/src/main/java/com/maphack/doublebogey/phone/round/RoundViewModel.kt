@@ -95,7 +95,6 @@ class RoundViewModel @Inject constructor(
     private var greenPanelHidden = true
     private var openPanelOnGreen = false
     private var lastOnGreen: Boolean? = null
-    private var arrivedAtTeeOf: Int? = null
     private var accuracyMeters: Float? = null
     /** The compass heading, and whether it points to magnetic north. Null until the compass reports one. */
     private var compass: CompassHeading? = null
@@ -234,7 +233,7 @@ class RoundViewModel @Inject constructor(
      * GPS that wanders a little farther doesn't bring the way back.
      */
     private fun isWalkingToTee(round: RoundState, tracking: HoleTracking): Boolean =
-        arrivedAtTeeOf != round.currentHole.ref && HoleTracker.isWalkingToTee(LiveRound(round, tracking, tuning))
+        HoleTracker.isWalkingToTee(LiveRound(round, tracking, tuning))
 
     // --- Measuring on the map ---
 
@@ -474,7 +473,6 @@ class RoundViewModel @Inject constructor(
         // A new hole starts with a clean slate: the map follows the player, and nothing is half-confirmed.
         if (lastPlayedHoleRef != playing.ref) {
             lastPlayedHoleRef = playing.ref
-            arrivedAtTeeOf = null
             viewedHoleRef = null
             putts = null
             strokeAdjustment = 0
@@ -483,14 +481,9 @@ class RoundViewModel @Inject constructor(
             selectedClubId = null
             manualSwing = null
         }
-        // Standing at the tee ends the walk to it for this hole.
+        // Standing at the tee ends the walk to it for this hole (HoleTracking.atTee).
         val tracking = sessionState.tracking
         val position = tracking.position
-        if (position != null && !round.complete && !tracking.onGreen &&
-            Geo.distanceMeters(position, WalkLayout.teePoint(playing, position)) <= tuning.arriveAtTeeMeters
-        ) {
-            arrivedAtTeeOf = playing.ref
-        }
         val walking = isWalkingToTee(round, tracking)
         // Reaching the green doesn't open the panel. It opens when the player taps Save score or Save hole.
         if (tracking.onGreen != lastOnGreen) {

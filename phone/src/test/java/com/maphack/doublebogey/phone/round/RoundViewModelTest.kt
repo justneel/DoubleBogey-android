@@ -964,12 +964,12 @@ class RoundViewModelTest {
         val viewModel = createViewModel()
         assertThat(viewModel.uiState.value.walkingToTee).isTrue()
 
-        track { it.copy(position = course.holes[1].tee) }
+        updateLive { HoleTracker.onPosition(it, course.holes[1].tee) }
         assertThat(viewModel.uiState.value.walkingToTee).isFalse()
         assertThat(viewModel.uiState.value.holeRef).isEqualTo(2)
 
         // GPS wanders 40 m off. The player has been at the tee, so the way to it doesn't come back.
-        track { it.copy(position = north(course.holes[1].tee, 40.0)) }
+        updateLive { HoleTracker.onPosition(it, north(course.holes[1].tee, 40.0)) }
         assertThat(viewModel.uiState.value.walkingToTee).isFalse()
     }
 

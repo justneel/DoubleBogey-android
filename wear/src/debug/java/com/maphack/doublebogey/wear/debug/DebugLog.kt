@@ -12,6 +12,8 @@ import java.util.Locale
  * A log for finding out what the app and the other device did, kept in debug builds only. Each line goes to Logcat
  * under the tag [TAG], to a ring buffer the debug screen shows, and to `files/debug.log`, which stays across runs.
  *
+ * Each line also goes to the phone ([WatchLogStream]), which keeps it in `files/watch-debug.log`.
+ *
  * Read it from a computer with `adb logcat -s GolfDebug`, or `adb shell run-as com.maphack.doublebogey cat files/debug.log`.
  * Release builds have an empty version of this object, so nothing is kept and no message is even built.
  */
@@ -46,6 +48,7 @@ object DebugLog {
         }
         runCatching { file?.appendText(line + "\n") }
         SensorLog.event(source, message)
+        WatchLogStream.add(source, line)
     }
 
     /** The lines kept in memory, newest first. */

@@ -23,6 +23,11 @@
                 <action android:name="com.google.android.gms.wearable.CHANNEL_EVENT" />
                 <data android:scheme="wear" android:host="*" android:pathPrefix="/debug/sensor-log/" />
             </intent-filter>
+            <!-- The watch's debug log, a segment at a time, all the time. See WatchLogReceiver. -->
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.CHANNEL_EVENT" />
+                <data android:scheme="wear" android:host="*" android:pathPrefix="/debug/watch-log/" />
+            </intent-filter>
             <!-- The watch's answer to Screenshot the watch: a zip with the screenshot and its state. See WatchReportReceiver. -->
             <intent-filter>
                 <action android:name="com.google.android.gms.wearable.CHANNEL_EVENT" />

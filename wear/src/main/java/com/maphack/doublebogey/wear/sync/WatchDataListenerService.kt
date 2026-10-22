@@ -2,6 +2,7 @@ package com.maphack.doublebogey.wear.sync
 
 import com.maphack.doublebogey.wear.debug.DebugLog
 import com.maphack.doublebogey.wear.debug.SensorLog
+import com.maphack.doublebogey.wear.debug.WatchLogStream
 import com.maphack.doublebogey.wear.debug.WatchReportCollector
 import com.google.android.gms.wearable.DataEvent
 import com.google.android.gms.wearable.DataEventBuffer
@@ -41,6 +42,7 @@ class WatchDataListenerService : WearableListenerService() {
 
     override fun onMessageReceived(event: MessageEvent) {
         // The phone has the sensor log segment named in the message: debug builds can delete their copy.
+        if (event.path == SyncPaths.DEBUG_WATCH_LOG_SAVED) WatchLogStream.onSavedByPhone(String(event.data))
         if (event.path == SyncPaths.DEBUG_SENSOR_LOG_SAVED) {
             SensorLog.onSavedByPhone(String(event.data))
             return
