@@ -45,6 +45,7 @@ import com.maphack.doublebogey.wear.data.sim.SimulationController
 import com.maphack.doublebogey.wear.data.sim.SimulationMode
 import com.maphack.doublebogey.wear.round.session.RoundSession
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -321,7 +322,24 @@ class RoundViewModel @Inject constructor(
         if (previous != null && abs(Geo.angleDeltaDegrees(previous.toDouble(), heading.toDouble())) < HEADING_NOISE_DEGREES) return
         magneticHeading = heading
         DebugUi.record("compass") { buildJsonObject { put("atMs", System.currentTimeMillis()); put("magneticDegrees", heading) } }
-        if (uiStateFlow.value.nextTee != null) publish()
+        if (uiStateFlow.value.nextTee != null) {
+            publish()
+            if (facingTracker.hasPendingTurn) askAgainAfterTurnSettles()
+        }
+    }
+
+    private var turnCheck: Job? = null
+
+    /** A turn is followed only once it has held still, and a steady compass sends no new readings, so look again when it could have. */
+    private fun askAgainAfterTurnSettles() {
+        if (turnCheck?.isActive == true) return
+        turnCheck = viewModelScope.launch {
+            while (true) {
+                delay(FacingTracker.STEADY_MS + 100)
+                if (uiStateFlow.value.nextTee != null) publish()
+                if (!facingTracker.hasPendingTurn) break
+            }
+        }
     }
 
     /** The last few seconds of GPS fixes, for the way the player is walking. */
@@ -347,7 +365,7 @@ class RoundViewModel @Inject constructor(
             val declination = GeomagneticField(position.lat.toFloat(), position.lon.toFloat(), 0f, System.currentTimeMillis()).declination
             ((magnetic + declination + 360f) % 360f).toDouble()
         }
-        return facingTracker.facing(CourseOverGround.bearingDegrees(recentFixes.toList()), compass)
+        return facingTracker.facing(CourseOverGround.bearingDegrees(recentFixes.toList()), compass, System.currentTimeMillis())
     }
 
     override fun onCleared() {

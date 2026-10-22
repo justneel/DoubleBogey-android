@@ -100,25 +100,14 @@ fun WalkMap(
             scale, density, textUnits = 13f,
         )
 
-        // The way the player faces. With a compass, the map turns with the player, so this always points up.
-        if (scene.turnDegrees != null) {
-            val reach = 30f * scale
-            val spread = reach * 0.36f
-            val cone = Path().apply {
-                moveTo(player.x, player.y)
-                lineTo(player.x - spread, player.y - reach)
-                lineTo(player.x + spread, player.y - reach)
-                close()
-            }
-            drawPath(cone, GolfColors.Player.copy(alpha = 0.32f))
-        }
+        // The way the player faces, when it's known. The map keeps the tee up, so the cone turns instead.
+        scene.facingDegrees?.let { drawFacingCone(player, it.toFloat(), scale) }
 
         drawCircle(Color.Black.copy(alpha = 0.35f), radius = 6.5f * scale, center = dot)
         drawCircle(Color.White, radius = 4.6f * scale, center = dot)
         drawCircle(GolfColors.Accent, radius = 4.6f * scale, center = dot, style = Stroke(1.8f * scale))
 
-        // The player, with the GPS uncertainty around them.
-        drawCircle(GolfColors.Player.copy(alpha = 0.28f), radius = scene.accuracyRadius.toFloat() * scale, center = player)
+        // The player. The GPS uncertainty isn't drawn here: the cone is the only thing around the dot.
         drawCircle(Color.White, radius = 4.5f * scale, center = player)
         drawCircle(Color(0xFF2F7BD6), radius = 4.5f * scale, center = player, style = Stroke(2f * scale))
     }

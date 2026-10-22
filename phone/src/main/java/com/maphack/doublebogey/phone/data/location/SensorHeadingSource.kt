@@ -5,6 +5,7 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import com.maphack.doublebogey.shared.geo.HeadingSmoother
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -31,6 +32,7 @@ class SensorHeadingSource @Inject constructor(
         val matrix = FloatArray(9)
         val remapped = FloatArray(9)
         val orientation = FloatArray(3)
+        val smoother = HeadingSmoother()
         val listener = object : SensorEventListener {
             override fun onSensorChanged(event: SensorEvent) {
                 SensorManager.getRotationMatrixFromVector(matrix, event.values)
@@ -43,8 +45,8 @@ class SensorHeadingSource @Inject constructor(
                 }
                 SensorManager.getOrientation(remapped, orientation)
                 val degrees = (Math.toDegrees(orientation[0].toDouble()).toFloat() + 360f) % 360f
-                // Whole degrees keep the map from turning on sensor noise.
-                trySend(CompassHeading(degrees.roundToInt().toFloat() % 360f, magnetic = true))
+                // Smoothed, and in whole degrees, so the cone doesn't shake on sensor noise.
+                trySend(CompassHeading(smoother.add(degrees.toDouble()).roundToInt().toFloat() % 360f, magnetic = true))
             }
 
             override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit

@@ -6,6 +6,8 @@ import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.os.SystemClock
+import com.maphack.doublebogey.shared.geo.DeviceHeading
+import com.maphack.doublebogey.shared.geo.HeadingSmoother
 import com.maphack.doublebogey.wear.debug.SensorLog
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.channels.awaitClose
@@ -15,7 +17,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import javax.inject.Inject
 import kotlin.math.roundToInt
 
-/** Reads the compass heading from the rotation vector sensor. */
+/** Reads the compass heading from the rotation vector sensor, the way the watch points when flat and the way the player looks when it is raised ([DeviceHeading]). */
 class SensorHeadingSource @Inject constructor(
     @ApplicationContext private val context: Context,
 ) : HeadingSource {
@@ -28,15 +30,14 @@ class SensorHeadingSource @Inject constructor(
             return@callbackFlow
         }
         val matrix = FloatArray(9)
-        val orientation = FloatArray(3)
+        val smoother = HeadingSmoother()
         val listener = object : SensorEventListener {
             override fun onSensorChanged(event: SensorEvent) {
                 SensorManager.getRotationMatrixFromVector(matrix, event.values)
-                SensorManager.getOrientation(matrix, orientation)
-                val degrees = (Math.toDegrees(orientation[0].toDouble()).toFloat() + 360f) % 360f
-                SensorLog.heading(System.currentTimeMillis() - (SystemClock.elapsedRealtimeNanos() - event.timestamp) / 1_000_000, degrees)
+                val raw = DeviceHeading.degrees(DoubleArray(9) { matrix[it].toDouble() })
+                SensorLog.heading(System.currentTimeMillis() - (SystemClock.elapsedRealtimeNanos() - event.timestamp) / 1_000_000, raw.toFloat())
                 // Rounding to whole degrees keeps the arrow from redrawing on sensor noise.
-                trySend(degrees.roundToInt().toFloat())
+                trySend(smoother.add(raw).roundToInt().toFloat() % 360f)
             }
 
             override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
