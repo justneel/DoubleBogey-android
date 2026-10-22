@@ -410,15 +410,7 @@ class RoundSession @Inject constructor(
                 }
                 positionHistory.add(fix.timestampMs, fix.position)
                 stateFlow.update { it.copy(hasGpsFix = true, accuracyMeters = fix.accuracyMeters) }
-                val waiting = stateFlow.value.tracking.pendingSwings.firstOrNull()
-                val shotsBefore = stateFlow.value.round?.shots?.size
                 change { HoleTracker.onPosition(it, fix.position) }
-                // The player walked away without choosing a club.
-                if (waiting != null && stateFlow.value.tracking.pendingSwings.isEmpty() && stateFlow.value.round?.shots?.size == shotsBefore) {
-                    DebugLog.log("Watch sensors") { "the player moved more than ${tuning.abandonMoveMeters.toInt()} m without choosing a club: not a shot" }
-                    SwingRecorder.label("false_positive", waiting.timestampMs)
-                    confirmTimeout?.cancel()
-                }
             }
             .catch { error -> stateFlow.update { it.copy(error = error.message) } }
             .launchIn(scope)

@@ -202,7 +202,6 @@ class SettingsUI(
         val (title, hint) = when (knob) {
             TrackingTuning.Knob.ConfirmSeconds -> R.string.tuning_confirm_title to R.string.tuning_confirm_hint
             TrackingTuning.Knob.ArriveAtTee -> R.string.tuning_tee_title to R.string.tuning_tee_hint
-            TrackingTuning.Knob.AbandonMove -> R.string.tuning_abandon_title to R.string.tuning_abandon_hint
             TrackingTuning.Knob.RejectMove -> R.string.tuning_reject_title to R.string.tuning_reject_hint
             TrackingTuning.Knob.SettleSeconds -> R.string.tuning_settle_seconds_title to R.string.tuning_settle_seconds_hint
             TrackingTuning.Knob.SettleMeters -> R.string.tuning_settle_meters_title to R.string.tuning_settle_meters_hint

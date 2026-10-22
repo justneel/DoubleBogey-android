@@ -61,8 +61,6 @@
     <string name="tuning_confirm_hint">A detected swing is dropped as not a shot after this long without a club. The timer waits while you rate the hit.</string>
     <string name="tuning_tee_title">Distance that counts as at the tee</string>
     <string name="tuning_tee_hint">Within this distance of a tee, the walk to the tee ends, the swing sensor comes back on, and a swing counts for that hole.</string>
-    <string name="tuning_abandon_title">Walk-away distance</string>
-    <string name="tuning_abandon_hint">A waiting swing is dropped when you move this far from where it was detected.</string>
     <string name="tuning_reject_title">Distance after Not a shot</string>
     <string name="tuning_reject_hint">After you turn down a swing, you have to move this far before the watch suggests another.</string>
     <string name="tuning_settle_seconds_title">Follow-through time</string>

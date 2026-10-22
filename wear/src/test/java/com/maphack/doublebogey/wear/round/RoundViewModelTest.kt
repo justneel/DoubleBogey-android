@@ -459,20 +459,40 @@ class RoundViewModelTest {
     }
 
     @Test
-    fun walkingAwayWithoutChoosingAClubIsNotAShot() = runTest(dispatcher) {
-        val viewModel = createViewModel(backgroundScope)
+    fun walkingAwayWithoutChoosingAClubKeepsTheSwingAndTheShotGoesWhereItWasHit() = runTest(dispatcher) {
+        val session = createSession(backgroundScope)
+        val viewModel = createViewModel(backgroundScope, session)
         locations.emit(fix(tee))
         swings.emit(SwingEvent(System.currentTimeMillis(), 1_800.0, 500))
         assertThat(viewModel.uiState.value.confirm).isNotNull()
 
-        locations.emit(fix(north(tee, 12.0)))
+        locations.emit(fix(north(tee, 60.0)))
 
-        assertThat(viewModel.uiState.value.confirm).isNull()
-        assertThat(viewModel.uiState.value.shots).isEqualTo(0)
+        assertThat(viewModel.uiState.value.confirm).isNotNull()
+        viewModel.onClubSelected("driver")
+        viewModel.onShotRated(ShotRating.Good)
+        assertThat(session.state.value.round!!.shots.single().from).isEqualTo(tee)
     }
 
     @Test
-    fun theShotIsPlacedWhereThePlayerStandsWhenTheyChooseTheClub() = runTest(dispatcher) {
+    fun onlyTheLastOfTwoSwingsBecomesAShot() = runTest(dispatcher) {
+        val session = createSession(backgroundScope)
+        val viewModel = createViewModel(backgroundScope, session)
+        locations.emit(fix(tee))
+        val now = System.currentTimeMillis()
+        swings.emit(SwingEvent(now - 1_000L, 1_800.0, 500))
+        swings.emit(SwingEvent(now, 1_900.0, 500))
+
+        viewModel.onClubSelected("driver")
+        viewModel.onShotRated(ShotRating.Good)
+
+        val shots = session.state.value.round!!.shots
+        assertThat(shots).hasSize(1)
+        assertThat(shots.single().timestampMs).isEqualTo(now)
+    }
+
+    @Test
+    fun theShotIsPlacedWhereTheSwingWasDetectedNotWhereThePlayerStandsWhenTheyChooseTheClub() = runTest(dispatcher) {
         val session = createSession(backgroundScope)
         val viewModel = createViewModel(backgroundScope, session)
         locations.emit(fix(tee))
@@ -482,7 +502,7 @@ class RoundViewModelTest {
         viewModel.onClubSelected("driver")
         viewModel.onShotRated(ShotRating.Good)
 
-        assertThat(session.state.value.round!!.shots.single().from).isEqualTo(north(tee, 4.0))
+        assertThat(session.state.value.round!!.shots.single().from).isEqualTo(tee)
     }
 
     @Test
