@@ -28,6 +28,9 @@ import com.maphack.doublebogey.wear.data.location.PlayerLocation
 import com.maphack.doublebogey.wear.data.round.InProgressRoundStore
 import com.maphack.doublebogey.shared.round.ClubDistances
 import com.maphack.doublebogey.wear.data.club.ClubDistancesRepository
+import com.maphack.doublebogey.wear.data.weather.InMemoryWindRepository
+import com.maphack.doublebogey.shared.weather.Wind
+import com.maphack.doublebogey.shared.weather.WindKind
 import com.maphack.doublebogey.wear.data.round.RoundRepository
 import com.maphack.doublebogey.wear.round.session.RoundSession
 import com.maphack.doublebogey.wear.sync.PhoneSync
@@ -147,6 +150,8 @@ class RoundViewModelTest {
     // The virtual player is on in these tests, as in a debug build that hasn't heard from the phone.
     private val watchSettings = MutableStateFlow(WatchSettings(simulateLocation = true))
 
+    private val windRepository = InMemoryWindRepository()
+
     private val settingsRepository = object : WatchSettingsRepository {
         override val settings = watchSettings
         override suspend fun save(settings: WatchSettings) { watchSettings.value = settings }
@@ -172,6 +177,7 @@ class RoundViewModelTest {
         imageryRepository = imageryRepository,
         settingsRepository = settingsRepository,
         simulationMode = SimulationMode(settingsRepository),
+        windRepository = windRepository,
     )
 
     private fun fix(position: LatLng) = PlayerLocation(position, accuracyMeters = 4f, timestampMs = System.currentTimeMillis() - 10_000L) // standing there for a while
@@ -276,6 +282,25 @@ class RoundViewModelTest {
         locations.emit(fix(north(tee, 234.0)))
 
         assertThat(viewModel.uiState.value.recommendedClub).isEqualTo("PW · Shortened…")
+    }
+
+    @Test
+    fun theWindShowsWhileTheSettingIsOnAndGoesWhenThePhoneRemovesIt() = runTest(dispatcher) {
+        val viewModel = createViewModel(backgroundScope)
+        locations.emit(fix(tee))
+        assertThat(viewModel.uiState.value.windKind).isNull()
+
+        windRepository.save(Wind(speedMetersPerSecond = 4.5, fromDegrees = 0.0))
+        assertThat(viewModel.uiState.value.windSpeed).isEqualTo("10 mph")
+        assertThat(viewModel.uiState.value.windKind).isNotNull()
+
+        watchSettings.value = WatchSettings(showWind = false)
+        assertThat(viewModel.uiState.value.windKind).isNull()
+        watchSettings.value = WatchSettings(showWind = true)
+        assertThat(viewModel.uiState.value.windKind).isNotNull()
+
+        windRepository.save(null)
+        assertThat(viewModel.uiState.value.windKind).isNull()
     }
 
     @Test

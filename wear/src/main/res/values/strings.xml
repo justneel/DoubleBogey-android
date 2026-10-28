@@ -9,6 +9,7 @@
     <string name="last_shot_yards">last %1$s</string>
     <string name="yards_value">%1$s</string>
     <string name="to_pin">to pin</string>
+    <string name="wind_calm">Calm</string>
     <string name="recommended_club_short">Rec: %1$s</string>
     <string name="plays_like">plays %1$d</string>
     <string name="plays_like_short">%1$d</string>

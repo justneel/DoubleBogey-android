@@ -105,6 +105,11 @@ data class RoundViewState(
     val recommendedClub: String? = null,
     /** How far the recommended shot plays with the climb or drop to the pin counted, when that changes it. Null when it plays as it measures. */
     val recommendedPlaysLike: Int? = null,
+    /** The wind's speed in the player's unit ("9 mph") and how it meets the line to the pin. Null when the setting is off or the wind isn't known. */
+    val windSpeed: String? = null,
+    val windKind: com.maphack.doublebogey.shared.weather.WindKind? = null,
+    /** Which way the wind blows, in degrees clockwise from the top of the map (the pin is up). */
+    val windTowardDegrees: Float = 0f,
     /** Penalty strokes added so far on this hole. */
     val penaltyStrokes: Int = 0,
     val nextTee: NextTeeState? = null,

@@ -1,5 +1,7 @@
 package com.maphack.doublebogey.phone.round
 
+import com.maphack.doublebogey.holemap.WindArrow
+import com.maphack.doublebogey.shared.weather.WindKind
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -141,6 +143,20 @@ internal fun RecommendationChip(recommendation: ClubRecommendationState, modifie
             stringResource(if (adjustment > 0) R.string.plays_like_uphill else R.string.plays_like_downhill, unit.format(playsLike), unit.fromYards(kotlin.math.abs(adjustment))),
             color = PlaysLikeYellow, fontSize = 12.sp, fontWeight = FontWeight.Medium,
         )
+    }
+}
+
+/** The wind: an arrow for the way it blows (the pin is up) beside its speed, or "Calm". */
+@Composable
+internal fun WindIndicator(wind: WindState, modifier: Modifier = Modifier) {
+    Row(modifier.glass(RoundedCornerShape(17.dp)).padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (wind.kind == WindKind.Calm) {
+            Text(stringResource(R.string.wind_calm), color = OnDark, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        } else {
+            WindArrow(wind.towardDegrees, OnDark, size = 18.dp)
+            Spacer(Modifier.width(6.dp))
+            Text(wind.speed, color = OnDark, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        }
     }
 }
 

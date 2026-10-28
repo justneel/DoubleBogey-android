@@ -22,6 +22,8 @@ import com.maphack.doublebogey.phone.replay.RoundReplayUI
 import com.maphack.doublebogey.phone.replay.RoundReplayViewState
 import com.maphack.doublebogey.phone.round.ClubOption
 import com.maphack.doublebogey.phone.round.ClubRecommendationState
+import com.maphack.doublebogey.phone.round.WindState
+import com.maphack.doublebogey.shared.weather.WindKind
 import com.maphack.doublebogey.phone.round.ConfirmState
 import com.maphack.doublebogey.phone.round.ConfirmStep
 import com.maphack.doublebogey.phone.round.ConfirmSheetContent
@@ -91,6 +93,21 @@ fun RoundAfterAShot() = Round(afterTheDrive())
 @Preview(name = "Recommended club", device = PHONE)
 @Composable
 fun RecommendedClub() = Round(afterTheDrive().copy(recommendation = ClubRecommendationState("9i", 109)))
+
+@PreviewTest
+@Preview(name = "Wind in your face", device = PHONE)
+@Composable
+fun WindHeadwind() = Round(afterTheDrive().copy(recommendation = ClubRecommendationState("9i", 109), wind = WindState("12 mph", WindKind.Headwind, towardDegrees = 180f)))
+
+@PreviewTest
+@Preview(name = "Wind from the right, in km/h", device = PHONE)
+@Composable
+fun WindFromTheRight() = Round(afterTheDrive().copy(wind = WindState("19 km/h", WindKind.FromRight, towardDegrees = 250f)))
+
+@PreviewTest
+@Preview(name = "Calm", device = PHONE)
+@Composable
+fun WindCalm() = Round(afterTheDrive().copy(wind = WindState("1 mph", WindKind.Calm)))
 
 @PreviewTest
 @Preview(name = "Recommended club, plays like uphill", device = PHONE)

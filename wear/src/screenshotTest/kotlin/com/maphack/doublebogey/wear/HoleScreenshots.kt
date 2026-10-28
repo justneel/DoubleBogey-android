@@ -1,5 +1,6 @@
 package com.maphack.doublebogey.wear
 
+import com.maphack.doublebogey.shared.weather.WindKind
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
 import com.android.tools.screenshot.PreviewTest
@@ -102,14 +103,14 @@ fun HoleAfterTheFirstShot() {
 }
 
 @Composable
-private fun Recommending(club: String, shots: Int = 1, playsLike: Int? = null, holeRef: Int = 3, player: LatLng? = null) {
+private fun Recommending(club: String, shots: Int = 1, playsLike: Int? = null, holeRef: Int = 3, player: LatLng? = null, windSpeed: String? = null, windKind: WindKind? = null, windToward: Float = 0f) {
     val hole = Fixtures.hole(holeRef)
     val at = player ?: if (shots > 0) Fixtures.shotFrom(holeRef, 2) else hole.tee
     val scene = HoleLayout.build(hole, at, frame = SceneFrame.Watch.copy(mapBottom = 160.0))
     WatchPreview {
         HoleUI(
             state = RoundViewState(
-                loading = false, holeRef = holeRef, holePar = (hole.par ?: 4), shots = shots, lastShotYards = 223.takeIf { shots > 0 }, yardsToPin = Fixtures.yardsToPin(hole, at), recommendedClub = club, recommendedPlaysLike = playsLike,
+                loading = false, holeRef = holeRef, holePar = (hole.par ?: 4), shots = shots, lastShotYards = 223.takeIf { shots > 0 }, yardsToPin = Fixtures.yardsToPin(hole, at), recommendedClub = club, recommendedPlaysLike = playsLike, windSpeed = windSpeed, windKind = windKind, windTowardDegrees = windToward,
                 scene = scene, imagery = Fixtures.imagery(hole.ref), hasGpsFix = true,
             ),
             scene = scene,
@@ -131,6 +132,16 @@ fun RecommendedClubPlaysLikeUphill() = Recommending("9i", playsLike = 118)
 @Preview(name = "Recommended club, plays like downhill", device = ROUND_WATCH)
 @Composable
 fun RecommendedClubPlaysLikeDownhill() = Recommending("SW", playsLike = 100)
+
+@PreviewTest
+@Preview(name = "Wind in your face", device = ROUND_WATCH)
+@Composable
+fun WindHeadwind() = Recommending("PW", windSpeed = "12 mph", windKind = WindKind.Headwind, windToward = 180f)
+
+@PreviewTest
+@Preview(name = "Wind from the right, small watch", device = "id:wearos_small_round")
+@Composable
+fun WindFromTheRightSmallWatch() = Recommending("PW", windSpeed = "19 km/h", windKind = WindKind.FromRight, windToward = 250f)
 
 @PreviewTest
 @Preview(name = "Recommended swing", device = ROUND_WATCH)

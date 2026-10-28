@@ -17,6 +17,7 @@ data class Attribution(
 object Attributions {
     const val OPENSTREETMAP_CREDIT = "© OpenStreetMap contributors"
     const val OPENGOLF_CREDIT = "Contains data from OpenGolfAPI (opengolfapi.org)"
+    const val OPEN_METEO_CREDIT = "Weather data by Open-Meteo.com"
     const val ESRI_CREDIT = "Esri, Vantor, Earthstar Geographics, and the GIS User Community"
 
     const val ODBL = "Open Database License (ODbL) 1.0"
@@ -36,6 +37,13 @@ object Attributions {
             credit = OPENGOLF_CREDIT,
             license = ODBL,
             url = "https://opengolfapi.org",
+        ),
+        Attribution(
+            name = "Open-Meteo",
+            usedFor = "The wind over the course, when Show the wind is on.",
+            credit = OPEN_METEO_CREDIT,
+            license = "Creative Commons Attribution 4.0 (CC BY 4.0)",
+            url = "https://open-meteo.com",
         ),
         Attribution(
             name = "Esri World Imagery",

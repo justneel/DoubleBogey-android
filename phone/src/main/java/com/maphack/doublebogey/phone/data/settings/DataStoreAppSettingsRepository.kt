@@ -30,6 +30,7 @@ class DataStoreAppSettingsRepository @Inject constructor(
     private val recordAllSensorsKey = booleanPreferencesKey("record_all_sensors")
     private val recommendClubKey = booleanPreferencesKey("recommend_club")
     private val playsLikeKey = booleanPreferencesKey("plays_like")
+    private val showWindKey = booleanPreferencesKey("show_wind")
     private val watchPinchZoomKey = booleanPreferencesKey("watch_pinch_zoom")
     private val watchPanMapKey = booleanPreferencesKey("watch_pan_map")
     private val watchTapToMeasureKey = booleanPreferencesKey("watch_tap_to_measure")
@@ -55,6 +56,7 @@ class DataStoreAppSettingsRepository @Inject constructor(
             aerialImagery = prefs[aerialImageryKey] ?: true,
             recommendClub = prefs[recommendClubKey] ?: true,
             playsLike = prefs[playsLikeKey] ?: true,
+            showWind = prefs[showWindKey] ?: true,
             watchPinchZoom = prefs[watchPinchZoomKey] ?: true,
             watchPanMap = prefs[watchPanMapKey] ?: true,
             watchTapToMeasure = prefs[watchTapToMeasureKey] ?: false,
@@ -84,6 +86,7 @@ class DataStoreAppSettingsRepository @Inject constructor(
             it[aerialImageryKey] = settings.aerialImagery
             it[recommendClubKey] = settings.recommendClub
             it[playsLikeKey] = settings.playsLike
+            it[showWindKey] = settings.showWind
             it[watchPinchZoomKey] = settings.watchPinchZoom
             it[watchPanMapKey] = settings.watchPanMap
             it[watchTapToMeasureKey] = settings.watchTapToMeasure

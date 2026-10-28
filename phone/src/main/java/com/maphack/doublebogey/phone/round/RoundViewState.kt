@@ -1,5 +1,6 @@
 package com.maphack.doublebogey.phone.round
 
+import com.maphack.doublebogey.shared.weather.WindKind
 import com.maphack.doublebogey.shared.geo.DistanceUnit
 import com.maphack.doublebogey.holemap.HoleImagery
 import com.maphack.doublebogey.shared.geo.LatLng
@@ -80,6 +81,8 @@ data class RoundViewState(
     val shotsOnHole: Int = 0,
     /** The club the app recommends for the distance to the pin, and how far the shot plays. Null when there's nothing to recommend. */
     val recommendation: ClubRecommendationState? = null,
+    /** The wind over the course, as it meets the line to the pin. Null when the setting is off or the wind isn't known. */
+    val wind: WindState? = null,
     /** How far the previous shot went, once the player has walked to the ball. */
     val lastShotYards: Int? = null,
     /** The shot the player tapped on the map, to delete it. */
@@ -145,3 +148,6 @@ data class ClubRecommendationState(val club: String, val yardsToPin: Int, val pl
     /** Yards the shot plays beyond the measured distance: positive uphill, negative downhill. Null when it plays as it measures. */
     val adjustmentYards: Int? get() = playsLikeYards?.minus(yardsToPin)
 }
+
+/** The wind for the round screen: its speed in the player's unit ("9 mph"), how it meets the line from the player to the pin, and the way it blows (0 is toward the pin, the top of the map). */
+data class WindState(val speed: String, val kind: WindKind, val towardDegrees: Float = 0f)

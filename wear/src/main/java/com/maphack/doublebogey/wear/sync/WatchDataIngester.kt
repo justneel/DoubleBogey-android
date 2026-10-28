@@ -18,6 +18,8 @@ import com.maphack.doublebogey.wear.data.course.CourseRepository
 import com.maphack.doublebogey.wear.data.imagery.ImageryRepository
 import com.maphack.doublebogey.wear.data.club.ClubDistancesRepository
 import com.maphack.doublebogey.wear.data.settings.WatchSettingsRepository
+import com.maphack.doublebogey.wear.data.weather.WindRepository
+import com.maphack.doublebogey.shared.weather.Wind
 import com.maphack.doublebogey.wear.round.session.RoundSession
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.serialization.json.Json
@@ -37,7 +39,13 @@ class WatchDataIngester @Inject constructor(
     private val roundSession: RoundSession,
     private val clubDistancesRepository: ClubDistancesRepository,
     private val settingsRepository: WatchSettingsRepository,
+    private val windRepository: WindRepository,
 ) {
+    /** Forgets the wind when the phone removes it: the setting went off, or the round ended. */
+    suspend fun onDeleted(path: String) {
+        if (SyncPaths.isWind(path)) windRepository.save(null)
+    }
+
     /** Stores one item the phone sent. Errors are dropped, so one bad item doesn't stop the rest. */
     suspend fun ingest(item: DataItem) {
         val path = item.uri.path ?: return
@@ -58,6 +66,7 @@ class WatchDataIngester @Inject constructor(
                     val distances = ClubDistances.fromJson(readJson(context, item) ?: return) ?: return
                     clubDistancesRepository.save(distances)
                 }
+                SyncPaths.isWind(path) -> windRepository.save(Wind.fromJson(readJson(context, item) ?: return))
                 SyncPaths.isSettings(path) -> {
                     val json = readJson(context, item) ?: return
                     WatchSettings.fromJson(json)?.let { settingsRepository.save(it) }
@@ -81,7 +90,7 @@ class WatchDataIngester @Inject constructor(
         // so a change that arrived while the app was busy or stopped was lost for good.
         listOf(
             SyncPaths.COURSES_PREFIX to false, SyncPaths.IMAGERY_PREFIX to false, SyncPaths.BAG to true, SyncPaths.CLUB_STATS to true,
-            SyncPaths.SETTINGS to true, SyncPaths.ROUND_COPIES_PREFIX to false,
+            SyncPaths.WIND to true, SyncPaths.SETTINGS to true, SyncPaths.ROUND_COPIES_PREFIX to false,
         ).forEach { (prefix, exact) ->
             val found = runCatching { items(context, prefix, exact) }
             DebugLog.log("Watch ingest") { "$prefix: " + found.fold({ "${it.size} items ${it.map { item -> item.uri.path }.take(6)}" }, { "couldn't read: $it" }) }

@@ -33,6 +33,9 @@
     <string name="setting_watch_auto_return_title">Return the watch map after a pinch or move</string>
     <string name="setting_watch_auto_return_hint">After 10 seconds without a touch, the watch\'s hole map goes back to its usual view. Off, it stays where you left it.</string>
     <string name="setting_plays_like_title">Plays like</string>
+    <string name="wind_calm">Calm</string>
+    <string name="setting_wind_title">Show the wind</string>
+    <string name="setting_wind_hint">Shows which way the wind blows, and how hard, on the round screen and on the watch. It comes from a weather forecast for the area around the course (Open-Meteo), so it can differ from the wind at a hole, especially among trees or hills. It never changes a distance. Turning it off stops the weather requests.</string>
     <string name="setting_plays_like_hint">Counts the climb or drop to the pin when it recommends a club: a shot up a slope plays longer, one down a slope plays shorter. It also counts how far your past shots went on a slope the same way. It needs the course\'s ground heights, which not every course has yet.</string>
     <string name="setting_imagery_title">Aerial map images</string>
     <string name="setting_imagery_hint">Download aerial photos of each hole from Esri, and send them to the watch. When this is off, nothing is downloaded and the maps are drawn from the hole\'s shapes. It applies to rounds you start after you change it.</string>

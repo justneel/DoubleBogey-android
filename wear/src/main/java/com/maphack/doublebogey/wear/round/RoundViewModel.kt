@@ -43,6 +43,9 @@ import com.maphack.doublebogey.wear.data.heading.HeadingSource
 import com.maphack.doublebogey.wear.data.imagery.ImageryRepository
 import com.maphack.doublebogey.wear.data.settings.WatchSettingsRepository
 import com.maphack.doublebogey.wear.data.club.ClubDistancesRepository
+import com.maphack.doublebogey.wear.data.weather.WindRepository
+import com.maphack.doublebogey.shared.weather.Wind
+import com.maphack.doublebogey.shared.weather.WindKind
 import com.maphack.doublebogey.wear.data.sim.SimulationController
 import com.maphack.doublebogey.wear.data.sim.SimulationMode
 import com.maphack.doublebogey.wear.round.session.RoundSession
@@ -81,6 +84,7 @@ class RoundViewModel @Inject constructor(
     private val imageryRepository: ImageryRepository,
     private val settingsRepository: WatchSettingsRepository,
     private val simulationMode: SimulationMode,
+    private val windRepository: WindRepository,
 ) : ViewModel() {
 
     private val courseId: Long = checkNotNull(savedStateHandle[Routes.ARG_COURSE_ID])
@@ -106,6 +110,8 @@ class RoundViewModel @Inject constructor(
     private var rateHits = true
     private var recommendClub = true
     private var playsLike = true
+    private var showWind = true
+    private var wind: Wind? = null
     private var tuning = TrackingTuning()
     private var distances = ClubDistances()
     private var aerialImagery = true
@@ -147,7 +153,12 @@ class RoundViewModel @Inject constructor(
                 stats = it.forSetting(playsLike)
                 publish()
             }.launchIn(this)
+            windRepository.wind.onEach { wind = it; publish() }.launchIn(this)
             settingsRepository.settings.onEach {
+                if (showWind != it.showWind) {
+                    showWind = it.showWind
+                    publish()
+                }
                 rateHits = it.rateHits
                 tuning = it.tuning
                 if (recommendClub != it.recommendClub || playsLike != it.playsLike) {
@@ -548,6 +559,11 @@ class RoundViewModel @Inject constructor(
                 frame = SceneFrame.Watch,
             )
         }
+        val windOnLine = wind?.takeIf { showWind }?.let { current ->
+            val aim = hole.pin ?: hole.green?.let(Geo::centroid) ?: hole.line.last()
+            val from = position ?: hole.line.first()
+            if (Geo.distanceMeters(from, aim) < 1.0) null else current.relativeTo(Geo.bearingDegrees(from, aim))
+        }
         uiStateFlow.value = uiStateFlow.value.copy(
             loading = false,
             error = sessionState.error,
@@ -575,6 +591,9 @@ class RoundViewModel @Inject constructor(
             confirm = confirm,
             puttSuggestion = state.puttSuggestion,
             penaltyStrokes = state.penaltyStrokes,
+            windSpeed = windOnLine?.let { wind?.speedText(unit) },
+            windKind = windOnLine?.kind,
+            windTowardDegrees = windOnLine?.towardDegrees?.toFloat() ?: 0f,
             recommendedClub = recommendation?.choice?.label(maxSwingChars = MAX_SWING_NAME_CHARS),
             recommendedPlaysLike = recommendation?.playsLikeYards?.takeIf { recommendation.adjustmentYards != null },
             nextTee = if (showWalkToTee) buildNextTee(state, tracking, sessionState.accuracyMeters) else null,

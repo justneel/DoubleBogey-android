@@ -294,6 +294,7 @@ class RoundUI(
                     Column(horizontalAlignment = Alignment.End) {
                         if (state.watchEnabled) StatusChip(state.watchConnected)
                         ScorecardButton(onOpenScorecard, Modifier.padding(top = 10.dp))
+                        state.wind?.takeIf { state.isCurrentHole && !state.walkingToTee }?.let { WindIndicator(it, Modifier.padding(top = 10.dp)) }
                         if (state.simulating) {
                             SimulateButton(
                                 onClick = { padVisible = true; padTouches++ },

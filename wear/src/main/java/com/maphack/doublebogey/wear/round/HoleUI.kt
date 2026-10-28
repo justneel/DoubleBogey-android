@@ -274,6 +274,8 @@ fun HoleOverlay(
                 }
             }
         }
+        // The wind: a small arrow and its speed on the right edge, over the map.
+        state.windSpeed?.let { speed -> WindIndicator(speed, state.windKind, state.windTowardDegrees, Modifier.align(Alignment.CenterEnd).padding(end = WIND_EDGE_PADDING)) }
         // The time curves along the top edge. The hole, the par, and the shot are a short list on the left.
         if (showTime) TimeText()
         HoleInfoList(

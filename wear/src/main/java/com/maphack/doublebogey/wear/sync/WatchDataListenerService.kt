@@ -34,7 +34,11 @@ class WatchDataListenerService : WearableListenerService() {
         // The buffer is released when this method returns, so keep frozen copies of the items.
         val items = events.filter { it.type == DataEvent.TYPE_CHANGED }.map { it.dataItem.freeze() }
         DebugLog.log("Watch listener") { "data changed: ${events.map { (if (it.type == DataEvent.TYPE_CHANGED) "set " else "deleted ") + it.dataItem.uri.path }}" }
-        scope.launch { items.forEach { ingester.ingest(it) } }
+        val deleted = events.filter { it.type == DataEvent.TYPE_DELETED }.mapNotNull { it.dataItem.uri.path }
+        scope.launch {
+            items.forEach { ingester.ingest(it) }
+            deleted.forEach { ingester.onDeleted(it) }
+        }
     }
 
     override fun onMessageReceived(event: MessageEvent) {

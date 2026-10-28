@@ -21,6 +21,8 @@ data class AppSettings(
     val recommendClub: Boolean = true,
     /** Count the climb or drop to the pin when recommending a club, and how far past shots went on a slope. */
     val playsLike: Boolean = true,
+    /** Fetch the wind over the course and show it on the round screen and the watch. It's a weather model's reading for the area, not the wind at the hole. */
+    val showWind: Boolean = true,
     /** Pinch the watch's hole map to zoom. */
     val watchPinchZoom: Boolean = true,
     /** Press and hold the watch's hole map, then drag, to move it. */
@@ -57,7 +59,7 @@ data class AppSettings(
     val recordExercise: Boolean = false,
 ) {
     /** What the watch follows. */
-    val forWatch: WatchSettings get() = WatchSettings(rateHits = rateHits, autoShotTracking = autoShotTracking, swingSensitivity = if (BuildConfig.DEBUG) swingSensitivity else 0, swingVibration = swingVibration, recordSwingData = BuildConfig.DEBUG && recordSwingData, recordAllSensors = BuildConfig.DEBUG && recordAllSensors, simulateLocation = BuildConfig.DEBUG && simulateLocation, aerialImagery = aerialImagery, recommendClub = recommendClub, playsLike = playsLike, keepScreenOn = keepWatchScreenOn, useMeters = useMeters, showShotMarkers = showShotMarkers && showShotMarkersOnWatch, mapAutoReturn = watchMapAutoReturn, showWalkToTee = showWalkToTee, walkOnPaths = walkOnPaths, pinchZoom = watchPinchZoom, panMap = watchPanMap, tapToMeasure = watchTapToMeasure, recordExercise = recordExercise, tuning = if (BuildConfig.DEBUG) tuning else TrackingTuning())
+    val forWatch: WatchSettings get() = WatchSettings(rateHits = rateHits, autoShotTracking = autoShotTracking, swingSensitivity = if (BuildConfig.DEBUG) swingSensitivity else 0, swingVibration = swingVibration, recordSwingData = BuildConfig.DEBUG && recordSwingData, recordAllSensors = BuildConfig.DEBUG && recordAllSensors, simulateLocation = BuildConfig.DEBUG && simulateLocation, aerialImagery = aerialImagery, recommendClub = recommendClub, playsLike = playsLike, showWind = showWind, keepScreenOn = keepWatchScreenOn, useMeters = useMeters, showShotMarkers = showShotMarkers && showShotMarkersOnWatch, mapAutoReturn = watchMapAutoReturn, showWalkToTee = showWalkToTee, walkOnPaths = walkOnPaths, pinchZoom = watchPinchZoom, panMap = watchPanMap, tapToMeasure = watchTapToMeasure, recordExercise = recordExercise, tuning = if (BuildConfig.DEBUG) tuning else TrackingTuning())
 }
 
 interface AppSettingsRepository {

@@ -30,7 +30,11 @@ import com.maphack.doublebogey.shared.round.LiveRound
 import com.maphack.doublebogey.shared.round.RoundEngine
 import com.maphack.doublebogey.shared.round.RoundState
 import com.maphack.doublebogey.shared.round.ShotRating
+import com.maphack.doublebogey.phone.sync.WindFeed
+import com.maphack.doublebogey.shared.weather.Wind
+import com.maphack.doublebogey.shared.weather.WindKind
 import io.mockk.coEvery
+import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.Dispatchers
@@ -90,6 +94,8 @@ class RoundViewModelTest {
     private val imageryUpdates = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
     private val simulator = LocationSimulator()
     private val appSettings = MutableStateFlow(AppSettings())
+    private val wind = MutableStateFlow<Wind?>(null)
+    private val windFeed = mockk<WindFeed> { every { this@mockk.wind } returns this@RoundViewModelTest.wind }
     private val sentPositions = mutableListOf<LatLng>()
 
     /** The bag the view model gets. A test can give it a club with swings. */
@@ -129,6 +135,7 @@ class RoundViewModelTest {
         watchDebugLink = object : WatchDebugLink {
             override suspend fun sendPosition(position: LatLng) { sentPositions += position }
         },
+        windFeed = windFeed,
     )
 
     private fun startRound(startingHole: Int = 1): LiveRound =
@@ -472,6 +479,37 @@ class RoundViewModelTest {
         track { it.copy(position = north(holeTee, 234.0)) }
 
         assertThat(createViewModel().uiState.value.recommendation?.club).isEqualTo("PW · Half swing")
+    }
+
+    @Test
+    fun theWindIsNamedForTheWayTheHoleRuns() = runTest(dispatcher) {
+        startRound()
+        track { it.copy(position = holeTee) }
+        // The test holes run north from the tee: wind from the north is in the player's face.
+        wind.value = Wind(speedMetersPerSecond = 4.5, fromDegrees = 0.0)
+
+        assertThat(createViewModel().uiState.value.wind).isEqualTo(WindState("10 mph", WindKind.Headwind, towardDegrees = 180f))
+    }
+
+    @Test
+    fun theWindIsInKilometersWhenDistancesAreInMeters() = runTest(dispatcher) {
+        appSettings.value = AppSettings(useMeters = true)
+        startRound()
+        track { it.copy(position = holeTee) }
+        wind.value = Wind(speedMetersPerSecond = 4.5, fromDegrees = 180.0)
+
+        assertThat(createViewModel().uiState.value.wind).isEqualTo(WindState("16 km/h", WindKind.Tailwind, towardDegrees = 0f))
+    }
+
+    @Test
+    fun noWindShowsWhenTheSettingIsOffOrNoneIsKnown() = runTest(dispatcher) {
+        startRound()
+        track { it.copy(position = holeTee) }
+        assertThat(createViewModel().uiState.value.wind).isNull()
+
+        wind.value = Wind(4.5, 0.0)
+        appSettings.value = AppSettings(showWind = false)
+        assertThat(createViewModel().uiState.value.wind).isNull()
     }
 
     @Test

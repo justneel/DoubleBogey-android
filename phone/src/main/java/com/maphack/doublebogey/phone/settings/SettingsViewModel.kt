@@ -44,6 +44,7 @@ data class SettingsViewState(
     val recommendClub: Boolean = true,
     /** Count the climb or drop to the pin in the recommended club. */
     val playsLike: Boolean = true,
+    val showWind: Boolean = true,
     /** Pinch the watch's hole map to zoom. */
     val watchPinchZoom: Boolean = true,
     /** Press and hold the watch's hole map, then drag, to move it. */
@@ -96,7 +97,7 @@ class SettingsViewModel @Inject constructor(
 
     init {
         appSettings.settings
-            .onEach { settings -> uiStateFlow.update { it.copy(watchEnabled = settings.watchEnabled, rateHits = settings.rateHits, autoShotTracking = settings.autoShotTracking, swingSensitivity = settings.swingSensitivity, tuning = settings.tuning, swingVibration = settings.swingVibration, aerialImagery = settings.aerialImagery, recommendClub = settings.recommendClub, playsLike = settings.playsLike, watchPinchZoom = settings.watchPinchZoom, watchPanMap = settings.watchPanMap, watchTapToMeasure = settings.watchTapToMeasure, keepWatchScreenOn = settings.keepWatchScreenOn, useMeters = settings.useMeters, showShotMarkers = settings.showShotMarkers, showShotMarkersOnWatch = settings.showShotMarkersOnWatch, watchMapAutoReturn = settings.watchMapAutoReturn, showWalkToTee = settings.showWalkToTee, walkOnPaths = settings.walkOnPaths, simulateLocation = settings.simulateLocation, keepCourseTiles = settings.keepCourseTiles, recordSwingData = settings.recordSwingData, recordAllSensors = settings.recordAllSensors, recordExercise = settings.recordExercise) } }
+            .onEach { settings -> uiStateFlow.update { it.copy(watchEnabled = settings.watchEnabled, rateHits = settings.rateHits, autoShotTracking = settings.autoShotTracking, swingSensitivity = settings.swingSensitivity, tuning = settings.tuning, swingVibration = settings.swingVibration, aerialImagery = settings.aerialImagery, recommendClub = settings.recommendClub, playsLike = settings.playsLike, showWind = settings.showWind, watchPinchZoom = settings.watchPinchZoom, watchPanMap = settings.watchPanMap, watchTapToMeasure = settings.watchTapToMeasure, keepWatchScreenOn = settings.keepWatchScreenOn, useMeters = settings.useMeters, showShotMarkers = settings.showShotMarkers, showShotMarkersOnWatch = settings.showShotMarkersOnWatch, watchMapAutoReturn = settings.watchMapAutoReturn, showWalkToTee = settings.showWalkToTee, walkOnPaths = settings.walkOnPaths, simulateLocation = settings.simulateLocation, keepCourseTiles = settings.keepCourseTiles, recordSwingData = settings.recordSwingData, recordAllSensors = settings.recordAllSensors, recordExercise = settings.recordExercise) } }
             .launchIn(viewModelScope)
     }
 
@@ -126,6 +127,8 @@ class SettingsViewModel @Inject constructor(
     fun onRecommendClubChanged(enabled: Boolean) = changeAppSettings { it.copy(recommendClub = enabled) }
 
     fun onPlaysLikeChanged(enabled: Boolean) = changeAppSettings { it.copy(playsLike = enabled) }
+
+    fun onShowWindChanged(enabled: Boolean) = changeAppSettings { it.copy(showWind = enabled) }
 
     fun onWatchPinchZoomChanged(enabled: Boolean) = changeAppSettings { it.copy(watchPinchZoom = enabled) }
 

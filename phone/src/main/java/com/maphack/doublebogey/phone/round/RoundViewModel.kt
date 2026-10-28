@@ -13,11 +13,14 @@ import com.maphack.doublebogey.phone.data.location.PlayerLocationSource
 import com.maphack.doublebogey.phone.data.round.RoundRepository
 import com.maphack.doublebogey.phone.round.session.RoundSession
 import com.maphack.doublebogey.phone.sync.WatchConnection
+import com.maphack.doublebogey.phone.sync.WindFeed
+import com.maphack.doublebogey.shared.weather.Wind
 import com.maphack.doublebogey.phone.sync.WatchDebugLink
 import com.maphack.doublebogey.shared.club.ClubBag
 import com.maphack.doublebogey.shared.geo.DistanceUnit
 import com.maphack.doublebogey.shared.geo.Geo
 import com.maphack.doublebogey.shared.geo.LatLng
+import com.maphack.doublebogey.shared.model.Hole
 import com.maphack.doublebogey.shared.scene.HoleLayout
 import com.maphack.doublebogey.shared.route.WalkPathFinder
 import com.maphack.doublebogey.shared.scene.WalkLayout
@@ -65,6 +68,7 @@ class RoundViewModel @Inject constructor(
     private val simulator: LocationSimulator,
     private val watchDebugLink: WatchDebugLink,
     private val appSettings: AppSettingsRepository,
+    private val windFeed: WindFeed,
 ) : ViewModel() {
 
     private val uiStateFlow = MutableStateFlow(RoundViewState())
@@ -105,6 +109,8 @@ class RoundViewModel @Inject constructor(
     private var rateHits = true
     private var recommendClub = true
     private var playsLike = true
+    private var showWind = true
+    private var wind: Wind? = null
     private var tuning = TrackingTuning()
     private var pastShots: List<com.maphack.doublebogey.shared.round.Shot> = emptyList()
     private var simulating = false
@@ -135,10 +141,12 @@ class RoundViewModel @Inject constructor(
             publish()
             session.state.onEach { publish() }.launchIn(this)
             watchConnection.connected().onEach { watchConnected = it; publish() }.launchIn(this)
+            windFeed.wind.onEach { wind = it; publish() }.launchIn(this)
             appSettings.settings.onEach {
                 watchEnabled = it.watchEnabled
                 rateHits = it.rateHits
                 recommendClub = it.recommendClub
+                showWind = it.showWind
                 tuning = it.forWatch.tuning
                 if (playsLike != it.playsLike) {
                     playsLike = it.playsLike
@@ -529,6 +537,7 @@ class RoundViewModel @Inject constructor(
             headingDegrees = trueHeading,
             shotsOnHole = if (editing) 0 else round.shots.size,
             lastShotYards = lastShotYards(round, tracking),
+            wind = windState(viewed, position),
             recommendation = recommendation(round, tracking, isCurrent = viewed.ref == playing.ref, walking = walking),
             selectedShot = if (!showShotMarkers) null else shotsOnMap(round, viewed.ref).firstOrNull { it.canDelete && it.strokeNumber == selectedShot },
             closeToGreen = position != null && playing.distanceToGreenMeters(position) <= CLOSE_TO_GREEN_METERS,
@@ -642,6 +651,16 @@ class RoundViewModel @Inject constructor(
      * Plays like on, the distance the shot plays and the climb or drop behind it. Null when the setting is off, or the player isn't
      * in a position to hit: not on the hole in play, still walking to its tee, close to the green, on it, or putting.
      */
+    /** The wind along the line from the player (or the tee, with no position) to the pin, or null while the setting is off or no wind is known. */
+    private fun windState(hole: Hole, position: LatLng?): WindState? {
+        val current = wind?.takeIf { showWind } ?: return null
+        val aim = hole.pin ?: hole.green?.let(Geo::centroid) ?: hole.line.lastOrNull() ?: return null
+        val from = position ?: hole.line.firstOrNull() ?: return null
+        if (Geo.distanceMeters(from, aim) < 1.0) return null
+        val onLine = current.relativeTo(Geo.bearingDegrees(from, aim))
+        return WindState(current.speedText(unit), onLine.kind, onLine.towardDegrees.toFloat())
+    }
+
     private fun recommendation(round: RoundState, tracking: HoleTracking, isCurrent: Boolean, walking: Boolean): ClubRecommendationState? {
         val position = tracking.position ?: return null
         if (!recommendClub || !isCurrent || walking || round.complete || tracking.onGreen || tracking.ballAt != null) return null

@@ -9,6 +9,8 @@ import com.maphack.doublebogey.wear.data.settings.InMemoryWatchSettingsRepositor
 import com.maphack.doublebogey.wear.data.settings.WatchSettingsRepository
 import com.maphack.doublebogey.wear.data.bag.InMemoryClubBagRepository
 import com.maphack.doublebogey.wear.data.club.ClubDistancesRepository
+import com.maphack.doublebogey.wear.data.weather.InMemoryWindRepository
+import com.maphack.doublebogey.wear.data.weather.WindRepository
 import com.maphack.doublebogey.wear.data.club.InMemoryClubDistancesRepository
 import com.maphack.doublebogey.wear.data.course.InMemoryCourseRepository
 import com.maphack.doublebogey.wear.data.course.CourseRepository
@@ -39,6 +41,9 @@ internal interface RepositoryModule {
 
     @Binds
     fun clubDistancesRepository(impl: InMemoryClubDistancesRepository): ClubDistancesRepository
+
+    @Binds
+    fun windRepository(impl: InMemoryWindRepository): WindRepository
 
     @Binds
     fun roundRepository(impl: InMemoryRoundRepository): RoundRepository
