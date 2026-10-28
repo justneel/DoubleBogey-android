@@ -6,6 +6,8 @@ import com.maphack.doublebogey.phone.data.round.RoundRepository
 import com.maphack.doublebogey.phone.data.settings.AppSettingsRepository
 import com.maphack.doublebogey.phone.round.session.RoundSession
 import com.maphack.doublebogey.phone.sync.WatchConnection
+import com.maphack.doublebogey.shared.handicap.Handicap
+import com.maphack.doublebogey.shared.handicap.HandicapIndex
 import com.maphack.doublebogey.shared.round.Round
 import com.maphack.doublebogey.shared.round.RoundEngine
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -50,6 +52,14 @@ data class HomeStats(
     val roundsThisYear: Int,
 )
 
+/** The handicap index, or how far the player is from having one. */
+data class HandicapState(
+    /** Null until [Handicap.MIN_ROUNDS] rounds count. */
+    val index: HandicapIndex?,
+    /** How many rounds it has to go on: each round that counts, with two 9-hole rounds as one. */
+    val countingRounds: Int,
+)
+
 data class HomeViewState(
     val loading: Boolean = true,
     /** 0 to 23, for the greeting. */
@@ -59,6 +69,7 @@ data class HomeViewState(
     /** False when the player turned off the watch in Settings. */
     val watchEnabled: Boolean = true,
     val stats: HomeStats? = null,
+    val handicap: HandicapState? = null,
     val recentRounds: List<RecentRound> = emptyList(),
     /** Set when the round is saved, so the screen can show its summary. */
     val finishedRoundId: String? = null,
@@ -73,6 +84,9 @@ class HomeViewModel @Inject constructor(
     private val watchConnection: WatchConnection,
     private val appSettings: AppSettingsRepository,
 ) : ViewModel() {
+
+    private var rounds: List<Round> = emptyList()
+    private var maxScoreOverPar = Handicap.DEFAULT_MAX_OVER_PAR
 
     private val uiStateFlow = MutableStateFlow(HomeViewState(hourOfDay = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)))
     val uiState: StateFlow<HomeViewState> = uiStateFlow.asStateFlow()
@@ -99,7 +113,10 @@ class HomeViewModel @Inject constructor(
                 // A finished round joins the history.
                 if (round == null) loadHistory()
             }.launchIn(this)
-            appSettings.settings.onEach { s -> uiStateFlow.update { it.copy(watchEnabled = s.watchEnabled) } }.launchIn(this)
+            appSettings.settings.onEach { s ->
+                maxScoreOverPar = s.maxScoreOverPar
+                uiStateFlow.update { it.copy(watchEnabled = s.watchEnabled, handicap = handicapOf(rounds)) }
+            }.launchIn(this)
             watchConnection.connected().onEach { connected -> uiStateFlow.update { it.copy(watchConnected = connected) } }.launchIn(this)
         }
         loadHistory()
@@ -119,14 +136,19 @@ class HomeViewModel @Inject constructor(
 
     private fun loadHistory() {
         viewModelScope.launch {
-            val rounds = runCatching { roundRepository.all() }.getOrDefault(emptyList()).filter { it.holes.isNotEmpty() }.sortedByDescending { it.startedAtMs }
+            rounds = runCatching { roundRepository.all() }.getOrDefault(emptyList()).filter { it.holes.isNotEmpty() }.sortedByDescending { it.startedAtMs }
             uiStateFlow.update {
-                it.copy(loading = false, stats = statsOf(rounds), recentRounds = rounds.take(RECENT_COUNT).map(::recent))
+                it.copy(loading = false, stats = statsOf(rounds), handicap = handicapOf(rounds), recentRounds = rounds.take(RECENT_COUNT).map(::recent))
             }
         }
     }
 
     private fun recent(r: Round) = RecentRound(r.id, r.courseName, r.startedAtMs, r.holes.size, r.totalStrokes, r.totalPutts, r.scoreToPar)
+
+    private fun handicapOf(rounds: List<Round>): HandicapState? {
+        if (rounds.isEmpty()) return null
+        return HandicapState(Handicap.index(rounds, maxScoreOverPar), Handicap.differentialCount(rounds, maxScoreOverPar))
+    }
 
     private fun statsOf(rounds: List<Round>): HomeStats? {
         if (rounds.isEmpty()) return null

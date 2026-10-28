@@ -106,11 +106,25 @@ class RoundDetailUI(
                     Modifier.padding(16.dp),
                     style = MaterialTheme.typography.titleMedium,
                 )
+                Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) {
+                    if (detail.adjustedStrokes != detail.totalStrokes) {
+                        Text(stringResource(R.string.round_counts_as, detail.adjustedStrokes, detail.maxOverPar), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Text(
+                        detail.differential?.let { stringResource(if (detail.nineHole) R.string.round_differential_nine else R.string.round_differential, "%.1f".format(it)) } ?: stringResource(R.string.round_not_rated),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
             items(detail.holes, key = { it.holeRef }) { hole ->
                 ListItem(
                     headlineContent = { Text(stringResource(R.string.hole_number, hole.holeRef)) },
-                    supportingContent = hole.par?.let { par -> { Text(stringResource(R.string.par_label, par)) } },
+                    supportingContent = {
+                        Column {
+                            hole.par?.let { par -> Text(stringResource(R.string.par_label, par)) }
+                            hole.cappedStrokes?.let { Text(stringResource(R.string.hole_counts_as, it), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                        }
+                    },
                     trailingContent = { ScoreMark(hole.strokes, hole.par) },
                     modifier = Modifier.clickable { onHoleClick(detail.roundId, hole.holeRef) },
                 )

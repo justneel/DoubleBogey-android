@@ -43,6 +43,7 @@ import com.maphack.doublebogey.phone.Success
 import com.maphack.doublebogey.phone.ui.SectionTitle
 import com.maphack.doublebogey.phone.ui.WhiteCard
 import com.maphack.doublebogey.shared.api.ApiException
+import com.maphack.doublebogey.shared.handicap.Handicap
 import com.maphack.doublebogey.shared.settings.TrackingTuning
 import com.maphack.doublebogey.shared.settings.WatchSettings
 
@@ -116,6 +117,8 @@ class SettingsUI(
                 HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
                 SwitchRow(stringResource(R.string.setting_watch_auto_return_title), stringResource(R.string.setting_watch_auto_return_hint), state.watchMapAutoReturn, viewModel::onWatchMapAutoReturnChanged)
                 HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                MaxScoreRow(state.maxScoreOverPar)
+                HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
                 SwitchRow(
                     stringResource(R.string.setting_exercise_title),
                     stringResource(if (state.healthAvailable) R.string.setting_exercise_hint else R.string.setting_exercise_unavailable),
@@ -143,6 +146,20 @@ class SettingsUI(
                 Text(hint, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Switch(checked = checked, onCheckedChange = onChange, enabled = enabled)
+        }
+    }
+
+    @Composable
+    private fun MaxScoreRow(maxOverPar: Int) {
+        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                Text(stringResource(R.string.setting_max_score_title), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                Text(stringResource(R.string.setting_max_score_value, maxOverPar), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface)
+                Text(stringResource(R.string.setting_max_score_hint), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            OutlinedButton(onClick = { viewModel.onMaxScoreOverParStep(-1) }, enabled = maxOverPar > Handicap.MIN_MAX_OVER_PAR) { Text("\u2212") }
+            Spacer(Modifier.width(8.dp))
+            OutlinedButton(onClick = { viewModel.onMaxScoreOverParStep(1) }, enabled = maxOverPar < Handicap.MAX_MAX_OVER_PAR) { Text("+") }
         }
     }
 

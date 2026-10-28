@@ -149,6 +149,24 @@ fun RoundDetailScreen() {
 }
 
 @PreviewTest
+@Preview(name = "Round detail, with a capped hole", device = PHONE)
+@Composable
+fun RoundDetailCapped() {
+    val round = Fixtures.round
+    val detail = RoundDetail(
+        roundId = round.id,
+        courseName = round.courseName,
+        totalStrokes = round.totalStrokes + 4,
+        holes = round.holes.mapIndexed { index, hole ->
+            if (index == 2) HoleResultRow(hole.holeRef, hole.par, hole.strokes + 4, cappedStrokes = hole.strokes + 2) else HoleResultRow(hole.holeRef, hole.par, hole.strokes)
+        },
+        adjustedStrokes = round.totalStrokes + 2,
+        differential = 22.4,
+    )
+    PhonePreview { RoundDetailUI(unused(), onBack = {}).Content(RoundDetailViewState(detail = Success(detail))) }
+}
+
+@PreviewTest
 @Preview(name = "Settings, debug build", device = PHONE)
 @Composable
 fun SettingsDebugBuild() {

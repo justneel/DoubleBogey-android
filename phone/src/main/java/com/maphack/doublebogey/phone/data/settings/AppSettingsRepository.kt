@@ -1,6 +1,7 @@
 package com.maphack.doublebogey.phone.data.settings
 
 import com.maphack.doublebogey.phone.BuildConfig
+import com.maphack.doublebogey.shared.handicap.Handicap
 import com.maphack.doublebogey.shared.settings.TrackingTuning
 import com.maphack.doublebogey.shared.settings.WatchSettings
 import kotlinx.coroutines.flow.Flow
@@ -55,6 +56,8 @@ data class AppSettings(
     val swingSensitivity: Int = 0,
     /** Debug builds only: the limits that decide when a detected swing counts or is dropped. See [TrackingTuning]. */
     val tuning: TrackingTuning = TrackingTuning(),
+    /** The most strokes over par a hole counts for when working out an adjusted score and the handicap. Any higher score can still be entered. */
+    val maxScoreOverPar: Int = Handicap.DEFAULT_MAX_OVER_PAR,
     /** Record each round as a golf exercise: the watch measures it, and the phone writes it to Health Connect. */
     val recordExercise: Boolean = false,
 ) {

@@ -13,6 +13,7 @@ import com.maphack.doublebogey.phone.data.server.ServerSettingsRepository
 import com.maphack.doublebogey.phone.data.health.ExerciseWriter
 import com.maphack.doublebogey.phone.data.settings.AppSettings
 import com.maphack.doublebogey.phone.data.settings.AppSettingsRepository
+import com.maphack.doublebogey.shared.handicap.Handicap
 import com.maphack.doublebogey.shared.settings.TrackingTuning
 import com.maphack.doublebogey.shared.settings.WatchSettings
 import com.maphack.doublebogey.phone.sync.WatchSync
@@ -77,6 +78,8 @@ data class SettingsViewState(
     val swingSensitivity: Int = 0,
     /** The limits for swings and tees. Debug builds only. */
     val tuning: TrackingTuning = TrackingTuning(),
+    /** The most strokes over par a hole counts for in an adjusted score and the handicap. */
+    val maxScoreOverPar: Int = Handicap.DEFAULT_MAX_OVER_PAR,
     /** Record rounds as a golf exercise in Health Connect. */
     val recordExercise: Boolean = false,
     /** False when Health Connect isn't installed or needs an update, so the switch can't be turned on. */
@@ -97,7 +100,7 @@ class SettingsViewModel @Inject constructor(
 
     init {
         appSettings.settings
-            .onEach { settings -> uiStateFlow.update { it.copy(watchEnabled = settings.watchEnabled, rateHits = settings.rateHits, autoShotTracking = settings.autoShotTracking, swingSensitivity = settings.swingSensitivity, tuning = settings.tuning, swingVibration = settings.swingVibration, aerialImagery = settings.aerialImagery, recommendClub = settings.recommendClub, playsLike = settings.playsLike, showWind = settings.showWind, watchPinchZoom = settings.watchPinchZoom, watchPanMap = settings.watchPanMap, watchTapToMeasure = settings.watchTapToMeasure, keepWatchScreenOn = settings.keepWatchScreenOn, useMeters = settings.useMeters, showShotMarkers = settings.showShotMarkers, showShotMarkersOnWatch = settings.showShotMarkersOnWatch, watchMapAutoReturn = settings.watchMapAutoReturn, showWalkToTee = settings.showWalkToTee, walkOnPaths = settings.walkOnPaths, simulateLocation = settings.simulateLocation, keepCourseTiles = settings.keepCourseTiles, recordSwingData = settings.recordSwingData, recordAllSensors = settings.recordAllSensors, recordExercise = settings.recordExercise) } }
+            .onEach { settings -> uiStateFlow.update { it.copy(watchEnabled = settings.watchEnabled, rateHits = settings.rateHits, autoShotTracking = settings.autoShotTracking, swingSensitivity = settings.swingSensitivity, tuning = settings.tuning, swingVibration = settings.swingVibration, aerialImagery = settings.aerialImagery, recommendClub = settings.recommendClub, playsLike = settings.playsLike, showWind = settings.showWind, watchPinchZoom = settings.watchPinchZoom, watchPanMap = settings.watchPanMap, watchTapToMeasure = settings.watchTapToMeasure, keepWatchScreenOn = settings.keepWatchScreenOn, useMeters = settings.useMeters, showShotMarkers = settings.showShotMarkers, showShotMarkersOnWatch = settings.showShotMarkersOnWatch, watchMapAutoReturn = settings.watchMapAutoReturn, showWalkToTee = settings.showWalkToTee, walkOnPaths = settings.walkOnPaths, simulateLocation = settings.simulateLocation, keepCourseTiles = settings.keepCourseTiles, recordSwingData = settings.recordSwingData, recordAllSensors = settings.recordAllSensors, recordExercise = settings.recordExercise, maxScoreOverPar = settings.maxScoreOverPar) } }
             .launchIn(viewModelScope)
     }
 
@@ -127,6 +130,11 @@ class SettingsViewModel @Inject constructor(
     fun onRecommendClubChanged(enabled: Boolean) = changeAppSettings { it.copy(recommendClub = enabled) }
 
     fun onPlaysLikeChanged(enabled: Boolean) = changeAppSettings { it.copy(playsLike = enabled) }
+
+    /** Raises (+1) or lowers (-1) the most strokes over par that a hole counts for, within the allowed range. */
+    fun onMaxScoreOverParStep(step: Int) = changeAppSettings {
+        it.copy(maxScoreOverPar = (it.maxScoreOverPar + step).coerceIn(Handicap.MIN_MAX_OVER_PAR, Handicap.MAX_MAX_OVER_PAR))
+    }
 
     fun onShowWindChanged(enabled: Boolean) = changeAppSettings { it.copy(showWind = enabled) }
 

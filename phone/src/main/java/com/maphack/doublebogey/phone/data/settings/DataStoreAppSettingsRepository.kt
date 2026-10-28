@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.maphack.doublebogey.shared.handicap.Handicap
 import com.maphack.doublebogey.shared.settings.TrackingTuning
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
@@ -44,6 +45,7 @@ class DataStoreAppSettingsRepository @Inject constructor(
     private val autoShotTrackingKey = booleanPreferencesKey("auto_shot_tracking")
     private val swingSensitivityKey = intPreferencesKey("swing_sensitivity")
     private val recordExerciseKey = booleanPreferencesKey("record_exercise")
+    private val maxScoreOverParKey = intPreferencesKey("max_score_over_par")
     private val tuningKey = stringPreferencesKey("tracking_tuning")
 
     override val settings: Flow<AppSettings> = context.appSettingsDataStore.data.map { prefs ->
@@ -72,6 +74,7 @@ class DataStoreAppSettingsRepository @Inject constructor(
             recordSwingData = prefs[recordSwingDataKey] ?: false,
             recordAllSensors = prefs[recordAllSensorsKey] ?: false,
             recordExercise = prefs[recordExerciseKey] ?: false,
+            maxScoreOverPar = (prefs[maxScoreOverParKey] ?: Handicap.DEFAULT_MAX_OVER_PAR).coerceIn(Handicap.MIN_MAX_OVER_PAR, Handicap.MAX_MAX_OVER_PAR),
             tuning = prefs[tuningKey]?.let { runCatching { Json.decodeFromString(TrackingTuning.serializer(), it) }.getOrNull() } ?: TrackingTuning(),
         )
     }
@@ -102,6 +105,7 @@ class DataStoreAppSettingsRepository @Inject constructor(
             it[recordSwingDataKey] = settings.recordSwingData
             it[recordAllSensorsKey] = settings.recordAllSensors
             it[recordExerciseKey] = settings.recordExercise
+            it[maxScoreOverParKey] = settings.maxScoreOverPar
             it[tuningKey] = Json.encodeToString(TrackingTuning.serializer(), settings.tuning)
         }
     }

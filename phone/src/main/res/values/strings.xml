@@ -117,6 +117,17 @@
     <string name="best">Best</string>
     <string name="last_5_rounds">last 5 rounds</string>
     <string name="this_year">this year</string>
+    <string name="handicap_index">Handicap index</string>
+    <string name="handicap_basis">Best %1$d of your last %2$d rounds</string>
+    <string name="handicap_needs_rounds">Needs %1$d rounds on a rated tee (two 9-hole rounds count as one). You have %2$d.</string>
+    <string name="setting_max_score_title">Highest score per hole</string>
+    <string name="setting_max_score_value">Par + %1$d</string>
+    <string name="setting_max_score_hint">You can enter any score. When a round is adjusted for your handicap, a hole counts for no more than par plus this many strokes, so one bad hole doesn\'t spoil the round. Par + 2 is a double bogey.</string>
+    <string name="round_counts_as">Counts as %1$d (holes capped at par + %2$d)</string>
+    <string name="round_differential">Differential %1$s</string>
+    <string name="round_differential_nine">9-hole differential %1$s</string>
+    <string name="round_not_rated">This round has no handicap differential. It needs every hole of the course, every par, and the tee\'s rating and slope.</string>
+    <string name="hole_counts_as">Counts as %1$d</string>
     <string name="recent_rounds">Recent rounds</string>
     <string name="see_all">See all</string>
     <string name="round_row_detail">%1$s · %2$d holes · %3$d putts</string>

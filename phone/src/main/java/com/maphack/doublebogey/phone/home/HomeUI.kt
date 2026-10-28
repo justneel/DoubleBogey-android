@@ -36,6 +36,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import com.maphack.doublebogey.shared.handicap.Handicap
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -103,6 +105,7 @@ class HomeUI(
             // Debug builds: a bug report of the watch's screen, right under the round in progress.
             if (BuildConfig.DEBUG) WatchReportButton()
             state.stats?.let { StatCards(it) }
+            state.handicap?.let { HandicapCard(it) }
             RecentRounds(state.recentRounds, state.loading)
             Spacer(Modifier.height(8.dp))
         }
@@ -201,6 +204,27 @@ class HomeUI(
             StatCard(stringResource(R.string.average), stats.averageStrokes?.let { "%.1f".format(it) } ?: "–", stringResource(R.string.last_5_rounds), Modifier.weight(1f))
             StatCard(stringResource(R.string.best), stats.bestStrokes?.toString() ?: "–", stats.bestToPar?.let(::signed).orEmpty(), Modifier.weight(1f))
             StatCard(stringResource(R.string.rounds), "${stats.roundsThisYear}", stringResource(R.string.this_year), Modifier.weight(1f))
+        }
+    }
+
+    @Composable
+    private fun HandicapCard(handicap: HandicapState) {
+        val index = handicap.index
+        WhiteCard(Modifier.fillMaxWidth()) {
+            Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.handicap_index).uppercase(), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp)
+                    Text(
+                        if (index != null) "${if (index.value < 0) "+" else ""}${"%.1f".format(abs(index.value))}" else "–",
+                        fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+                Text(
+                    if (index != null) stringResource(R.string.handicap_basis, index.roundsUsed, index.roundsConsidered)
+                    else stringResource(R.string.handicap_needs_rounds, Handicap.MIN_ROUNDS, handicap.countingRounds),
+                    Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, textAlign = TextAlign.End,
+                )
+            }
         }
     }
 

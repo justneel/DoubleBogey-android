@@ -465,6 +465,30 @@ class ViewModelTests {
     }
 
     @Test
+    fun homeShowsTheHandicapOnceThreeRoundsCountAndFollowsTheCap() = runTest(dispatcher) {
+        fun played(id: String, at: Long, blowUp: Int) = com.maphack.doublebogey.shared.round.Round(
+            id, 5L, "Test Course", at,
+            holes = (1..18).map { com.maphack.doublebogey.shared.round.HoleScore(it, shots = emptyList(), putts = if (it == 1) blowUp else 5, par = 5) },
+            teeRating = 70.0, teeSlope = 113,
+        )
+        val rounds = mockk<com.maphack.doublebogey.phone.data.round.RoundRepository>()
+        coEvery { rounds.all() } returns listOf(played("a", 3L, 15), played("b", 2L, 10), played("c", 1L, 10))
+        val connection = object : com.maphack.doublebogey.phone.sync.WatchConnection {
+            override fun connected() = MutableStateFlow(false)
+        }
+        val settings = FakeAppSettings()
+        val viewModel = com.maphack.doublebogey.phone.home.HomeViewModel(roundSession(), rounds, connection, settings)
+
+        // At par + 2 every round counts as 92 (differential 22), whatever the blow-up hole cost. The index is the best, less 2.
+        val handicap = viewModel.uiState.value.handicap!!
+        assertThat(handicap.countingRounds).isEqualTo(3)
+        assertThat(handicap.index!!.value).isEqualTo(20.0)
+
+        settings.save(settings.value.copy(maxScoreOverPar = 6))
+        assertThat(viewModel.uiState.value.handicap!!.index!!.value).isEqualTo(23.0)
+    }
+
+    @Test
     fun theScorecardDiscardsTheRound() = runTest(dispatcher) {
         val session = mockk<RoundSession>(relaxed = true)
         every { session.state } returns MutableStateFlow(SessionState())
@@ -688,7 +712,7 @@ class ViewModelTests {
         coEvery { roundRepo.get("r1") } returns round
 
         val viewModel = com.maphack.doublebogey.phone.rounddetail.RoundDetailViewModel(
-            androidx.lifecycle.SavedStateHandle(mapOf<String, Any>("roundId" to "r1")), roundRepo, mockk(relaxed = true),
+            androidx.lifecycle.SavedStateHandle(mapOf<String, Any>("roundId" to "r1")), roundRepo, mockk(relaxed = true), FakeAppSettings(),
         )
 
         val detail = viewModel.uiState.value.detail()!!
@@ -699,12 +723,58 @@ class ViewModelTests {
     }
 
     @Test
+    fun roundDetailShowsWhatTheRoundCountsAsWithTheCap() = runTest(dispatcher) {
+        val round = com.maphack.doublebogey.shared.round.Round(
+            id = "r1", courseId = 5L, courseName = "Test Course", startedAtMs = 0L,
+            holes = (1..18).map { com.maphack.doublebogey.shared.round.HoleScore(it, shots = emptyList(), putts = if (it == 1) 12 else 5, par = 5) },
+            teeRating = 70.0, teeSlope = 113,
+        )
+        val roundRepo = mockk<com.maphack.doublebogey.phone.data.round.RoundRepository>()
+        coEvery { roundRepo.get("r1") } returns round
+        val settings = FakeAppSettings()
+
+        val detail = com.maphack.doublebogey.phone.rounddetail.RoundDetailViewModel(
+            androidx.lifecycle.SavedStateHandle(mapOf<String, Any>("roundId" to "r1")), roundRepo, mockk(relaxed = true), settings,
+        ).uiState.value.detail()!!
+
+        // The 12 on the first hole is kept as entered, and counts as par 5 + 2 = 7.
+        assertThat(detail.totalStrokes).isEqualTo(97)
+        assertThat(detail.adjustedStrokes).isEqualTo(92)
+        assertThat(detail.maxOverPar).isEqualTo(2)
+        assertThat(detail.holes.first().strokes).isEqualTo(12)
+        assertThat(detail.holes.first().cappedStrokes).isEqualTo(7)
+        assertThat(detail.holes[1].cappedStrokes).isNull()
+        assertThat(detail.differential).isEqualTo(22.0)
+
+        settings.save(settings.value.copy(maxScoreOverPar = 4))
+        val looser = com.maphack.doublebogey.phone.rounddetail.RoundDetailViewModel(
+            androidx.lifecycle.SavedStateHandle(mapOf<String, Any>("roundId" to "r1")), roundRepo, mockk(relaxed = true), settings,
+        ).uiState.value.detail()!!
+        assertThat(looser.adjustedStrokes).isEqualTo(94)
+        assertThat(looser.differential).isEqualTo(24.0)
+    }
+
+    @Test
+    fun theHighestScorePerHoleStepsWithinItsRange() = runTest(dispatcher) {
+        val settings = FakeAppSettings()
+        val viewModel = settingsViewModel(settings, mockk(relaxed = true))
+        assertThat(settings.value.maxScoreOverPar).isEqualTo(2)
+
+        viewModel.onMaxScoreOverParStep(1)
+        assertThat(settings.value.maxScoreOverPar).isEqualTo(3)
+        repeat(10) { viewModel.onMaxScoreOverParStep(1) }
+        assertThat(settings.value.maxScoreOverPar).isEqualTo(com.maphack.doublebogey.shared.handicap.Handicap.MAX_MAX_OVER_PAR)
+        repeat(10) { viewModel.onMaxScoreOverParStep(-1) }
+        assertThat(settings.value.maxScoreOverPar).isEqualTo(com.maphack.doublebogey.shared.handicap.Handicap.MIN_MAX_OVER_PAR)
+    }
+
+    @Test
     fun deletingARoundRemovesItAndWhatTheWatchMeasured() = runTest(dispatcher) {
         val roundRepo = mockk<com.maphack.doublebogey.phone.data.round.RoundRepository>(relaxed = true)
         val exercise = mockk<com.maphack.doublebogey.phone.data.health.ExerciseResults>(relaxed = true)
         coEvery { roundRepo.get("r1") } returns com.maphack.doublebogey.shared.round.Round("r1", 5L, "Test Course", startedAtMs = 0L, holes = emptyList())
         val viewModel = com.maphack.doublebogey.phone.rounddetail.RoundDetailViewModel(
-            androidx.lifecycle.SavedStateHandle(mapOf<String, Any>("roundId" to "r1")), roundRepo, exercise,
+            androidx.lifecycle.SavedStateHandle(mapOf<String, Any>("roundId" to "r1")), roundRepo, exercise, FakeAppSettings(),
         )
 
         viewModel.delete()
@@ -720,7 +790,7 @@ class ViewModelTests {
         coEvery { roundRepo.get("r1") } returns com.maphack.doublebogey.shared.round.Round("r1", 5L, "Test Course", startedAtMs = 0L, holes = emptyList())
         coEvery { roundRepo.delete("r1") } throws java.io.IOException("disk full")
         val viewModel = com.maphack.doublebogey.phone.rounddetail.RoundDetailViewModel(
-            androidx.lifecycle.SavedStateHandle(mapOf<String, Any>("roundId" to "r1")), roundRepo, mockk(relaxed = true),
+            androidx.lifecycle.SavedStateHandle(mapOf<String, Any>("roundId" to "r1")), roundRepo, mockk(relaxed = true), FakeAppSettings(),
         )
 
         viewModel.delete()

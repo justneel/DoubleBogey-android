@@ -7,9 +7,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import com.android.tools.screenshot.PreviewTest
+import com.maphack.doublebogey.phone.home.HandicapState
 import com.maphack.doublebogey.phone.home.HomeStats
 import com.maphack.doublebogey.phone.home.HomeUI
 import com.maphack.doublebogey.phone.home.HomeViewState
+import com.maphack.doublebogey.shared.handicap.HandicapIndex
 import com.maphack.doublebogey.phone.home.LiveRound
 import com.maphack.doublebogey.phone.home.RecentRound
 import com.maphack.doublebogey.phone.ui.BottomTab
@@ -47,6 +49,25 @@ private fun home() = HomeUI(unused(), onResumeRound = {}, onRoundFinished = {}, 
 @Composable
 fun HomeWithRounds() = WithBottomBar(BottomTab.Home) {
     home().Content(HomeViewState(loading = false, watchConnected = true, stats = stats, recentRounds = recent))
+}
+
+@PreviewTest
+@Preview(name = "Home, with a handicap index", device = PHONE)
+@Composable
+fun HomeWithHandicap() = WithBottomBar(BottomTab.Home) {
+    home().Content(
+        HomeViewState(
+            loading = false, watchConnected = true, stats = stats, recentRounds = recent,
+            handicap = HandicapState(HandicapIndex(value = 18.4, roundsConsidered = 12, roundsUsed = 4, usedRoundIds = emptySet()), countingRounds = 12),
+        ),
+    )
+}
+
+@PreviewTest
+@Preview(name = "Home, not enough rounds for a handicap", device = PHONE)
+@Composable
+fun HomeWithoutHandicap() = WithBottomBar(BottomTab.Home) {
+    home().Content(HomeViewState(loading = false, watchConnected = true, stats = stats, recentRounds = recent, handicap = HandicapState(index = null, countingRounds = 1)))
 }
 
 @PreviewTest
