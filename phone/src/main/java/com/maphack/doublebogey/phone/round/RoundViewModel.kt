@@ -148,8 +148,8 @@ class RoundViewModel @Inject constructor(
                 recommendClub = it.recommendClub
                 showWind = it.showWind
                 tuning = it.forWatch.tuning
-                if (playsLike != it.playsLike) {
-                    playsLike = it.playsLike
+                if (playsLike != it.usePlaysLike) {
+                    playsLike = it.usePlaysLike
                     stats = ClubStats.compute(pastShots, playsLike)
                 }
                 unit = DistanceUnit.of(it.useMeters)
@@ -158,8 +158,8 @@ class RoundViewModel @Inject constructor(
                 walkOnPaths = it.walkOnPaths
                 simulating = BuildConfig.DEBUG && it.simulateLocation
                 // Aerial images on or off: the maps ask for their images again, and draw the shapes alone when they are off.
-                if (aerialImagery != it.aerialImagery) {
-                    aerialImagery = it.aerialImagery
+                if (aerialImagery != it.useImagery) {
+                    aerialImagery = it.useImagery
                     imageryFor = null
                     backdropFor = null
                 }

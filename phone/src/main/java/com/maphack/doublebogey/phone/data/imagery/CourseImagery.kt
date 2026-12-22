@@ -95,7 +95,7 @@ class TileCourseImagery @Inject constructor(
         readyFlow.value = ReadyImagery(course.osmId, emptyList())
         job = scope.launch(ioDispatcher) {
             // With aerial images off in Settings, nothing is fetched, and the maps are drawn from the hole's shapes.
-            if (!appSettings.settings.first().aerialImagery) {
+            if (!appSettings.settings.first().useImagery) {
                 DebugLog.log("Tiles") { "aerial imagery is off in Settings: no tiles for course ${course.osmId}" }
                 return@launch
             }
@@ -153,7 +153,7 @@ class TileCourseImagery @Inject constructor(
     }
 
     override suspend fun image(courseId: Long, ref: Int): HoleImagery? = withContext(ioDispatcher) {
-        if (!appSettings.settings.first().aerialImagery) return@withContext null
+        if (!appSettings.settings.first().useImagery) return@withContext null
         val course = courseRepository.get(courseId) ?: return@withContext null
         val layout = ImageryPlan.layout(course, ref) ?: return@withContext null
         build(courseId, layout)
@@ -166,7 +166,7 @@ class TileCourseImagery @Inject constructor(
     }
 
     override suspend fun downloadHole(courseId: Long, ref: Int): HoleImagery? = withContext(ioDispatcher) {
-        if (!appSettings.settings.first().aerialImagery) return@withContext null
+        if (!appSettings.settings.first().useImagery) return@withContext null
         val course = courseRepository.get(courseId) ?: return@withContext null
         val hole = course.holes.firstOrNull { it.ref == ref } ?: return@withContext null
         val layout = ImageryPlan.replayLayout(hole)

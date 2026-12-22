@@ -1,5 +1,6 @@
 package com.maphack.doublebogey.phone.sync
 
+import com.maphack.doublebogey.phone.data.flags.FlagConfigRepository
 import com.maphack.doublebogey.phone.data.settings.AppSettingsRepository
 import com.maphack.doublebogey.shared.club.ClubBag
 import com.maphack.doublebogey.shared.geo.LatLng
@@ -22,6 +23,7 @@ import javax.inject.Inject
 class SettingsAwareWatchSync @Inject constructor(
     private val delegate: DataLayerWatchSync,
     private val settings: AppSettingsRepository,
+    private val flags: FlagConfigRepository,
 ) : WatchSync {
     private suspend fun enabled() = settings.settings.first().watchEnabled
 
@@ -36,10 +38,11 @@ class SettingsAwareWatchSync @Inject constructor(
     override suspend fun sendBag(bag: ClubBag) {
         if (!enabled()) return
         delegate.sendBag(bag)
-        delegate.sendSettings(settings.settings.first().forWatch)
+        sendSettings(settings.settings.first().forWatch)
     }
 
-    override suspend fun sendSettings(settings: WatchSettings) = delegate.sendSettings(settings)
+    // The feature flag rules ride along with every send of the settings, so the watch decides its flags from the same rules and install.
+    override suspend fun sendSettings(settings: WatchSettings) = delegate.sendSettings(settings.copy(flags = flags.config.first()))
 
     override suspend fun sendRoundCopy(copy: RoundSnapshot) { if (enabled()) delegate.sendRoundCopy(copy) }
 

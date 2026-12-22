@@ -32,6 +32,8 @@ import com.maphack.doublebogey.phone.rounds.RoundsUI
 import com.maphack.doublebogey.phone.rounds.RoundsViewState
 import com.maphack.doublebogey.phone.licenses.LicensesUI
 import com.maphack.doublebogey.phone.settings.SettingsUI
+import com.maphack.doublebogey.phone.update.UpdateRequiredUI
+import com.maphack.doublebogey.phone.update.UpdateRequiredViewState
 import com.maphack.doublebogey.phone.settings.SettingsViewState
 import com.maphack.doublebogey.shared.club.ClubBag
 import com.maphack.doublebogey.shared.club.ClubCatalog
@@ -181,7 +183,7 @@ fun SettingsDebugBuild() {
 @Preview(name = "Settings, release build", device = PHONE)
 @Composable
 fun SettingsRelease() {
-    PhonePreview { SettingsUI(unused()).Content(SettingsViewState(watchEnabled = true, rateHits = false)) }
+    PhonePreview { SettingsUI(unused()).Content(SettingsViewState(watchEnabled = true, rateHits = false, installId = "3f0c2b7e-91d4-4c1a-8e55-2a6b0d9f7c13")) }
 }
 
 @PreviewTest
@@ -232,4 +234,11 @@ fun WatchReportNoScreenshot() {
             WatchReportForm(WatchReportPicture.Missing("the app was not on screen for 15 s after the request (the watch screen was off, or another app was showing)"), note = "", onNoteChanged = {})
         }
     }
+}
+
+@PreviewTest
+@Preview(name = "Update required", device = PHONE)
+@Composable
+fun UpdateRequired() {
+    PhonePreview { UpdateRequiredUI().Content(UpdateRequiredViewState()) }
 }

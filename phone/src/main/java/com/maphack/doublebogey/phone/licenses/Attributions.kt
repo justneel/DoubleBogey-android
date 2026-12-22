@@ -58,6 +58,7 @@ object Attributions {
         Attribution("Kotlin, coroutines, and serialization", "The language and its core libraries.", null, APACHE_2, "https://kotlinlang.org"),
         Attribution("Ktor and OkHttp", "Talking to the course server.", null, APACHE_2, "https://ktor.io"),
         Attribution("AndroidX and Jetpack Compose", "The screens, navigation, settings storage, and watch connection.", null, APACHE_2, "https://developer.android.com/jetpack/androidx"),
+        Attribution("OpenFeature Kotlin SDK", "Turning features on and off.", null, APACHE_2, "https://openfeature.dev"),
         Attribution("Dagger and Hilt", "Wiring the app together.", null, APACHE_2, "https://dagger.dev"),
     )
 }

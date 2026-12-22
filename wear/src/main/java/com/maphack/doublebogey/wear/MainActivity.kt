@@ -33,6 +33,7 @@ import com.maphack.doublebogey.wear.round.RoundViewModel
 import com.maphack.doublebogey.wear.start.StartUI
 import com.maphack.doublebogey.wear.start.LoadingUI
 import com.maphack.doublebogey.wear.start.WaitingUI
+import com.maphack.doublebogey.wear.update.UpdateRequiredUI
 import com.maphack.doublebogey.wear.start.StartViewModel
 import com.maphack.doublebogey.wear.summary.SummaryUI
 import com.maphack.doublebogey.wear.summary.SummaryViewModel
@@ -77,6 +78,7 @@ private fun WearApp(phoneOpens: Int) {
             val appViewModel: AppViewModel = hiltViewModel()
             val hasRound by appViewModel.hasRound.collectAsStateWithLifecycle()
             val ready by appViewModel.ready.collectAsStateWithLifecycle()
+            val updateRequired by appViewModel.updateRequired.collectAsStateWithLifecycle()
             // The phone opens the app when it starts or resumes a round. If it was already open, take in what the phone sent.
             LaunchedEffect(phoneOpens) {
                 if (phoneOpens > 0) appViewModel.onOpenedByPhone()
@@ -103,6 +105,11 @@ private fun WearApp(phoneOpens: Int) {
             }
             // Swiping back in the middle of a round would leave it. The round screens use their own back handling.
             val swipeEnabled = route?.destination?.route != Routes.ROUND
+
+            updateRequired?.let { required ->
+                UpdateRequiredUI().Content(required)
+                return@AppScaffold
+            }
 
             SwipeDismissableNavHost(
                 navController = navController,

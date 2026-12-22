@@ -26,6 +26,7 @@ import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
@@ -407,7 +408,19 @@ class ViewModelTests {
     }
 
     private fun settingsViewModel(settings: FakeAppSettings, sync: WatchSync): com.maphack.doublebogey.phone.settings.SettingsViewModel {
-        return com.maphack.doublebogey.phone.settings.SettingsViewModel(settings, sync, mockk<com.maphack.doublebogey.phone.data.health.ExerciseWriter>(relaxed = true))
+        return com.maphack.doublebogey.phone.settings.SettingsViewModel(
+            settings, sync, mockk<com.maphack.doublebogey.phone.data.health.ExerciseWriter>(relaxed = true),
+            object : com.maphack.doublebogey.phone.data.flags.FlagConfigRepository {
+                override val config = flowOf(com.maphack.doublebogey.shared.flags.FlagConfig(installId = "install-1"))
+                override suspend fun refresh() = Unit
+            },
+        )
+    }
+
+    @Test
+    fun settingsShowThisInstallsId() = runTest(dispatcher) {
+        val viewModel = settingsViewModel(FakeAppSettings(), mockk(relaxed = true))
+        assertThat(viewModel.uiState.value.installId).isEqualTo("install-1")
     }
 
     @Test

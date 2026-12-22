@@ -5,6 +5,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -51,6 +52,7 @@ import com.maphack.doublebogey.phone.settings.SettingsUI
 import com.maphack.doublebogey.phone.settings.SettingsViewModel
 import com.maphack.doublebogey.phone.rounds.RoundsViewModel
 import com.maphack.doublebogey.phone.ui.theme.DoubleBogeyTheme
+import com.maphack.doublebogey.phone.update.UpdateRequiredUI
 import dagger.hilt.android.AndroidEntryPoint
 
 @AndroidEntryPoint
@@ -77,6 +79,14 @@ private fun PhoneApp() {
         val navController = rememberNavController()
         // Picks up the watch's copy of a round that arrived while the app wasn't running.
         val appViewModel: AppViewModel = hiltViewModel()
+        val updateRequired by appViewModel.updateRequired.collectAsStateWithLifecycle()
+        updateRequired?.let { required ->
+            StatusBarIcons(dark = true)
+            Scaffold(containerColor = MaterialTheme.colorScheme.background) { padding ->
+                Box(Modifier.padding(padding)) { UpdateRequiredUI().Content(required) }
+            }
+            return@DoubleBogeyTheme
+        }
         val roundInProgress by appViewModel.roundInProgress.collectAsStateWithLifecycle()
         val backStackEntry by navController.currentBackStackEntryAsState()
         val destination = backStackEntry?.destination

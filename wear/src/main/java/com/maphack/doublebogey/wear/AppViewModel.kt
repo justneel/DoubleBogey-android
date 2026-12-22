@@ -2,7 +2,9 @@ package com.maphack.doublebogey.wear
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.maphack.doublebogey.shared.flags.AppKind
 import com.maphack.doublebogey.wear.data.settings.WatchSettingsRepository
+import com.maphack.doublebogey.wear.update.UpdateRequiredViewState
 import com.maphack.doublebogey.wear.round.session.RoundSession
 import com.maphack.doublebogey.wear.sync.WatchDataIngester
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -11,6 +13,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -39,6 +42,14 @@ class AppViewModel @Inject constructor(
      * waits no longer than [LOOK_FOR_ROUND_MS], in case the Data Layer is slow.
      */
     val ready: StateFlow<Boolean> = readyFlow.asStateFlow()
+
+    /** Set when the server says this version of the watch app is too old to use. The phone sends the rules with the settings. */
+    val updateRequired: StateFlow<UpdateRequiredViewState?> = settings.settings
+        .map { s ->
+            s.flags.rules.takeIf { it.updateRequired(AppKind.Watch, BuildConfig.VERSION_CODE) }?.let { UpdateRequiredViewState(it.updateMessage) }
+        }
+        .distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     /** The phone's setting. When it's on, the watch also asks for the permissions the sensors need. */
     val recordExercise: StateFlow<Boolean> = settings.settings

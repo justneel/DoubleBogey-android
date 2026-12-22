@@ -18,12 +18,16 @@ data class AppSettings(
     val swingVibration: Boolean = true,
     /** Download the aerial map images from Esri, and send them to the watch. Off, the maps are drawn from the hole's shapes alone, and nothing is fetched. */
     val aerialImagery: Boolean = true,
+    /** False when the server has turned the Esri imagery flag off. Not saved. Settings then has no imagery switch, and imagery is off whatever [aerialImagery] says. */
+    val imageryAllowed: Boolean = true,
     /** Show the club the app recommends for the distance to the pin, on the round screen and on the watch. */
     val recommendClub: Boolean = true,
     /** Count the climb or drop to the pin when recommending a club, and how far past shots went on a slope. */
     val playsLike: Boolean = true,
     /** Fetch the wind over the course and show it on the round screen and the watch. It's a weather model's reading for the area, not the wind at the hole. */
     val showWind: Boolean = true,
+    /** False when the server has turned the plays like flag off. Not saved. Settings then has no plays like switch, and it is off whatever [playsLike] says. */
+    val playsLikeAllowed: Boolean = true,
     /** Pinch the watch's hole map to zoom. */
     val watchPinchZoom: Boolean = true,
     /** Press and hold the watch's hole map, then drag, to move it. */
@@ -61,8 +65,14 @@ data class AppSettings(
     /** Record each round as a golf exercise: the watch measures it, and the phone writes it to Health Connect. */
     val recordExercise: Boolean = false,
 ) {
+    /** Whether the aerial images are used: the player's switch, and the server's flag. Read this, not [aerialImagery], to decide whether to fetch or draw them. */
+    val useImagery: Boolean get() = aerialImagery && imageryAllowed
+
+    /** Whether plays like is used: the player's switch, and the server's flag. Read this, not [playsLike], to decide how to recommend a club. */
+    val usePlaysLike: Boolean get() = playsLike && playsLikeAllowed
+
     /** What the watch follows. */
-    val forWatch: WatchSettings get() = WatchSettings(rateHits = rateHits, autoShotTracking = autoShotTracking, swingSensitivity = if (BuildConfig.DEBUG) swingSensitivity else 0, swingVibration = swingVibration, recordSwingData = BuildConfig.DEBUG && recordSwingData, recordAllSensors = BuildConfig.DEBUG && recordAllSensors, simulateLocation = BuildConfig.DEBUG && simulateLocation, aerialImagery = aerialImagery, recommendClub = recommendClub, playsLike = playsLike, showWind = showWind, keepScreenOn = keepWatchScreenOn, useMeters = useMeters, showShotMarkers = showShotMarkers && showShotMarkersOnWatch, mapAutoReturn = watchMapAutoReturn, showWalkToTee = showWalkToTee, walkOnPaths = walkOnPaths, pinchZoom = watchPinchZoom, panMap = watchPanMap, tapToMeasure = watchTapToMeasure, recordExercise = recordExercise, tuning = if (BuildConfig.DEBUG) tuning else TrackingTuning())
+    val forWatch: WatchSettings get() = WatchSettings(rateHits = rateHits, autoShotTracking = autoShotTracking, swingSensitivity = if (BuildConfig.DEBUG) swingSensitivity else 0, swingVibration = swingVibration, recordSwingData = BuildConfig.DEBUG && recordSwingData, recordAllSensors = BuildConfig.DEBUG && recordAllSensors, simulateLocation = BuildConfig.DEBUG && simulateLocation, aerialImagery = useImagery, recommendClub = recommendClub, playsLike = usePlaysLike, showWind = showWind, keepScreenOn = keepWatchScreenOn, useMeters = useMeters, showShotMarkers = showShotMarkers && showShotMarkersOnWatch, mapAutoReturn = watchMapAutoReturn, showWalkToTee = showWalkToTee, walkOnPaths = walkOnPaths, pinchZoom = watchPinchZoom, panMap = watchPanMap, tapToMeasure = watchTapToMeasure, recordExercise = recordExercise, tuning = if (BuildConfig.DEBUG) tuning else TrackingTuning())
 }
 
 interface AppSettingsRepository {

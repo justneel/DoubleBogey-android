@@ -50,6 +50,11 @@
     <string name="setting_licenses_title">Licenses and attributions</string>
     <string name="setting_licenses_hint">Credits for the course data, aerial photos, and software this app uses.</string>
     <string name="setting_licenses_open">Open</string>
+    <string name="update_blocked_message">This version is too old to work with our servers. Update the app to keep playing.</string>
+    <string name="update_blocked_button">Open Google Play</string>
+    <string name="setting_install_id_title">Install ID</string>
+    <string name="setting_install_id_hint">A random ID for this install. New features are switched on for some installs before others, and this is how yours is picked. Copy it to be let into a feature early.</string>
+    <string name="setting_install_id_copy">Copy</string>
     <string name="licenses_intro">Course data and aerial photos come from the sources below. They ask for these credits and licenses. The app is built with the open-source software listed after them.</string>
     <string name="licenses_data_section">Course data and imagery</string>
     <string name="licenses_software_section">Open-source software</string>

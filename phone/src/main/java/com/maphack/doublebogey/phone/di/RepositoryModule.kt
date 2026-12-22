@@ -20,6 +20,8 @@ import com.maphack.doublebogey.phone.data.imagery.TileSource
 import com.maphack.doublebogey.phone.data.course.HoleImageryLoader
 import com.maphack.doublebogey.phone.sync.WatchDebugLink
 import com.maphack.doublebogey.phone.sync.WatchLauncher
+import com.maphack.doublebogey.phone.data.flags.DataStoreFlagConfigRepository
+import com.maphack.doublebogey.phone.data.flags.FlagConfigRepository
 import com.maphack.doublebogey.phone.data.health.ExerciseResults
 import com.maphack.doublebogey.phone.data.health.ExerciseWriter
 import com.maphack.doublebogey.phone.data.health.FileExerciseResults
@@ -76,6 +78,9 @@ internal interface RepositoryModule {
 
     @Binds
     fun serverSettingsRepository(impl: DataStoreServerSettingsRepository): ServerSettingsRepository
+
+    @Binds
+    fun flagConfigRepository(impl: DataStoreFlagConfigRepository): FlagConfigRepository
 
     @Binds
     fun apiProvider(impl: SettingsApiProvider): ApiProvider

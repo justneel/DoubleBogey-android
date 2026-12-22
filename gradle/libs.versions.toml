@@ -29,6 +29,7 @@ mockk = "1.13.13"
 truth = "1.4.4"
 junit = "4.13.2"
 screenshot = "0.0.1-alpha16"
+openfeature = "0.9.0"
 
 [libraries]
 androidx-core-splashscreen = { group = "androidx.core", name = "core-splashscreen", version.ref = "coreSplashscreen" }
@@ -76,6 +77,7 @@ kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-t
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }
 
 ktor-client-core = { module = "io.ktor:ktor-client-core", version.ref = "ktor" }
+openfeature-kotlin-sdk = { module = "dev.openfeature:kotlin-sdk", version.ref = "openfeature" }
 ktor-client-cio = { module = "io.ktor:ktor-client-cio", version.ref = "ktor" }
 ktor-client-okhttp = { module = "io.ktor:ktor-client-okhttp", version.ref = "ktor" }
 

@@ -32,7 +32,7 @@ class AppViewModelTest {
     private val ingester = mockk<WatchDataIngester>(relaxed = true)
     private val settings = object : com.maphack.doublebogey.wear.data.settings.WatchSettingsRepository {
         override val settings = MutableStateFlow(com.maphack.doublebogey.shared.settings.WatchSettings())
-        override suspend fun save(settings: com.maphack.doublebogey.shared.settings.WatchSettings) = Unit
+        override suspend fun save(settings: com.maphack.doublebogey.shared.settings.WatchSettings) { this.settings.value = settings }
     }
 
     @Before
@@ -50,6 +50,27 @@ class AppViewModelTest {
             session.resume()
             ingester.ingestExisting()
         }
+    }
+
+    @Test
+    fun asksForAnUpdateOnlyWhenTheServerSaysThisVersionIsTooOld() = runTest(dispatcher) {
+        val viewModel = AppViewModel(session, ingester, settings)
+        backgroundScope.launch { viewModel.updateRequired.collect { } }
+        assertThat(viewModel.updateRequired.value).isNull()
+
+        // Tests run as version code 1.
+        fun rules(min: Int, message: String = "") = com.maphack.doublebogey.shared.flags.FlagConfig(
+            "install-1", com.maphack.doublebogey.shared.flags.FlagRules(minWatchVersionCode = min, updateMessage = message),
+        )
+        settings.settings.value = com.maphack.doublebogey.shared.settings.WatchSettings(flags = rules(1))
+        assertThat(viewModel.updateRequired.value).isNull()
+        settings.settings.value = com.maphack.doublebogey.shared.settings.WatchSettings(flags = rules(2, "Please update."))
+        assertThat(viewModel.updateRequired.value?.message).isEqualTo("Please update.")
+        // The phone's minimum doesn't apply to the watch.
+        settings.settings.value = com.maphack.doublebogey.shared.settings.WatchSettings(
+            flags = com.maphack.doublebogey.shared.flags.FlagConfig("i", com.maphack.doublebogey.shared.flags.FlagRules(minPhoneVersionCode = 99)),
+        )
+        assertThat(viewModel.updateRequired.value).isNull()
     }
 
     @Test

@@ -8,6 +8,7 @@ import com.maphack.doublebogey.phone.Loading
 import com.maphack.doublebogey.phone.Success
 import com.maphack.doublebogey.phone.Uninitialized
 import com.maphack.doublebogey.phone.BuildConfig
+import com.maphack.doublebogey.phone.data.flags.FlagConfigRepository
 import com.maphack.doublebogey.phone.data.server.ServerSettings
 import com.maphack.doublebogey.phone.data.server.ServerSettingsRepository
 import com.maphack.doublebogey.phone.data.health.ExerciseWriter
@@ -41,11 +42,15 @@ data class SettingsViewState(
     val swingVibration: Boolean = true,
     /** Download aerial map images. Off draws the maps from the hole's shapes. */
     val aerialImagery: Boolean = true,
+    /** False when the server has turned imagery off. Settings then doesn't show the switch at all. */
+    val imageryAllowed: Boolean = true,
     /** Show the club recommended for the distance to the pin. */
     val recommendClub: Boolean = true,
     /** Count the climb or drop to the pin in the recommended club. */
     val playsLike: Boolean = true,
     val showWind: Boolean = true,
+    /** False when the server has turned plays like off. Settings then doesn't show the switch at all. */
+    val playsLikeAllowed: Boolean = true,
     /** Pinch the watch's hole map to zoom. */
     val watchPinchZoom: Boolean = true,
     /** Press and hold the watch's hole map, then drag, to move it. */
@@ -84,6 +89,8 @@ data class SettingsViewState(
     val recordExercise: Boolean = false,
     /** False when Health Connect isn't installed or needs an update, so the switch can't be turned on. */
     val healthAvailable: Boolean = true,
+    /** This install's random ID. A tester gives it to the person who sets the flags, to be let into a feature early. */
+    val installId: String = "",
     /** The debug switches are for debug builds only. */
     val showDebug: Boolean = false,
 )
@@ -93,6 +100,7 @@ class SettingsViewModel @Inject constructor(
     private val appSettings: AppSettingsRepository,
     private val watchSync: WatchSync,
     private val exerciseWriter: ExerciseWriter,
+    flagConfig: FlagConfigRepository,
 ) : ViewModel() {
 
     private val uiStateFlow = MutableStateFlow(SettingsViewState(showDebug = BuildConfig.DEBUG, healthAvailable = exerciseWriter.isAvailable()))
@@ -100,7 +108,10 @@ class SettingsViewModel @Inject constructor(
 
     init {
         appSettings.settings
-            .onEach { settings -> uiStateFlow.update { it.copy(watchEnabled = settings.watchEnabled, rateHits = settings.rateHits, autoShotTracking = settings.autoShotTracking, swingSensitivity = settings.swingSensitivity, tuning = settings.tuning, swingVibration = settings.swingVibration, aerialImagery = settings.aerialImagery, recommendClub = settings.recommendClub, playsLike = settings.playsLike, showWind = settings.showWind, watchPinchZoom = settings.watchPinchZoom, watchPanMap = settings.watchPanMap, watchTapToMeasure = settings.watchTapToMeasure, keepWatchScreenOn = settings.keepWatchScreenOn, useMeters = settings.useMeters, showShotMarkers = settings.showShotMarkers, showShotMarkersOnWatch = settings.showShotMarkersOnWatch, watchMapAutoReturn = settings.watchMapAutoReturn, showWalkToTee = settings.showWalkToTee, walkOnPaths = settings.walkOnPaths, simulateLocation = settings.simulateLocation, keepCourseTiles = settings.keepCourseTiles, recordSwingData = settings.recordSwingData, recordAllSensors = settings.recordAllSensors, recordExercise = settings.recordExercise, maxScoreOverPar = settings.maxScoreOverPar) } }
+            .onEach { settings -> uiStateFlow.update { it.copy(watchEnabled = settings.watchEnabled, rateHits = settings.rateHits, autoShotTracking = settings.autoShotTracking, swingSensitivity = settings.swingSensitivity, tuning = settings.tuning, swingVibration = settings.swingVibration, aerialImagery = settings.aerialImagery, imageryAllowed = settings.imageryAllowed, recommendClub = settings.recommendClub, playsLike = settings.playsLike, playsLikeAllowed = settings.playsLikeAllowed, showWind = settings.showWind, watchPinchZoom = settings.watchPinchZoom, watchPanMap = settings.watchPanMap, watchTapToMeasure = settings.watchTapToMeasure, keepWatchScreenOn = settings.keepWatchScreenOn, useMeters = settings.useMeters, showShotMarkers = settings.showShotMarkers, showShotMarkersOnWatch = settings.showShotMarkersOnWatch, watchMapAutoReturn = settings.watchMapAutoReturn, showWalkToTee = settings.showWalkToTee, walkOnPaths = settings.walkOnPaths, simulateLocation = settings.simulateLocation, keepCourseTiles = settings.keepCourseTiles, recordSwingData = settings.recordSwingData, recordAllSensors = settings.recordAllSensors, recordExercise = settings.recordExercise, maxScoreOverPar = settings.maxScoreOverPar) } }
+            .launchIn(viewModelScope)
+        flagConfig.config
+            .onEach { config -> uiStateFlow.update { it.copy(installId = config.installId) } }
             .launchIn(viewModelScope)
     }
 

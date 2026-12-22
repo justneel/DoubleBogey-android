@@ -9,6 +9,8 @@ import com.maphack.doublebogey.wear.start.StartUI
 import com.maphack.doublebogey.wear.start.StartViewState
 import com.maphack.doublebogey.wear.start.WaitingUI
 import com.maphack.doublebogey.wear.summary.SummaryUI
+import com.maphack.doublebogey.wear.update.UpdateRequiredUI
+import com.maphack.doublebogey.wear.update.UpdateRequiredViewState
 import com.maphack.doublebogey.wear.summary.SummaryViewState
 
 private val franklinCanyon = CourseSummary(Fixtures.course.osmId, Fixtures.course.name ?: "", Fixtures.course.holes.size)
@@ -25,6 +27,13 @@ fun WaitingForThePhone() {
 @Composable
 fun LoadingScreen() {
     WatchPreview { LoadingUI().Content() }
+}
+
+@PreviewTest
+@Preview(name = "Update required", device = ROUND_WATCH)
+@Composable
+fun UpdateRequired() {
+    WatchPreview { UpdateRequiredUI().Content(UpdateRequiredViewState()) }
 }
 
 @PreviewTest

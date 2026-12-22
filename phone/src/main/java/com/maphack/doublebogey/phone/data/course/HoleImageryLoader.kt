@@ -48,7 +48,7 @@ class DecodingHoleImageryLoader @Inject constructor(
 
     override suspend fun forHole(courseId: Long, holeRef: Int): HoleImagery? {
         // The decoded images stay in the cache while the setting is off, so they come back at once when it's turned on.
-        if (!appSettings.settings.first().aerialImagery) return null
+        if (!appSettings.settings.first().useImagery) return null
         val key = "$courseId/$holeRef"
         synchronized(cache) { cache[key]?.let { return it } }
         val built = courseImagery.image(courseId, holeRef) ?: return null
@@ -57,7 +57,7 @@ class DecodingHoleImageryLoader @Inject constructor(
     }
 
     override suspend fun downloadHole(courseId: Long, holeRef: Int): HoleImagery? {
-        if (!appSettings.settings.first().aerialImagery) return null
+        if (!appSettings.settings.first().useImagery) return null
         // The wide replay image is a different picture from the hole's own, so it has its own place in the cache.
         val key = "replay/$courseId/$holeRef"
         synchronized(cache) { cache[key]?.let { return it } }
@@ -76,7 +76,7 @@ class DecodingHoleImageryLoader @Inject constructor(
     private var overviewImage: HoleImagery? = null
 
     override suspend fun overview(courseId: Long): HoleImagery? {
-        if (!appSettings.settings.first().aerialImagery) return null
+        if (!appSettings.settings.first().useImagery) return null
         synchronized(this) { if (overviewFor == courseId) overviewImage?.let { return it } }
         val built = courseImagery.image(courseId, OVERVIEW_IMAGERY_REF) ?: return null
         synchronized(this) {

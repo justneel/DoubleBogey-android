@@ -106,7 +106,7 @@ class RoundSession @Inject constructor(
         scope.launch { appSettings.settings.collect { tuning = it.forWatch.tuning } }
         // Turning aerial images on or off applies to the round in progress, not only to the next one.
         scope.launch {
-            appSettings.settings.map { it.aerialImagery }.distinctUntilChanged().drop(1).collect { onAerialImageryChanged() }
+            appSettings.settings.map { it.useImagery }.distinctUntilChanged().drop(1).collect { onAerialImageryChanged() }
         }
         // A shot counts toward the watch's club distances as soon as its distance is known, not when the round is saved.
         scope.launch {

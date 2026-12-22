@@ -8,11 +8,13 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.maphack.doublebogey.shared.flags.FeatureFlags
+import com.maphack.doublebogey.shared.flags.Flags
 import com.maphack.doublebogey.shared.handicap.Handicap
 import com.maphack.doublebogey.shared.settings.TrackingTuning
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
 import kotlinx.serialization.json.Json
 import javax.inject.Inject
 
@@ -20,6 +22,7 @@ private val Context.appSettingsDataStore: DataStore<Preferences> by preferencesD
 
 class DataStoreAppSettingsRepository @Inject constructor(
     @ApplicationContext private val context: Context,
+    private val flags: FeatureFlags,
 ) : AppSettingsRepository {
     private val watchEnabledKey = booleanPreferencesKey("watch_enabled")
     private val rateHitsKey = booleanPreferencesKey("rate_hits")
@@ -48,8 +51,11 @@ class DataStoreAppSettingsRepository @Inject constructor(
     private val maxScoreOverParKey = intPreferencesKey("max_score_over_par")
     private val tuningKey = stringPreferencesKey("tracking_tuning")
 
-    override val settings: Flow<AppSettings> = context.appSettingsDataStore.data.map { prefs ->
+    // The flags are read each time the settings are, and again whenever the rules change.
+    override val settings: Flow<AppSettings> = combine(context.appSettingsDataStore.data, flags.revision) { prefs, _ ->
         AppSettings(
+            imageryAllowed = flags.isEnabled(Flags.EsriImagery),
+            playsLikeAllowed = flags.isEnabled(Flags.PlaysLike),
             watchEnabled = prefs[watchEnabledKey] ?: true,
             rateHits = prefs[rateHitsKey] ?: true,
             autoShotTracking = prefs[autoShotTrackingKey] ?: true,

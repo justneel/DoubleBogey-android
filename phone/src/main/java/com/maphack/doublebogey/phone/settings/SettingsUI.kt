@@ -24,6 +24,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.text.font.FontFamily
+import android.content.ClipData
+import kotlinx.coroutines.launch
 import androidx.health.connect.client.PermissionController
 import com.maphack.doublebogey.phone.data.health.HealthConnectExerciseWriter
 import androidx.compose.ui.Alignment
@@ -84,14 +90,18 @@ class SettingsUI(
                 SwitchRow(stringResource(R.string.setting_rate_title), stringResource(R.string.setting_rate_hint), state.rateHits, viewModel::onRateHitsChanged)
                 HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
                 SwitchRow(stringResource(R.string.setting_recommend_title), stringResource(R.string.setting_recommend_hint), state.recommendClub, viewModel::onRecommendClubChanged)
-                HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
-                SwitchRow(stringResource(R.string.setting_plays_like_title), stringResource(R.string.setting_plays_like_hint), state.playsLike, viewModel::onPlaysLikeChanged)
+                if (state.playsLikeAllowed) {
+                    HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                    SwitchRow(stringResource(R.string.setting_plays_like_title), stringResource(R.string.setting_plays_like_hint), state.playsLike, viewModel::onPlaysLikeChanged)
+                }
                 HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
                 SwitchRow(stringResource(R.string.setting_wind_title), stringResource(R.string.setting_wind_hint), state.showWind, viewModel::onShowWindChanged)
                 HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
                 SwitchRow(stringResource(R.string.setting_swing_vibration_title), stringResource(R.string.setting_swing_vibration_hint), state.swingVibration, viewModel::onSwingVibrationChanged)
-                HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
-                SwitchRow(stringResource(R.string.setting_imagery_title), stringResource(R.string.setting_imagery_hint), state.aerialImagery, viewModel::onAerialImageryChanged)
+                if (state.imageryAllowed) {
+                    HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                    SwitchRow(stringResource(R.string.setting_imagery_title), stringResource(R.string.setting_imagery_hint), state.aerialImagery, viewModel::onAerialImageryChanged)
+                }
                 HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
                 SwitchRow(stringResource(R.string.setting_watch_zoom_title), stringResource(R.string.setting_watch_zoom_hint), state.watchPinchZoom, viewModel::onWatchPinchZoomChanged)
                 HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
@@ -134,7 +144,27 @@ class SettingsUI(
                     OutlinedButton(onClick = onOpenLicenses) { Text(stringResource(R.string.setting_licenses_open)) }
                 }
             }
+            if (state.installId.isNotEmpty()) InstallId(state.installId)
             if (state.showDebug) Debug(state)
+        }
+    }
+
+    /** The ID that new features are rolled out by. Copying it lets someone add this install to a feature's early-access list. */
+    @Composable
+    private fun InstallId(installId: String) {
+        val clipboard = LocalClipboard.current
+        val scope = rememberCoroutineScope()
+        WhiteCard {
+            Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                    Text(stringResource(R.string.setting_install_id_title), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                    Text(stringResource(R.string.setting_install_id_hint), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(installId, fontSize = 12.sp, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
+                }
+                OutlinedButton(onClick = { scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("Install ID", installId))) } }) {
+                    Text(stringResource(R.string.setting_install_id_copy))
+                }
+            }
         }
     }
 
