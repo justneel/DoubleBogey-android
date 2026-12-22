@@ -150,6 +150,18 @@ Still to do:
 - Choose tees and show the scorecard's yardages on the watch.
 - Build an iOS app on `shared`.
 
+## License
+
+Copyright 2026 Neel Parekh. The code is available under the [PolyForm Noncommercial License 1.0.0](LICENSE.md):
+
+- You can read, use, change, and share it for noncommercial purposes, such as personal projects and study.
+- You can't sell it or use it for commercial purposes. Only the copyright holder can.
+- If you share it, include the license and its copyright notice.
+
+This summary isn't the license. Read [LICENSE.md](LICENSE.md) for the terms. For commercial use, ask for a separate license first.
+
+The license doesn't cover the third-party data, aerial images, and libraries that come with the project. They keep their own terms: see the credits below.
+
 ## Credits
 
 - Course shapes: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL.
