@@ -8,7 +8,7 @@ The owner's goal: other golf apps fail on the watch experience, so the watch is 
 
 | Module | Purpose |
 |---|---|
-| `shared` | Kotlin Multiplatform (JVM target only for now). Pure logic with no Android dependencies: OSM models and parser, Overpass client, geometry, `HoleLayout`, `WalkLayout`, `RoundEngine`, scorecard models, API client and DTOs. Keep it free of Android so iOS can reuse it. |
+| `shared` | Git submodule from `DoubleBogey-shared`. Kotlin Multiplatform (JVM target only for now). Pure logic with no Android dependencies: OSM models and parser, Overpass client, geometry, `HoleLayout`, `WalkLayout`, `RoundEngine`, scorecard models, API client and DTOs. Keep it free of Android so iOS can reuse it. |
 | `wear` | Wear OS app (Compose for Wear OS, Hilt). Hole map, shot confirmation, green, walk to the tee, swing detection. |
 | `datalayer` | Android library. Sends and reads Wearable Data Layer items (JSON and image assets). Used by `phone` and `wear`. |
 | `holemap` | Android library (Compose). Draws a `HoleScene` as a hole map, with aerial imagery (or, without it, the hole drawn from its shapes) and distance labels, and holds the map colors. Used by `wear`, and by `phone` for its round screens. |
@@ -200,7 +200,7 @@ Out on the course, with no computer, **Settings > Debug builds > Screenshot the 
 ## Course data
 
 - The phone gets courses from the server's API, under `/v1` with a bearer token, through `GolfApiClient` in `shared`. `GolfApiClientContractTest` reads fixtures of the API's real answers (`shared/src/jvmTest/resources/api`). Renew them when the API's JSON changes.
-- `shared` is also copied, in part, into the server's repository (the `api`, `geo`, `model`, `osm` and `scorecard` packages). A change to the course JSON or to `Course.withScorecard` has to be made in both.
+- `shared` is a Git submodule (`DoubleBogey-shared`), which the server's repository also includes. To change it, commit and push inside `shared/` first, on its `main` branch, then commit the new submodule version here. A change to the course JSON or `Course.withScorecard` affects the server too.
 - Ground height: `Hole.elevation` (`HoleElevation`: meters at each line point, the green, the pin, and the grid size) is in the course JSON. The club recommendation and the shot sheet use it when **Plays like** is on (see "Club recommendation").
 - Paths: `Course.paths` holds the cart paths and walking paths of the course as open lines (`OsmCourseParser`: `golf=cartpath`/`path`, and `highway` of path, footway, cycleway, pedestrian, steps, service or track; `access=no` and `area=yes` are left out, `access=private` is kept). They belong to the course, not a hole, and the walk to the next tee follows them (see "Walk to the next tee along paths").
 

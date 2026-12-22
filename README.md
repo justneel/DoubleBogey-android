@@ -79,7 +79,7 @@ The phone starts the round and sends the watch everything it needs. Both devices
 |---|---|
 | [`wear`](wear) | The Wear OS app: hole map, swing detection, shot confirmation, scoring. |
 | [`phone`](phone) | The Android app: courses, club bag, rounds, replay, statistics, settings. |
-| [`shared`](shared) | Kotlin Multiplatform logic with no Android dependencies: geometry, round rules, club suggestions, handicap. JVM target only for now. |
+| [`shared`](https://github.com/justneel/DoubleBogey-shared) | A Git submodule from its own repository. Kotlin Multiplatform logic with no Android dependencies: geometry, round rules, club suggestions, handicap. JVM target only for now. |
 | [`holemap`](holemap) | The Compose hole map that both apps draw. |
 | [`datalayer`](datalayer) | Sends and reads items between the phone and the watch. |
 | [`cli`](cli) | Summarizes a course or exports it as JSON. |
@@ -90,7 +90,15 @@ The apps use Kotlin, Jetpack Compose, Compose for Wear OS, and Hilt.
 
 You need the Android SDK. Both apps run on Android API level 30 or higher.
 
-1. Add the course server's token to `local.properties`, which Git ignores:
+1. Clone the repository with its `shared` submodule:
+
+   ```bash
+   git clone --recurse-submodules https://github.com/justneel/DoubleBogey-android.git
+   ```
+
+   In a clone you already have, run `git submodule update --init`.
+
+2. Add the course server's token to `local.properties`, which Git ignores:
 
    ```properties
    serverToken=<the server's API_TOKEN>
@@ -100,20 +108,20 @@ You need the Android SDK. Both apps run on Android API level 30 or higher.
 
    Without a token, the apps build and the tests run, but the phone can't find or download courses.
 
-2. Build both apps:
+3. Build both apps:
 
    ```bash
    ./gradlew :wear:assembleDebug :phone:assembleDebug
    ```
 
-3. Install each one on its device:
+4. Install each one on its device:
 
    ```bash
    adb -s <phone> install -r phone/build/outputs/apk/debug/phone-debug.apk
    adb -s <watch> install -r wear/build/outputs/apk/debug/wear-debug.apk
    ```
 
-4. Start a round on the phone. The watch can't start one.
+5. Start a round on the phone. The watch can't start one.
 
 To try a round without walking a course, turn on **Settings > Debug builds > Simulate location** in a debug build. Then use the pin button on the round screen to move the player.
 

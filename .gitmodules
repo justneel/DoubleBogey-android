@@ -1,0 +1,4 @@
+[submodule "shared"]
+	path = shared
+	url = ../DoubleBogey-shared.git
+	branch = main
