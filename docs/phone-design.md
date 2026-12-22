@@ -9,7 +9,7 @@ mocks/phone/render.sh /tmp/mocks
 java tools/ContactSheet.java /tmp/mocks /tmp/mocks.png 4 330   # one image of all screens
 ```
 
-The hole maps in the mocks are real: they're rendered by the shared `holemap` code at phone size, from the Buchanan Fields data.
+The hole maps in the mocks are real: they're rendered by the shared `holemap` code at phone size, from the sample course's shapes.
 
 ## What the other apps do
 
@@ -87,7 +87,7 @@ These notes come from each app's public App Store screenshots and from published
 
 ## Open questions
 
-- **Imagery detail.** Settled: each hole has its own zoom 19 image, so the phone map is sharp. The mocks use those images.
+- **Imagery detail.** Settled: each hole has its own zoom 19 image, so the phone map is sharp. The mocks use maps drawn from shapes, because the repository has no aerial photos.
 - **Controls over the map.** The map should leave room for the controls at the bottom. `SceneFrame` can take a larger bottom margin on the phone.
 - **Tee boxes and handicap.** Neither exists in the data yet, so the mocks don't show a tee choice or a handicap.
 - **Full 18 holes.** The sample course has 9 holes. The starting-hole row needs a front 9 and back 9 shortcut for 18-hole courses.

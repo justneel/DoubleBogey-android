@@ -216,4 +216,5 @@ Out on the course, with no computer, **Settings > Debug builds > Screenshot the 
 
 - Verify UI changes on the emulator with real screenshots, not only by compiling. Scripts used so far lived in a temporary folder, so recreate them as needed: `pm clear`, grant permissions, start the app, tap with `adb shell input tap`, and `adb exec-out screencap -p`.
 - The user reviews screens one at a time. Say plainly which changes apply to every screen and which to one.
-- `mocks/` holds generated HTML galleries. `tools/` has the scripts that make them and fetch imagery.
+- `mocks/` holds the HTML design mocks. `tools/` has scripts for previews, imagery and swing data.
+- Keep aerial photos out of the repository, including in screenshots, mocks and fixtures. Render README screenshots from the previews without the aerial tiles.

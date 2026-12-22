@@ -16,6 +16,8 @@
 
 Double Bogey shows the hole on your wrist: an aerial map with the distances drawn on the things they measure. When you swing, the watch notices and asks which club you used. The phone finds the course, keeps your club bag, and stores your rounds.
 
+The app draws the maps over aerial photos. The screenshots here show the maps it draws without them.
+
 The app is in development and isn't on Google Play yet.
 
 ## On the watch
@@ -139,9 +141,9 @@ The previews render every screen to PNG files, with no emulator:
 ./gradlew :wear:updateDebugScreenshotTest :phone:updateDebugScreenshotTest
 ```
 
-The maps in them are drawn from the course's shapes, because the aerial tiles aren't in this repository.
+The maps in them are drawn from the course's shapes, because this repository has no aerial photos.
 
-The screenshots on this page come from those previews, rendered with aerial tiles. Their sample data is based on a real round at Franklin Canyon Golf Course.
+The screenshots on this page come from those previews. Their sample data is based on a real round at Franklin Canyon Golf Course.
 
 ## Status
 
@@ -162,11 +164,11 @@ Copyright 2026 Neel Parekh. The code is available under the [PolyForm Noncommerc
 
 This summary isn't the license. Read [LICENSE.md](LICENSE.md) for the terms. For commercial use, ask for a separate license first.
 
-The license doesn't cover the third-party data, aerial images, and libraries that come with the project. They keep their own terms: see the credits below.
+The license doesn't cover the third-party data and libraries that come with the project, or the aerial images the app downloads. They keep their own terms: see the credits below.
 
 ## Credits
 
 - Course shapes: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL.
 - Golf course data: contains data from [OpenGolfAPI](https://opengolfapi.org) (opengolfapi.org), ODbL.
-- Aerial images, including those in the screenshots: Esri, Vantor, Earthstar Geographics, and the GIS User Community.
+- Aerial images, which the app downloads: Esri, Vantor, Earthstar Geographics, and the GIS User Community.
 - Wind: weather data by [Open-Meteo.com](https://open-meteo.com), CC BY 4.0.
