@@ -30,7 +30,8 @@ const val PHONE = "id:pixel_7"
 
 /**
  * Sample data for the previews: Franklin Canyon Golf Course and the round played there on 13 October 2026, as the phone
- * saved them, with the aerial tiles it downloaded. They live in `fixtures/franklin-canyon` at the top of the repository.
+ * saved them. They live in `fixtures/franklin-canyon` at the top of the repository. The aerial tiles aren't in the
+ * repository: without them in its `tiles` folder, the previews draw the maps from the course's shapes.
  */
 object Fixtures {
     /** Gradle runs the screenshot tests from the module's folder. */
@@ -67,11 +68,13 @@ object Fixtures {
 
     private val imageryCache = HashMap<Int, HoleImagery?>()
 
-    /** The aerial image of hole [ref], or of the whole course for [OVERVIEW_IMAGERY_REF], cut from the saved tiles the way the phone does. */
-    fun imagery(ref: Int): HoleImagery = imageryCache.getOrPut(ref) {
+    /** The aerial image of hole [ref], or of the whole course for [OVERVIEW_IMAGERY_REF], cut from the saved tiles the way the phone does. Null when a tile is missing. */
+    fun imagery(ref: Int): HoleImagery? = imageryCache.getOrPut(ref) {
         val layout = ImageryPlan.layout(course, ref) ?: return@getOrPut null
-        TileMosaics.build(layout) { tile -> File(dir, "tiles/${tile.z}/${tile.x}/${tile.y}.jpg").takeIf { it.exists() }?.readBytes() }
-    }!!
+        val files = layout.tiles.associateWith { File(dir, "tiles/${it.z}/${it.x}/${it.y}.jpg") }
+        if (files.values.any { !it.exists() }) return@getOrPut null
+        TileMosaics.build(layout) { tile -> files[tile]?.readBytes() }
+    }
 
     /** What the course detail screen shows for [course], built the way the view model builds it. */
     val courseDetailWithTees: CourseDetail by lazy {
@@ -115,4 +118,4 @@ fun <T> allocateWithoutConstructor(type: Class<T>): T {
 }
 
 /** The aerial image of hole [holeRef] of the sample course. */
-fun sampleImagery(holeRef: Int): HoleImagery = Fixtures.imagery(holeRef)
+fun sampleImagery(holeRef: Int): HoleImagery? = Fixtures.imagery(holeRef)

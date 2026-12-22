@@ -30,7 +30,8 @@ const val ROUND_WATCH = "id:wearos_large_round"
 
 /**
  * Sample data for the previews: Franklin Canyon Golf Course and the round played there on 13 October 2026, as the phone
- * saved them, with the aerial tiles it downloaded. They live in `fixtures/franklin-canyon` at the top of the repository.
+ * saved them. They live in `fixtures/franklin-canyon` at the top of the repository. The aerial tiles aren't in the
+ * repository: without them in its `tiles` folder, the previews draw the maps from the course's shapes.
  */
 object Fixtures {
     /** Gradle runs the screenshot tests from the module's folder. */
@@ -57,18 +58,19 @@ object Fixtures {
     /** Where the player stood for shot [stroke] of hole [ref], one-based. */
     fun shotFrom(ref: Int, stroke: Int): LatLng = score(ref).shots[stroke - 1].from
 
-    private val imageryCache = HashMap<Int, HoleImagery>()
+    private val imageryCache = HashMap<Int, HoleImagery?>()
 
     /**
      * The aerial image of hole [ref], or of the whole course for [OVERVIEW_IMAGERY_REF], cut from the tiles the phone saved.
+     * Null when a tile is missing.
      */
-    fun imagery(ref: Int): HoleImagery = imageryCache.getOrPut(ref) {
+    fun imagery(ref: Int): HoleImagery? = imageryCache.getOrPut(ref) {
         val layout = checkNotNull(ImageryPlan.layout(course, ref)) { "No image $ref" }
+        val files = layout.tiles.associateWith { File(dir, "tiles/${it.z}/${it.x}/${it.y}.jpg") }
+        if (files.values.any { !it.exists() }) return@getOrPut null
         val bitmap = Bitmap.createBitmap(layout.bounds.width, layout.bounds.height, Bitmap.Config.RGB_565)
         val canvas = Canvas(bitmap)
-        layout.tiles.forEach { tile ->
-            val file = File(dir, "tiles/${tile.z}/${tile.x}/${tile.y}.jpg")
-            if (!file.exists()) return@forEach
+        files.forEach { (tile, file) ->
             val (left, top) = layout.originOf(tile)
             val bytes = file.readBytes()
             canvas.drawBitmap(BitmapFactory.decodeByteArray(bytes, 0, bytes.size), left.toFloat(), top.toFloat(), null)

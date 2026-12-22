@@ -17,3 +17,6 @@ __pycache__/
 watch-reports/
 phone-logs/
 watch-logs/
+
+# Aerial tiles for the previews. They're Esri's images, so keep them out of the repository.
+fixtures/franklin-canyon/tiles/

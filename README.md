@@ -139,7 +139,9 @@ The previews render every screen to PNG files, with no emulator:
 ./gradlew :wear:updateDebugScreenshotTest :phone:updateDebugScreenshotTest
 ```
 
-The screenshots on this page come from those previews. Their sample data is based on a real round at Franklin Canyon Golf Course.
+The maps in them are drawn from the course's shapes, because the aerial tiles aren't in this repository.
+
+The screenshots on this page come from those previews, rendered with aerial tiles. Their sample data is based on a real round at Franklin Canyon Golf Course.
 
 ## Status
 
