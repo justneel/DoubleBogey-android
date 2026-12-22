@@ -1,0 +1,69 @@
+{
+  "folders": [
+    {
+      "name": "Double Bogey (root)",
+      "path": "."
+    },
+    {
+      "name": "shared (Kotlin)",
+      "path": "shared"
+    },
+    {
+      "name": "wear (watch app)",
+      "path": "wear"
+    },
+    {
+      "name": "phone (phone app)",
+      "path": "phone"
+    },
+    {
+      "name": "datalayer",
+      "path": "datalayer"
+    },
+    {
+      "name": "holemap",
+      "path": "holemap"
+    },
+    {
+      "name": "cli",
+      "path": "cli"
+    },
+    {
+      "name": "tools (scripts)",
+      "path": "tools"
+    },
+    {
+      "name": "docs",
+      "path": "docs"
+    }
+  ],
+  "settings": {
+    "files.exclude": {
+      "**/.gradle": true,
+      "**/.kotlin": true,
+      "**/.DS_Store": true
+    },
+    "search.exclude": {
+      "**/build": true,
+      "**/fixtures/**/tiles": true,
+      "**/watch-reports": true
+    },
+    "files.watcherExclude": {
+      "**/build/**": true
+    },
+    "java.configuration.updateBuildConfiguration": "automatic",
+    "java.import.gradle.wrapper.enabled": true,
+    "[kotlin]": {
+      "editor.tabSize": 4
+    }
+  },
+  "extensions": {
+    "recommendations": [
+      "fwcd.kotlin",
+      "vscjava.vscode-gradle",
+      "redhat.java",
+      "ms-python.python",
+      "timonwong.shellcheck"
+    ]
+  }
+}

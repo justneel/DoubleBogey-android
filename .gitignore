@@ -1,0 +1,19 @@
+.gradle/
+build/
+.idea/
+.vscode/
+local.properties
+*.iml
+.DS_Store
+.kotlin/
+__pycache__/
+.claude/worktrees/
+.claude/settings.local.json
+
+# Baseline images that the screenshot tests write. Commit them if you want to compare against them.
+*/src/screenshotTestDebug/reference/
+
+# Reports pulled from the phone by tools/pull_watch_reports.sh (screenshots and state of the watch).
+watch-reports/
+phone-logs/
+watch-logs/
